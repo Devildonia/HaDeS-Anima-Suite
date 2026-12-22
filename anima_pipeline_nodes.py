@@ -18,7 +18,9 @@ from . import (
     _convert_lora_fn,
     canonicalize_anima_lora_sd,
     default_lora_dir,
+    align_lora_depth,
     detect_anima_topology,
+    write_atomic,
     format_info,
     lora_output_path,
     parse_info_meta,
@@ -1010,24 +1012,25 @@ class HaDeSAnimaUniversalLoraLoader:
         saved_msg = "Not exported"
         if save_converted_copy and canon_sd:
             out_path = lora_output_path(self.output_dir, output_filename, "Anima_ComfyNative_LoRA", donor_paths=(lora_path,))
-            safetensors.torch.save_file(
-                canon_sd,
-                out_path,
-                metadata={
-                    "author": "HaDeS_Universal_Remapper",
-                    "source_lora": str(lora_name),
-                    "strip_llm_adapter": str(strip_llm_adapter),
-                },
-            )
+            metadata = {
+                "author": "HaDeS_Universal_Remapper",
+                "source_lora": str(lora_name),
+                "strip_llm_adapter": str(strip_llm_adapter),
+            }
+            write_atomic(out_path, lambda tmp: safetensors.torch.save_file(canon_sd, tmp, metadata=metadata))
             saved_msg = out_path
 
         new_model = model.clone() if model is not None else None
         new_clip = clip.clone() if clip is not None else None
+        depth_note = ""
 
         if (strength_model != 0.0 or (new_clip is not None and strength_clip != 0.0)) and canon_sd:
             eff_clip_str = strength_clip if new_clip is not None else 0.0
+            aligned_sd = canon_sd
+            if new_model is not None:
+                aligned_sd, depth_note = align_lora_depth(canon_sd, detect_anima_topology(new_model.model.state_dict().keys())[0])
             new_model, new_clip = comfy.sd.load_lora_for_models(
-                new_model, new_clip, canon_sd, strength_model, eff_clip_str
+                new_model, new_clip, aligned_sd, strength_model, eff_clip_str
             )
 
         info_lines = [
@@ -1038,6 +1041,8 @@ class HaDeSAnimaUniversalLoraLoader:
             f"Protect Adapter: {strip_llm_adapter} | Dirty llm_adapter Keys Stripped: {stats['stripped_adapter_keys']} | Outliers Clamped: {stats['clamped_tensors']}",
             f"Exported Copy: {saved_msg}",
         ]
+        if depth_note:
+            info_lines.append(depth_note)
         return (new_model, new_clip, format_info(
             "\n".join(info_lines), "lora_remapper", protect_adapter=bool(strip_llm_adapter),
             remapped_keys=stats["remapped_keys"], stripped_adapter_keys=stats["stripped_adapter_keys"],

@@ -5,6 +5,22 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [Unreleased]
+
+### Added
+- **Merge Anima (28 blocks) with Anima-2.9B (40 blocks):** Model Block Merger, Predictive Merger and Multi-Model Merger match 2.9B's 28 original blocks with Anima's, using the positions published with 2.9B. The result keeps the depth of `model1` (or `base_model`), and the info output says what happened to the 12 inserted blocks. Checked on `anima-base-v1.0` expanded to 40 blocks as 2.9B was: merging Anima HaDeS v3.0 into it renders the same image as on 28 blocks.
+- **28-block LoRAs on Anima-2.9B, and the reverse:** Predictive Multi-LoRA, LoRA Block Weight, Universal LoRA Remapper and Standalone LoRA Merger (Auto or `reference_model`) move the LoRA to the matching blocks. A LoRA of a depth that cannot be aligned is reported in the info output.
+
+### Fixed
+- **Mergers silently mixed the wrong blocks of models of different depth:** blocks were paired by number, so only 2 of Anima's 28 met their counterpart in 2.9B. Depths without a known correspondence (3.8B with 2.0B or 2.9B) now stop with an error, and the LoRA Extractor asks for a base of the same depth.
+- **Changing a merge ratio could skip tensors:** without Dynamic VRAM, a model already loaded with an earlier merge was compared by its merged weights, so tensors that matched the other model were left unmerged. The mergers (CLIP too) now compare the stored weights.
+- **Multi-Model Merger:** a model at weight 0 no longer amplifies TIES / DARE-TIES, TIES keeps exactly `density` of the entries when values tie at the cut, SLERP of opposite tensors no longer collapses to zero, and Model Stock, which ignores the weights, no longer rejects weights that add up to 0. TIES results can change slightly for the same settings.
+- **Interrupted saves:** models and LoRAs are written to a temporary file and renamed when complete, so a partial file never keeps the final name.
+- **Styled widgets now tell the frontend about a changed value,** as native ones do, which is what clears a node's missing-model error.
+
+### Changed
+- **On 2.9B, block sliders follow the real block positions** instead of a proportional estimate; three original blocks move by one index.
+
 ## [0.4.7] - 2026-11-03
 
 ### Fixed

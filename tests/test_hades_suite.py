@@ -272,6 +272,7 @@ class DummyModelPatcher:
         out = {}
         for k, v in self.model.state_dict().items():
             pk = k if filter_prefix is None or k.startswith(filter_prefix) else filter_prefix + k
+            v = self.backup[pk].weight if pk in self.backup else v
             out[pk] = [(v, lambda a, **kw: a)] + self.patches.get(pk, [])
         return out
 
@@ -600,7 +601,7 @@ def test_4_subspace_multi_lora_per_secondary_slot():
         },
     }
     orig_loader = hades.load_anima_lora_patches
-    hades.load_anima_lora_patches = lambda name, model, clip, protect_llm_adapter=True: fake_loras[name]
+    hades.load_anima_lora_patches = lambda name, model, clip, protect_llm_adapter=True: (fake_loras[name], "")
 
     _, _, info = loader.apply_predictive_multi_lora(
         m, c, True, "Anti-Overcook (Damped Safe Blend)", 1.5,
@@ -2065,7 +2066,7 @@ def test_27_lora_block_weight():
     fake["transformer.model.layers.0.self_attn.q_proj.weight"] = ("diff", (torch.ones(4, 4),))
 
     orig_loader = hades.load_anima_lora_patches
-    hades.load_anima_lora_patches = lambda name, model, clip, protect_llm_adapter=True: fake
+    hades.load_anima_lora_patches = lambda name, model, clip, protect_llm_adapter=True: (fake, "")
     try:
         node = hades.HaDeSAnimaLoraBlockWeight()
         new_m, new_c, info = node.apply_block_weight(m, "x.safetensors", 0.8, 1.0, 1.0, 0.5, 1.0, 1.0, 0.0, 2.0, clip=c, strength_clip=0.6)
@@ -2279,11 +2280,11 @@ def test_32_multi_model_merger():
     mm = hades.multi_merge_tensor
     zero = torch.zeros(4)
 
-    # TIES by hand: density 0.5 keeps the 2 largest entries of each task vector (ties at the threshold drop),
+    # TIES by hand: density 0.5 keeps the 2 largest entries of each task vector (ties at the cut keep the first),
     # the sign is elected from the sum, only agreeing entries are averaged
     t1 = torch.tensor([3.0, -1.0, 0.5, 2.0])
     t2 = torch.tensor([-2.0, -1.0, 0.1, 1.0])
-    assert torch.equal(mm("TIES", zero, [t1, t2], (1.0, 1.0), 0.5, 1.0), torch.tensor([3.0, 0.0, 0.0, 2.0]))
+    assert torch.equal(mm("TIES", zero, [t1, t2], (1.0, 1.0), 0.5, 1.0), torch.tensor([3.0, -1.0, 0.0, 2.0]))
     # density 1.0: plain sign consensus (entry 0: +3 vs -2 -> +, only 3 agrees)
     assert torch.allclose(mm("TIES", zero, [t1, t2], (1.0, 1.0), 1.0, 1.0), torch.tensor([3.0, -1.0, 0.3, 1.5]))
 
@@ -2351,6 +2352,92 @@ def test_32_multi_model_merger():
     print("[OK] Test 32: Multi-Model Merger (TIES / DARE / Task Arithmetic / Model Stock / SLERP math, lazy adapters, adapter lock, errors) verified")
 
 
+def test_33_cross_depth_28_40():
+    stem = [0, 1, 3, 4, 6, 7, 9, 10, 12, 13, 15, 16, 18, 19, 20, 22, 23, 25, 26, 28, 29, 31, 32, 34, 35, 37, 38, 39]
+    key = "diffusion_model.blocks.{}.mlp.layer1.weight".format
+    assert [hades.align_block_key(key(i), 28, 40) for i in range(28)] == [key(i) for i in stem]
+    assert [hades.align_block_key(key(i), 40, 28) for i in stem] == [key(i) for i in range(28)]
+    assert hades.align_block_key(key(2), 40, 28) is None
+    assert hades.align_block_key("llm_adapter.blocks.3.mlp.0.weight", 28, 40) == "llm_adapter.blocks.3.mlp.0.weight"
+    # sliders: an original block keeps its 28-block index, an inserted one takes that of the block it was copied from
+    band = [hades.map_to_canonical_34("dit", i, n_dit=40) for i in range(40)]
+    assert [band[i] for i in stem] == list(range(28)) and band[2] == 1 and band[21] == 14 and band[36] == 24
+
+    def toy(n, value):
+        sd = {f"diffusion_model.blocks.{i}.mlp.layer1.weight": torch.full((4, 4), value(i)) for i in range(n)}
+        sd.update({f"diffusion_model.llm_adapter.blocks.{i}.mlp.0.weight": torch.full((4, 4), 7.0) for i in range(6)})
+        return DummyModelPatcher(sd)
+
+    def baked(m):
+        sd = m.model_state_dict_for_saving(None, "diffusion_model.")
+        return [sd[f"blocks.{i}.mlp.layer1.weight"][0, 0].item() for i in range(100) if f"blocks.{i}.mlp.layer1.weight" in sd]
+
+    m28 = toy(28, lambda i: 100.0 + i)
+    m40 = toy(40, lambda i: float(stem.index(i)) if i in stem else -1.0)
+    want_40 = [100.0 + stem.index(i) if i in stem else -1.0 for i in range(40)]
+    merged, n, topo = hades.apply_model_block_merge(m40, m28, [1.0] * 34, 1.0)
+    assert (n, topo) == (28, (40, 6)) and baked(merged) == want_40
+    assert baked(hades.apply_model_block_merge(m28, m40, [1.0] * 34, 1.0)[0]) == [float(i) for i in range(28)]
+    _, info = hades.HaDeSAnimaModelBlockMerger().merge_models(m40, m28, 0.5)
+    assert "12 inserted blocks are kept" in info
+
+    # multi-merger: model_2 at full weight over a 40-block base takes the 28 aligned blocks
+    multi, _ = hades.HaDeSAnimaMultiModelMerger().merge_models(m40, m28, "Task Arithmetic", 1.0, 1.0, 0, 0.0, 1.0, base_model=m40)
+    assert baked(multi) == want_40
+
+    for call in (lambda m52: hades.apply_model_block_merge(m28, m52, [0.5] * 34, 0.5),
+                 lambda m52: hades.HaDeSAnimaMultiModelMerger().merge_models(m28, m52, "SLERP", 1.0, 1.0, 0, 1.0, 1.0)):
+        try:
+            call(toy(52, float))
+            raise AssertionError("28 + 52 must be refused")
+        except ValueError as e:
+            assert "cannot be combined" in str(e), e
+
+    # LoRAs: 28 -> 40 leaves the inserted blocks alone, 40 -> 28 drops them, unknown depths are reported, others pass
+    lora = {f"diffusion_model.blocks.{i}.mlp.layer1.lora_up.weight": i for i in range(28)}
+    up, note = hades.align_lora_depth(lora, 40)
+    assert up == {f"diffusion_model.blocks.{stem[i]}.mlp.layer1.lora_up.weight": i for i in range(28)} and "aligned" in note
+    lora40 = {**up, "diffusion_model.blocks.2.mlp.layer1.lora_up.weight": -1, "text_encoders.x": 5}
+    assert hades.align_lora_depth(lora40, 28)[0] == {**lora, "text_encoders.x": 5}
+    assert hades.align_lora_depth(lora, 28) == (lora, "") and hades.align_lora_depth(lora40, 40) == (lora40, "")
+    same, warning = hades.align_lora_depth(lora, 52)
+    assert same == lora and warning.startswith("Warning")
+    print("[OK] Test 33: 28 <-> 40 block alignment (mergers, multi-merger, LoRAs, sliders, unknown depths) verified")
+
+
+def test_34_merge_math_and_atomic_saves():
+    # ties at the cut keep exactly k entries; a model at weight 0 changes nothing; opposite tensors stay finite and non-zero
+    assert int((hades._ties_trim(torch.ones(4, 4), 0.5) != 0).sum()) == 8
+    base, a, b = torch.zeros(4, 4), torch.full((4, 4), 1.0), torch.full((4, 4), 5.0)
+    for method in ("TIES", "DARE-TIES"):
+        gens = [torch.Generator().manual_seed(i) for i in (0, 1)]
+        assert torch.equal(hades.multi_merge_tensor(method, base, [a, b], (1.0, 0.0), 1.0, 1.0, gens), a)
+    x = torch.randn(4, 4)
+    assert torch.allclose(hades._slerp(x, -x, 0.3), x * 0.4, atol=1e-6)
+
+    with tempfile.TemporaryDirectory() as d:
+        path = os.path.join(d, "m.safetensors")
+        def interrupted(tmp):
+            open(tmp, "wb").close()
+            raise KeyboardInterrupt
+        try:
+            hades.write_atomic(path, interrupted)
+        except KeyboardInterrupt:
+            pass
+        assert os.listdir(d) == [], "an interrupted save must leave nothing"
+        hades.write_atomic(path, lambda tmp: open(tmp, "wb").close())
+        assert os.listdir(d) == ["m.safetensors"]
+
+    # model1 still loaded with an earlier 100% merge: its live weight equals model2's, its stored one does not
+    k = "diffusion_model.blocks.0.mlp.layer1.weight"
+    loaded, other = DummyModelPatcher({k: b}), DummyModelPatcher({k: b})
+    loaded.backup[k] = types.SimpleNamespace(weight=a)
+    assert hades.apply_model_block_merge(loaded, other, [0.5] * 34, 0.5)[1] == 1
+    multi, _ = hades.HaDeSAnimaMultiModelMerger().merge_models(loaded, other, "SLERP", 1.0, 1.0, 0, 1.0, 1.0)
+    assert k in multi.patches
+    print("[OK] Test 34: TIES ties, zero weights, opposite SLERP, atomic saves and repeated merges verified")
+
+
 if __name__ == "__main__":
     test_1_dynamic_topology_and_diffusers_keys()
     test_2_qr_svd_accuracy_and_speed()
@@ -2384,4 +2471,6 @@ if __name__ == "__main__":
     test_30_audit_regressions()
     test_31_sampler_metadata()
     test_32_multi_model_merger()
-    print("\nALL 32 HADES ANIMA SUITE TEST SUITES PASSED!")
+    test_33_cross_depth_28_40()
+    test_34_merge_math_and_atomic_saves()
+    print("\nALL 34 HADES ANIMA SUITE TEST SUITES PASSED!")

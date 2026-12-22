@@ -10,7 +10,8 @@ Claims about what block groups, presets and schedulers do are measured with [`to
 
 ## What the suite does
 
-1. **Topology detection (`28L / 40L / 52L`).** Detects Anima-2.0B (28 DiT blocks), 2.9B (40) and 3.8B (52) plus the 6-layer `llm_adapter`, and maps any depth proportionally onto a 34-band index (`0..27` DiT, `28..33` adapter) used by every merger.
+1. **Topology detection (`28L / 40L / 52L`).** Detects Anima-2.0B (28 DiT blocks), 2.9B (40) and 3.8B (52) plus the 6-layer `llm_adapter`, and maps any depth onto a 34-band index (`0..27` DiT, `28..33` adapter) used by every merger: 2.9B by its known block positions, other depths proportionally.
+   - **Anima 28 + Anima-2.9B.** 2.9B is Anima's 28 blocks with 12 new ones interleaved. The three model mergers and the LoRA loaders match the 28 original blocks by position, in both directions. The result keeps the depth of `model1` (`base_model` in the Multi-Model Merger), so put 2.9B there to keep its 12 new blocks. 3.8B can only be merged with 3.8B for now.
 2. **`llm_adapter` protection.** Mergers keep Model 1's adapter (`0.0`) and LoRA loaders strip adapter keys by default, following the training rule `llm_adapter_lr = 0`. Most finetunes leave the adapter untouched, but not all: `anima-aesthetic-v1.1` retrained it (see the results file).
 3. **Diffusers / Kohya / OneTrainer / Musubi key remapping.** ComfyUI does not translate Diffusers-format Anima LoRAs (`transformer_blocks.X.attn1.to_q`, `ff.net.0.proj`, `text_conditioner`, …). A 24-rule converter maps them to native `MiniTrainDIT` keys, so Diffusers and Kohya LoRAs can be loaded or merged together.
 4. **Pipeline helpers.**
@@ -168,7 +169,7 @@ No group isolates one attribute: each moves composition, structure, texture and 
 
 #### 21. `Anima LoRA Block Weight`
 - **Class:** `HaDeSAnimaLoraBlockWeight`
-- **Purpose:** Applies one LoRA with a multiplier per DiT depth group (`blocks_00_04` … `blocks_24_27`, canonical 28-block index; 40L / 52L models are mapped proportionally) and `other_layers` for the embedders, final layer and unprotected `llm_adapter`. Keys are remapped like the other LoRA nodes.
+- **Purpose:** Applies one LoRA with a multiplier per DiT depth group (`blocks_00_04` … `blocks_24_27`, canonical 28-block index; on 2.9B an inserted block follows the block it was copied from; 52L models are mapped proportionally) and `other_layers` for the embedders, final layer and unprotected `llm_adapter`. Keys are remapped like the other LoRA nodes.
 - **Inputs:** `model`, `lora_name`, `strength_model`, the six group multipliers and `other_layers` (`-2..3`, default `1.0`); optional `clip`, `strength_clip`, `protect_llm_adapter` (default `True`).
 - **Measured:** one style LoRA acted mostly in blocks 05–19, another in 00–04 (with most of its color change in 20–23); blocks 24–27 carried the least change for both. Fixed "style only" / "identity only" presets would be wrong for one of them, so the node has none; use `tools/anima_ablation.py --mode lora --lora <name>` to see where a LoRA acts.
 

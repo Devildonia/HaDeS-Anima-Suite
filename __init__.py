@@ -309,10 +309,54 @@ def detect_anima_topology(keys):
     return n_dit, n_adapter
 
 
+# Anima-2.9B keeps Anima's 28 blocks and interleaves 12 new ones, each after the block it was copied from
+# (inserted_to_source in Gazingstars123/Anima-2.9B's expand_manifest.json).
+INSERTED_BLOCKS_40 = (2, 5, 8, 11, 14, 17, 21, 24, 27, 30, 33, 36)
+STEM_BLOCKS_40 = tuple(i for i in range(40) if i not in INSERTED_BLOCKS_40)
+
+
+def align_block_key(key, n_from, n_to):
+    """The key of the same block in a model of another depth; None for a 2.9B block the 28-block model does not have."""
+    kind, idx = parse_anima_block_key(key)
+    if n_from == n_to or kind != "dit":
+        return key
+    if n_from == 28:
+        new_idx = STEM_BLOCKS_40[idx]
+    elif idx in STEM_BLOCKS_40:
+        new_idx = STEM_BLOCKS_40.index(idx)
+    else:
+        return None
+    start, end = _DIT_BLOCK_RE.search(key).span(1)
+    return f"{key[:start]}{new_idx}{key[end:]}"
+
+
+def require_alignable(node, n_a, n_b):
+    if n_a != n_b and {n_a, n_b} != {28, 40}:
+        raise ValueError(f"HaDeS {node}: a {n_a}-block and a {n_b}-block model cannot be combined; "
+                         "only Anima 28 and Anima-2.9B (40) have a known block correspondence.")
+
+
+def align_lora_depth(sd, n_dit):
+    """Move a canonical LoRA made for the other depth onto the blocks of an `n_dit` model. Returns (sd, note)."""
+    blocks = {idx for kind, idx in map(parse_anima_block_key, sd) if kind == "dit"}
+    if not blocks:
+        return sd, ""
+    n_lora = next((n for n in (28, 40) if max(blocks) < n), 52)
+    if n_lora == n_dit:
+        return sd, ""
+    if {n_lora, n_dit} != {28, 40}:
+        return sd, f"Warning: LoRA reaches block {max(blocks)} but the model has {n_dit}; its blocks were not aligned"
+    aligned = {align_block_key(k, n_lora, n_dit): v for k, v in sd.items()}
+    aligned.pop(None, None)
+    return aligned, f"{n_lora}-block LoRA aligned to the model's {n_dit} blocks"
+
+
 def map_to_canonical_34(kind, idx, n_dit=28, n_adapter=6):
     if kind == "dit" and idx is not None and 0 <= idx < n_dit:
         if n_dit == 28:
             return idx
+        if n_dit == 40:
+            return sum(b <= idx for b in STEM_BLOCKS_40) - 1
         return min(27, max(0, int((idx / float(n_dit)) * 28)))
     if kind == "adapter" and idx is not None and 0 <= idx < n_adapter:
         if n_adapter == 6:
@@ -492,7 +536,9 @@ def compute_subspace_metrics(up1, down1, scale1, up2, down2, scale2):
 
 
 def _same_weight(a, b):
-    """Exact equality of two stored weights that may sit on different devices (one model already loaded on the GPU)."""
+    """Exact equality of two get_key_patches() entries' stored weights, which may sit on different devices. The live
+    state_dict will not do: a model loaded for an earlier merge holds that merge's weights in place."""
+    a, b = a[0][0], b[0][0]
     return torch.equal(a, b.to(a.device))
 
 
@@ -530,6 +576,15 @@ def require_unquantized(key, *weights):
             )
 
 
+def depth_note(n_dit, others):
+    """What a merge of models of different depth did with the blocks only one of them has."""
+    if all(n == n_dit for n in others):
+        return ""
+    if n_dit == 40:
+        return " | 28 blocks aligned to Anima-2.9B; its 12 inserted blocks are kept"
+    return " | Anima-2.9B aligned to 28 blocks; its 12 inserted blocks are left out"
+
+
 def apply_model_block_merge(model1, model2, block_ratios_34, fallback_ratio):
     m = model1.clone()
     base_sd1 = m.model.state_dict()
@@ -540,17 +595,20 @@ def apply_model_block_merge(model1, model2, block_ratios_34, fallback_ratio):
     key_patches2 = model2.get_key_patches("diffusion_model.")
 
     n_dit, n_adapter = detect_anima_topology(base_sd1.keys())
+    n_dit2, _ = detect_anima_topology(base_sd2.keys())
+    require_alignable("Anima Merger", n_dit, n_dit2)
     merged_tensors = 0
     compatible_keys = 0
     warned_fp8 = False
 
     for k, base_w1 in base_sd1.items():
-        if k not in base_sd2:
+        k2 = align_block_key(k, n_dit, n_dit2)
+        if k2 not in base_sd2:
             continue
         if valid_keys is not None and k not in valid_keys:
             continue
 
-        base_w2 = base_sd2[k]
+        base_w2 = base_sd2[k2]
         if base_w1.shape != base_w2.shape:
             raise ValueError(f"HaDeS Anima Merger: Tensor shape mismatch on key '{k}': {tuple(base_w1.shape)} vs {tuple(base_w2.shape)}.")
         require_unquantized(k, base_w1, base_w2)
@@ -568,9 +626,12 @@ def apply_model_block_merge(model1, model2, block_ratios_34, fallback_ratio):
 
         if abs(target_ratio) > 1e-5:
             patch_key = f"diffusion_model.{k}" if not k.startswith("diffusion_model.") else k
-            if patch_key not in m.patches and patch_key not in model2.patches and _same_weight(base_w1, base_w2):
+            if patch_key not in key_patches1:  # model_sampling tables: not weights of the diffusion model
                 continue
-            m.add_patches({patch_key: AnimaMergeAdapter(set(), (key_patches1[patch_key], key_patches2[patch_key], target_ratio, base_w1.dtype))}, 1.0)
+            patch_key2 = f"diffusion_model.{k2}" if not k2.startswith("diffusion_model.") else k2
+            if patch_key not in m.patches and patch_key2 not in model2.patches and _same_weight(key_patches1[patch_key], key_patches2[patch_key2]):
+                continue
+            m.add_patches({patch_key: AnimaMergeAdapter(set(), (key_patches1[patch_key], key_patches2[patch_key2], target_ratio, base_w1.dtype))}, 1.0)
             merged_tensors += 1
 
     if compatible_keys == 0:
@@ -642,7 +703,8 @@ class HaDeSAnimaModelBlockMerger:
         return (
             m,
             format_info(
-                f"HaDeS Anima Model Merged ({mode_str}) | Topology: {n_dit}+{n_adapter} | Modified Tensors: {merged_blocks}",
+                f"HaDeS Anima Model Merged ({mode_str}) | Topology: {n_dit}+{n_adapter} | Modified Tensors: {merged_blocks}"
+                + depth_note(n_dit, [detect_anima_topology(model2.model.state_dict().keys())[0]]),
                 "model_block_merger", mode=mode_str, n_dit=n_dit, n_adapter=n_adapter, modified_tensors=merged_blocks,
             ),
         )
@@ -696,14 +758,19 @@ class HaDeSAnimaPredictiveModelMerger:
         valid_keys = model1.model_keys if hasattr(model1, "model_keys") else None
 
         n_dit, n_adapter = detect_anima_topology(base_sd1.keys())
+        n_dit2, _ = detect_anima_topology(base_sd2.keys())
+        n_dit0 = detect_anima_topology(base_sd0.keys())[0] if base_sd0 is not None else n_dit
+        require_alignable("Predictive Merger", n_dit, n_dit2)
+        require_alignable("Predictive Merger", n_dit, n_dit0)
         block_metrics = {i: {"cos_sim": [], "diff_norm": []} for i in range(34)}
 
         for k, base_w1 in base_sd1.items():
-            if k not in base_sd2:
+            k2 = align_block_key(k, n_dit, n_dit2)
+            if k2 not in base_sd2:
                 continue
             if valid_keys is not None and k not in valid_keys:
                 continue
-            require_unquantized(k, base_w1, base_sd2[k])
+            require_unquantized(k, base_w1, base_sd2[k2])
             if k.endswith(".scale_weight") or not (base_w1.is_floating_point() or base_w1.dtype in _FP8_DTYPES):
                 continue
 
@@ -711,14 +778,15 @@ class HaDeSAnimaPredictiveModelMerger:
             if block_idx is not None:
                 patch_key = f"diffusion_model.{k}" if not k.startswith("diffusion_model.") else k
                 w1 = get_baked_weight(model1, patch_key, base_w1)
-                w2 = get_baked_weight(model2, patch_key, base_sd2[k])
+                w2 = get_baked_weight(model2, k2 if k2.startswith("diffusion_model.") else f"diffusion_model.{k2}", base_sd2[k2])
                 if w1.shape != w2.shape:
                     raise ValueError(f"HaDeS Predictive Merger: Shape mismatch on '{k}': {tuple(w1.shape)} vs {tuple(w2.shape)}.")
 
                 t1, t2 = deterministic_sample_pair(w1, w2, max_samples=4096)
 
-                if base_sd0 is not None and k in base_sd0 and base_sd0[k].shape == base_w1.shape:
-                    w0 = get_baked_weight(base_model, patch_key, base_sd0[k])
+                k0 = align_block_key(k, n_dit, n_dit0)
+                if base_sd0 is not None and k0 in base_sd0 and base_sd0[k0].shape == base_w1.shape:
+                    w0 = get_baked_weight(base_model, k0 if k0.startswith("diffusion_model.") else f"diffusion_model.{k0}", base_sd0[k0])
                     t0, _ = deterministic_sample_pair(w0, w0, max_samples=4096)
                     t0 = t0.to(t1.device)
                     d1 = t1 - t0
@@ -806,7 +874,7 @@ class HaDeSAnimaPredictiveModelMerger:
         info_lines = [
             "=== HADES ANIMA PREDICTIVE MERGE RECIPE ===",
             f"Preset: {preset} | Analysis: {analysis_mode}",
-            f"Topology: {n_dit} DiT + {n_adapter} Adapter (Bridge: {bridge_status}) | Tensors merged: {merged_blocks}",
+            f"Topology: {n_dit} DiT + {n_adapter} Adapter (Bridge: {bridge_status}) | Tensors merged: {merged_blocks}{depth_note(n_dit, [n_dit2])}",
             f"Target Influence: {target_influence} | Aggressiveness: {aggressiveness}\n",
             "--- GROUP PREDICTIONS ---"
         ]
@@ -849,9 +917,12 @@ def _ties_trim(tau, density):
         return tau
     if k <= 0:
         return torch.zeros_like(tau)
-    # The (n - k)-th smallest magnitude; a sort is ~40x faster than kthvalue on CUDA for these sizes
-    threshold = tau.abs().flatten().sort().values[tau.numel() - k - 1]
-    return tau * (tau.abs() > threshold)
+    # Exactly the k largest: a magnitude threshold drops every entry tied at the cut (all of a constant tensor).
+    # A stable sort breaks ties by position, and is ~40x faster than kthvalue on CUDA for these sizes.
+    keep = tau.flatten().abs().sort(descending=True, stable=True).indices[:k]
+    mask = torch.zeros(tau.numel(), dtype=torch.bool, device=tau.device)
+    mask[keep] = True
+    return tau * mask.view_as(tau)
 
 
 def _dare_drop(tau, density, generator):
@@ -869,10 +940,10 @@ def _sign_consensus(taus):
 
 
 def _slerp(a, b, t):
-    """Spherical interpolation of two whole weight tensors; linear when they are (nearly) parallel."""
+    """Spherical interpolation of two whole weight tensors; linear when they are (nearly) parallel or opposite."""
     cos = torch.nn.functional.cosine_similarity(a.flatten(), b.flatten(), dim=0).clamp(-1.0, 1.0)
     omega = torch.arccos(cos)
-    if float(omega) < 1e-4:
+    if float(omega) < 1e-4 or math.pi - float(omega) < 1e-3:
         return a + (b - a) * t
     so = torch.sin(omega)
     return a * (torch.sin((1.0 - t) * omega) / so) + b * (torch.sin(t * omega) / so)
@@ -894,7 +965,9 @@ def multi_merge_tensor(method, base, thetas, weights, density, scale, generators
         t = n * c / (1.0 + (n - 1) * c)
         return base + t * torch.stack(taus).mean(0)
     total = sum(weights)
-    taus = [tau * (w * len(weights) / total) for tau, w in zip(taus, weights)]
+    # TIES averages only the entries that agree, so a model at weight 0 is not one of the models averaged
+    n = sum(w != 0 for w in weights) if method in ("TIES", "DARE-TIES") else len(weights)
+    taus = [tau * (w * n / total) for tau, w in zip(taus, weights)]
     if method in ("DARE", "DARE-TIES"):
         taus = [_dare_drop(tau, density, g) for tau, g in zip(taus, generators)]
     if method == "TIES":
@@ -983,7 +1056,7 @@ class HaDeSAnimaMultiModelMerger:
         else:
             if base_model is None:
                 raise ValueError(f"HaDeS Multi-Model Merger: {method} needs base_model, the checkpoint the models were finetuned from.")
-            if sum(w for _, w in models) <= 0:
+            if method != "Model Stock" and sum(w for _, w in models) <= 0:
                 raise ValueError("HaDeS Multi-Model Merger: the model weights add up to 0.")
             anchor = base_model
 
@@ -994,27 +1067,37 @@ class HaDeSAnimaMultiModelMerger:
         kps = [mm.get_key_patches("diffusion_model.") for mm, _ in models]
         model_weights = tuple(float(w) for _, w in models)
         n_dit, n_adapter = detect_anima_topology(sd0.keys())
+        depths = [detect_anima_topology(sd.keys())[0] for sd in sds]
+        for n in depths:
+            require_alignable("Multi-Model Merger", n_dit, n)
 
         merged = 0
         adapter_kept = 0
         for k, w0 in sd0.items():
             if k.endswith(".scale_weight") or not (w0.is_floating_point() or w0.dtype in _FP8_DTYPES):
                 continue
-            if any(k not in sd for sd in sds):
+            ks = [align_block_key(k, n_dit, n) for n in depths]
+            if any(ki not in sd for ki, sd in zip(ks, sds)):
                 continue
-            require_unquantized(k, w0, *(sd[k] for sd in sds))
-            for sd in sds:
-                if sd[k].shape != w0.shape:
-                    raise ValueError(f"HaDeS Multi-Model Merger: shape mismatch on '{k}': {tuple(w0.shape)} vs {tuple(sd[k].shape)} (different Anima topologies?).")
+            ws = [sd[ki] for ki, sd in zip(ks, sds)]
+            require_unquantized(k, w0, *ws)
+            for w in ws:
+                if w.shape != w0.shape:
+                    raise ValueError(f"HaDeS Multi-Model Merger: shape mismatch on '{k}': {tuple(w0.shape)} vs {tuple(w.shape)} (different Anima topologies?).")
             if protect_llm_adapter and "llm_adapter" in k:
                 adapter_kept += 1
                 continue
             patch_key = k if k.startswith("diffusion_model.") else f"diffusion_model.{k}"
-            patched = patch_key in m.patches or any(patch_key in mm.patches for mm, _ in models)
-            if not patched and all(_same_weight(w0, sd[k]) for sd in sds):
+            if patch_key not in (kps[0] if kp0 is None else kp0):  # model_sampling tables
+                continue
+            patch_keys = [ki if ki.startswith("diffusion_model.") else f"diffusion_model.{ki}" for ki in ks]
+            patched = patch_key in m.patches or any(pk in mm.patches for pk, (mm, _) in zip(patch_keys, models))
+            stored = [kp[pk] for kp, pk in zip(kps, patch_keys)]
+            anchor_stored = kp0[patch_key] if kp0 is not None else stored[0]
+            if not patched and all(_same_weight(anchor_stored, s) for s in stored):
                 continue
             adapter = AnimaMultiMergeAdapter(set(), (
-                kp0[patch_key] if kp0 is not None else None, tuple(kp[patch_key] for kp in kps),
+                kp0[patch_key] if kp0 is not None else None, tuple(stored),
                 model_weights, method, float(density), float(scale), int(seed), w0.dtype,
             ))
             m.add_patches({patch_key: adapter}, 1.0)
@@ -1028,7 +1111,7 @@ class HaDeSAnimaMultiModelMerger:
         info = (
             f"HaDeS Anima Multi-Model Merge | Method: {method} | Models: {len(models)} | {params} | "
             f"Weights: {', '.join(f'{w:.2f}' for w in model_weights)} | Topology: {n_dit}+{n_adapter} | "
-            f"Modified Tensors: {merged} | llm_adapter: {adapter_note}"
+            f"Modified Tensors: {merged} | llm_adapter: {adapter_note}{depth_note(n_dit, depths)}"
         )
         return (m, format_info(
             info, "multi_model_merger", method=method, models=len(models), density=float(density), scale=float(scale),
@@ -1040,16 +1123,18 @@ class HaDeSAnimaMultiModelMerger:
 # 3. HADES ANIMA PREDICTIVE MULTI LORA LOADER (SUBSPACE & ENERGY MODULATION)
 # ==============================================================================
 def load_anima_lora_patches(lora_name, model, clip, protect_llm_adapter=True):
-    """Load a LoRA file from models/loras into ComfyUI patch dicts keyed by model / CLIP weight keys."""
+    """Load a LoRA file from models/loras into ComfyUI patch dicts keyed by model / CLIP weight keys. Returns (patches, depth note)."""
     path = folder_paths.get_full_path_or_raise("loras", lora_name)
     raw = comfy.utils.load_torch_file(path, safe_load=True)
     canonical_sd, _ = canonicalize_anima_lora_sd(_convert_lora_fn(raw), strip_llm_adapter=protect_llm_adapter)
     key_map = {}
+    note = ""
     if model is not None:
+        canonical_sd, note = align_lora_depth(canonical_sd, detect_anima_topology(model.model.state_dict().keys())[0])
         key_map = comfy.lora.model_lora_keys_unet(model.model, key_map)
     if clip is not None:
         key_map = comfy.lora.model_lora_keys_clip(clip.cond_stage_model, key_map)
-    return comfy.lora.load_lora(canonical_sd, key_map)
+    return comfy.lora.load_lora(canonical_sd, key_map), note
 
 
 class HaDeSAnimaPredictiveMultiLoraLoader:
@@ -1241,13 +1326,15 @@ class HaDeSAnimaPredictiveMultiLoraLoader:
             l_path = folder_paths.get_full_path_or_raise("loras", l_name)
             raw_sd = _convert_lora_fn(comfy.utils.load_torch_file(l_path, safe_load=True))
             canon_sd, stats = canonicalize_anima_lora_sd(raw_sd, strip_llm_adapter=protect_llm_adapter)
+            canon_sd, note = align_lora_depth(canon_sd, detect_anima_topology(model.model.state_dict().keys())[0])
             m_res, c_res = comfy.sd.load_lora_for_models(new_model, new_clip, canon_sd, str_val, str_val)
             return (
                 m_res,
                 c_res,
                 format_info(
                     f"HaDeS Multi-LoRA: Single active LoRA '{l_name}' applied at strength {str_val:+.2f} "
-                    f"(Remapped: {stats['remapped_keys']}, Protect Adapter: {protect_llm_adapter}, Adapter Stripped: {stats['stripped_adapter_keys']})",
+                    f"(Remapped: {stats['remapped_keys']}, Protect Adapter: {protect_llm_adapter}, Adapter Stripped: {stats['stripped_adapter_keys']})"
+                    + (f" | {note}" if note else ""),
                     "multi_lora", active_loras=1, protect_adapter=bool(protect_llm_adapter),
                 ),
             )
@@ -1255,7 +1342,7 @@ class HaDeSAnimaPredictiveMultiLoraLoader:
         model_sd = new_model.model.state_dict()
         n_dit, n_adapter = detect_anima_topology(model_sd.keys())
 
-        loaded_loras = [load_anima_lora_patches(name, model, clip, protect_llm_adapter=protect_llm_adapter) for name, _ in active_slots]
+        loaded_loras, depth_notes = zip(*(load_anima_lora_patches(name, model, clip, protect_llm_adapter=protect_llm_adapter) for name, _ in active_slots))
         base_lora = loaded_loras[0]
 
         secondary_curves = []
@@ -1336,6 +1423,7 @@ class HaDeSAnimaPredictiveMultiLoraLoader:
             "=== HADES PREDICTIVE MULTI-LORA APPLIED ===",
             f"Preset: {preset} | Aggressiveness: {aggressiveness} | Topology: {n_dit}+{n_adapter} | Protect Adapter: {protect_llm_adapter}",
             f"Active LoRAs ({len(active_slots)}): " + ", ".join([f"{name} ({s:+.2f})" for name, s in active_slots]),
+            *(f"{name}: {note}" for (name, _), note in zip(active_slots, depth_notes) if note),
             "\n--- PRIMARY SLOT (PRI) MULTIPLIERS (34 BLOCKS) ---",
             ",".join(str(r) for r in primary_multipliers),
         ]
@@ -1396,7 +1484,7 @@ class HaDeSAnimaLoraBlockWeight:
             for b in band:
                 band_weight[b] = w
 
-        patches = load_anima_lora_patches(lora_name, model, clip, protect_llm_adapter=protect_llm_adapter)
+        patches, note = load_anima_lora_patches(lora_name, model, clip, protect_llm_adapter=protect_llm_adapter)
         new_model = model.clone()
         model_keys = set(new_model.model.state_dict().keys())
         n_dit, n_adapter = detect_anima_topology(model_keys)
@@ -1422,7 +1510,7 @@ class HaDeSAnimaLoraBlockWeight:
         info = (
             f"HaDeS LoRA Block Weight | LoRA: {lora_name} | Model {strength_model:+.2f} | CLIP {strength_clip:+.2f} | "
             f"Blocks 00-04/05-09/10-14/15-19/20-23/24-27: {'/'.join(f'{w:.2f}' for w in weights)} | Other: {other_layers:.2f} | "
-            f"Topology: {n_dit}+{n_adapter} | Protect Adapter: {protect_llm_adapter}"
+            f"Topology: {n_dit}+{n_adapter} | Protect Adapter: {protect_llm_adapter}" + (f" | {note}" if note else "")
         )
         return (new_model, new_clip, format_info(
             info, "lora_block_weight", lora=lora_name, strength_model=strength_model, weights=weights,
@@ -1455,6 +1543,17 @@ def lora_output_path(output_dir, export_filename, default_name, donor_paths=(), 
                 break
             counter += 1
     return candidate
+
+
+def write_atomic(path, write):
+    """write(tmp) next to `path`, then rename: an interrupted save never leaves a partial file under the final name."""
+    tmp = f"{path}.{os.getpid()}.part"
+    try:
+        write(tmp)
+        os.replace(tmp, path)
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
 
 
 def default_lora_dir():
@@ -1683,6 +1782,15 @@ class HaDeSAnimaStandaloneLoraMerger:
         sd_a, rem_a = canonicalize_anima_lora_sd(raw_a, strip_llm_adapter=protect_llm_adapter)
         sd_b, rem_b = canonicalize_anima_lora_sd(raw_b, strip_llm_adapter=protect_llm_adapter)
 
+        # A manual topology_override describes partial LoRAs whose keys are already numbered for that depth
+        notes = []
+        if str(topology_override).startswith("Auto") or reference_model is not None:
+            target = reference_model.model.state_dict() if reference_model is not None else [*sd_a, *sd_b]
+            n_target, _ = detect_anima_topology(target)
+            sd_a, note_a = align_lora_depth(sd_a, n_target)
+            sd_b, note_b = align_lora_depth(sd_b, n_target)
+            notes = [f"{name}: {note}" for name, note in ((lora_a, note_a), (lora_b, note_b)) if note]
+
         map_a, bias_a, skip_a = self._collect_prefixes(sd_a)
         map_b, bias_b, skip_b = self._collect_prefixes(sd_b)
         all_prefixes = sorted(set(map_a.keys()).union(set(map_b.keys())))
@@ -1858,7 +1966,7 @@ class HaDeSAnimaStandaloneLoraMerger:
             "weights_a_34": ",".join(str(r) for r in block_ratios_a),
             "weights_b_34": ",".join(str(r) for r in block_ratios_b),
         }
-        safetensors.torch.save_file(merged_sd, output_filepath, metadata=metadata)
+        write_atomic(output_filepath, lambda tmp: safetensors.torch.save_file(merged_sd, tmp, metadata=metadata))
 
         info_lines = [
             "=== HADES ANIMA STANDALONE LORA MERGER (QR-SVD) ===",
@@ -1868,6 +1976,7 @@ class HaDeSAnimaStandaloneLoraMerger:
         ]
         if stats["skipped_keys"] > 0:
             info_lines.append(f"Warning: Skipped {stats['skipped_keys']} non-standard adapter(s) (DoRA/LoHa/LoKr).")
+        info_lines.extend(notes)
         info_lines.extend([
             "\n--- DONOR A WEIGHTS (34 BLOCKS) ---",
             ",".join(str(r) for r in block_ratios_a),
@@ -1923,6 +2032,9 @@ class HaDeSAnimaLoraExtractor:
 
         device = comfy.model_management.get_torch_device()
         n_dit, _ = detect_anima_topology(sd_t.keys())
+        n_base, _ = detect_anima_topology(sd_b.keys())
+        if n_dit != n_base:
+            raise ValueError(f"HaDeS LoRA Extractor: model_tuned has {n_dit} blocks and model_base {n_base}; use the base of the same depth.")
         lora_sd = {}
         stats = {"lora": 0, "diff": 0, "identical": 0, "adapter_skipped": 0}
         energy_kept = []
@@ -1964,14 +2076,15 @@ class HaDeSAnimaLoraExtractor:
 
         output_filepath = lora_output_path(self.output_dir, export_filename, "HaDeS_Extracted_LoRA", overwrite_existing=overwrite_existing)
         mean_energy = sum(energy_kept) / len(energy_kept) if energy_kept else 1.0
-        safetensors.torch.save_file(lora_sd, output_filepath, metadata={
+        metadata = {
             "author": "HaDeS",
             "format": "pt",
             "hades/suite_version": __version__,
             "hades/rank": str(rank),
             "hades/energy_kept": f"{mean_energy:.4f}",
             "hades/include_llm_adapter": str(include_llm_adapter),
-        })
+        }
+        write_atomic(output_filepath, lambda tmp: safetensors.torch.save_file(lora_sd, tmp, metadata=metadata))
 
         size_mb = os.path.getsize(output_filepath) / (1024 ** 2)
         adapter_note = "extracted" if include_llm_adapter else f"kept from base ({stats['adapter_skipped']} tensors skipped)"
@@ -2071,7 +2184,7 @@ class HaDeSAnimaLoraResize:
 
         output_filepath = lora_output_path(self.output_dir, export_filename, "HaDeS_Resized_LoRA", donor_paths=(src_path,), overwrite_existing=overwrite_existing)
         mean_energy = sum(energies) / len(energies)
-        safetensors.torch.save_file(out_sd, output_filepath, metadata={
+        metadata = {
             "author": "HaDeS",
             "format": "pt",
             "hades/suite_version": __version__,
@@ -2079,7 +2192,8 @@ class HaDeSAnimaLoraResize:
             "hades/target_rank": str(target_rank),
             "hades/dynamic_energy": str(dynamic_energy),
             "hades/energy_kept": f"{mean_energy:.4f}",
-        })
+        }
+        write_atomic(output_filepath, lambda tmp: safetensors.torch.save_file(out_sd, tmp, metadata=metadata))
 
         size_in = os.path.getsize(src_path) / (1024 ** 2)
         size_out = os.path.getsize(output_filepath) / (1024 ** 2)
@@ -2177,7 +2291,7 @@ class HaDeSAnimaCLIPBlockMerger:
                         target_ratio = style_abstraction
 
             if abs(target_ratio) > 1e-5:
-                if k not in c.patcher.patches and k not in clip2.patcher.patches and _same_weight(base_w1, base_w2):
+                if k not in c.patcher.patches and k not in clip2.patcher.patches and _same_weight(key_patches1[k], key_patches2[k]):
                     continue
                 c.patcher.add_patches({k: AnimaMergeAdapter(set(), (key_patches1[k], key_patches2[k], target_ratio, base_w1.dtype))}, 1.0)
                 merged_blocks += 1
@@ -2488,14 +2602,14 @@ class HaDeSAnimaModelSaver:
                 "hades/timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
             }
 
-        comfy.utils.save_torch_file(final_sd, out_filepath, metadata=metadata)
+        write_atomic(out_filepath, lambda tmp: comfy.utils.save_torch_file(final_sd, tmp, metadata=metadata))
 
         if adapter_path and adapter_sd:
             adapter_meta = dict(metadata)
             if adapter_meta:
                 adapter_meta["modelspec.title"] = f"{filename}_adapter"
                 adapter_meta["hades/component"] = "AnimaTextConditioner (llm_adapter)"
-            comfy.utils.save_torch_file(adapter_sd, adapter_path, metadata=adapter_meta)
+            write_atomic(adapter_path, lambda tmp: comfy.utils.save_torch_file(adapter_sd, tmp, metadata=adapter_meta))
 
         file_size_bytes = os.path.getsize(out_filepath) if os.path.exists(out_filepath) else 0
         file_size_gb = file_size_bytes / (1024 ** 3)
