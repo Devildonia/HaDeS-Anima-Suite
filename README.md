@@ -359,7 +359,7 @@ The suite draws its own canvas widgets (`web/hades_widgets.js`): a neutral dark 
 
 ![Anima KSampler with the HaDeS widgets (left) and the standard ComfyUI widgets (right)](docs/images/ui_hades_vs_standard.webp)
 
-To use the plain ComfyUI inputs instead, open **Settings → HaDeS Anima Suite → Appearance** and enable `Use standard ComfyUI widgets on HaDeS nodes` (setting id `HaDeS.ClassicUI`). It applies immediately to all 29 nodes; a single node can also be switched from its right-click menu (**HaDeS Suite → Use standard ComfyUI widgets**).
+To use the plain ComfyUI inputs instead, open **Settings → HaDeS Anima Suite → Appearance** and enable `Use standard ComfyUI widgets on HaDeS nodes` (setting id `HaDeS.ClassicUI`). It applies immediately to all 30 nodes; a single node can also be switched from its right-click menu (**HaDeS Suite → Use standard ComfyUI widgets**).
 
 Both the classic LiteGraph canvas and the Vue node renderer (*Nodes 2.0*, `Comfy.VueNodes.Enabled`) are supported, including the classic-widget toggle.
 
@@ -403,11 +403,11 @@ python tools/corner_shield_measure.py --images "<renders>/**/*.png" --out <folde
 Comfyui-HaDeS-Anima-BlockMerger/
 ├── .github/workflows/ci.yml  # CI (Python 3.10-3.12 + JS syntax checks)
 ├── __init__.py               # 34-band topology, Diffusers remapper, info contract, 5 mergers, Model Saver, LoRA Extractor, LoRA Block Weight, LoRA Resize
-├── anima_pipeline_nodes.py   # Prompt Studio, Artist & Character Picker, NAG, Latent, LoRA Remapper, Corner Shield, Telemetry
-├── anima_ksampler_nodes.py   # Single, Dual-Pass and Triple-Pass KSamplers, Sampler Metadata, Anima schedulers
+├── anima_pipeline_nodes.py   # Prompt Studio, Prompt Board, Artist & Character Picker, NAG, Latent, LoRA Remapper, Corner Shield, Telemetry
+├── anima_ksampler_nodes.py   # Single, Dual-Pass and Triple-Pass KSamplers, Turbo LoRA, Sampler Metadata, Anima schedulers
 ├── anima_multi_lora_nodes.py # Multi-LoRA
 ├── anima_image_saver_nodes.py # Image Saver and the record of what each node sampled
-├── anima_loader_nodes.py     # Model / text encoder / VAE loaders and VAE Decode
+├── anima_loader_nodes.py     # Anima Loader, model / text encoder / VAE loaders and VAE Decode
 ├── web/
 │   ├── icon.png
 │   ├── hades_suite.js        # Extension entry point and settings (30 nodes)
@@ -427,7 +427,7 @@ Comfyui-HaDeS-Anima-BlockMerger/
 │   ├── RESULTS.md            # Lettering, training and turbo LoRA tests
 │   └── lab/                  # Scripts behind RESULTS.md (not in the Registry package)
 ├── tests/
-│   ├── test_hades_suite.py   # 34 test suites (standalone stubs or real ComfyUI)
+│   ├── test_hades_suite.py   # 40 test suites (standalone stubs or real ComfyUI)
 │   ├── smoke_test.py         # Boots a real ComfyUI server and runs graphs through it
 │   ├── frontend_test.py      # The HaDeS widgets in a headless browser (classic + Nodes 2.0)
 │   └── frontend_checks.js    # In-page checks used by frontend_test.py
