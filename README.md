@@ -371,7 +371,8 @@ Comfyui-HaDeS-Anima-BlockMerger/
 │   ├── anima_ablation.py     # Measurement script (dev tool, not a node)
 │   ├── corner_shield_measure.py  # Corner Shield detection / heal measurement (dev tool)
 │   ├── ABLATION_RESULTS.md   # Measured results
-│   └── RESULTS.md            # Lettering, training and turbo LoRA tests
+│   ├── RESULTS.md            # Lettering, training and turbo LoRA tests
+│   └── lab/                  # Scripts behind RESULTS.md (not in the Registry package)
 ├── tests/
 │   ├── test_hades_suite.py   # 34 test suites (standalone stubs or real ComfyUI)
 │   ├── smoke_test.py         # Boots a real ComfyUI server and runs graphs through it
