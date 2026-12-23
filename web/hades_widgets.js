@@ -139,6 +139,33 @@ export function clampNum(val, min, max, decimals = 2) {
     return Math.round(clamped * factor) / factor;
 }
 
+// A row whose input is linked: since frontend 1.59 a widget suppressed by its connection is not drawn if it is a custom one,
+// which left a blank row where the cable came in. The row stays, faded by the frontend, and says where its value comes from.
+function drawLinkedRows(widget) {
+    if (!widget._hadesBackingWidget) return;
+    Object.defineProperty(widget, "connectionSuppressed", { get: () => false, set() {}, configurable: true });
+    const { draw, mouse } = widget;
+    const isLinked = (w, node) => node?.getSlotFromWidget?.(w)?.link != null;
+    // Nodes 2.0 still sends the pointer to a linked row
+    if (mouse) widget.mouse = function (event, pos, node) { return isLinked(this, node) ? false : mouse.call(this, event, pos, node); };
+    widget.draw = function (ctx, node, width, y, ...rest) {
+        if (!isLinked(this, node)) return draw.call(this, ctx, node, width, y, ...rest);
+        const x = 12, w = width - 24, h = 24;
+        const tag = String(this._hadesTag).toUpperCase();
+        ctx.save();
+        drawRowSurface(ctx, x, y + 2, w, h);
+        ctx.font = HADES_FONT.label;
+        const tagW = Math.max(w < 280 ? 48 : 56, ctx.measureText(tag).width + tag.length * 0.6 + 14);  // 0.6: the label's letter spacing
+        drawRowLabel(ctx, x, y + 2, h, tagW, tag);
+        ctx.font = `italic ${HADES_FONT.text}`;
+        ctx.fillStyle = HADES_THEME.textSecondary;
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText("from the linked input", x + tagW + 10, y + 2 + h / 2 + 0.5);
+        ctx.restore();
+    };
+}
+
 // Vue nodes paint each legacy widget into its own <canvas> (WidgetLegacy), sized from getBoundingClientRect(),
 // which includes the graph zoom. Re-fit it to its CSS layout width so drawn bounds match pointer offsets at any zoom.
 function wrapVueWidgetDraw(widget) {
@@ -622,6 +649,7 @@ export function applyNodeFrameStyle(node) {
         node.addCustomWidget = function (widget) {
             if (widget) {
                 widget._isHadesCustom = true;
+                drawLinkedRows(widget);
                 if (widget.draw) wrapVueWidgetDraw(widget);
                 if (!widget._origComputeSize) widget._origComputeSize = widget.computeSize;
                 if (!widget._origDraw) widget._origDraw = widget.draw;
@@ -988,6 +1016,7 @@ export function createStyledComboWidget(node, backingWidget, config = {}) {
     return {
         name: `hades_combo_${backingWidget?.name || label}`,
         _hadesBackingWidget: backingWidget,
+        _hadesTag: tag,
         type: "custom",
         value: "",
         tooltip: plainTooltip,
@@ -1103,6 +1132,7 @@ export function createSpectralSliderWidget(node, backingWidget, config = {}) {
     return {
         name: `hades_slider_${backingWidget?.name || label}`,
         _hadesBackingWidget: backingWidget,
+        _hadesTag: rangeTag || tag,
         type: "custom",
         value: "",
         tooltip: plainTooltip,
@@ -1361,6 +1391,7 @@ export function createStyledTextRowWidget(node, backingWidget, config = {}) {
     return {
         name: `hades_text_${backingWidget?.name || tag}`,
         _hadesBackingWidget: backingWidget,
+        _hadesTag: tag,
         type: "custom",
         value: "",
         tooltip: plainTooltip,
@@ -1467,6 +1498,7 @@ export function createStyledToggleWidget(node, backingWidget, config = {}) {
     return {
         name: `hades_toggle_${backingWidget?.name || label}`,
         _hadesBackingWidget: backingWidget,
+        _hadesTag: tag,
         type: "custom",
         value: "",
         tooltip: plainTooltip,

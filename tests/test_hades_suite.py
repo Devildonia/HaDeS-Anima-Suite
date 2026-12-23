@@ -920,9 +920,12 @@ def test_9_latent_pipeline_guard():
     vae_64 = DummyVAE(64)
 
     # 1. Verify 1280x1280 white-background bias shift -> 1216x1216
-    latent_dict, w, h, info = guard.generate_latent(
-        "Custom (Auto-Snap to 32px Grid)", 1280, 1280, 1, prevent_29b_white_bg_bias=True, vae=vae_16
+    latent_dict, w, h, info, seed = guard.generate_latent(
+        "Custom (Auto-Snap to 32px Grid)", 1280, 1280, 1, prevent_29b_white_bg_bias=True, vae=vae_16, seed=1200
     )
+    # The shared seed comes out unchanged, last and optional, so older workflows keep their links and still queue
+    assert seed == 1200 and hades.parse_info_meta(info)["seed"] == 1200
+    assert guard.RETURN_NAMES[-1] == "seed" and "seed" in guard.INPUT_TYPES()["optional"]
     assert (w, h) == (1216, 1216)
     assert tuple(latent_dict["samples"].shape) == (1, 16, 1216 // 8, 1216 // 8)
 

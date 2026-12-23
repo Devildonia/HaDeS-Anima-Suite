@@ -122,6 +122,31 @@ async (mode) => {
         fail("KSampler shift row was not drawn");
     }
 
+    // An Anima Latent saved before it had a seed keeps its values, and its seed starts at 0 / fixed
+    const latent = LiteGraph.createNode("HaDeSAnimaLatentPipelineGuard");
+    app.graph.add(latent);
+    const old = latent.serialize();
+    const values = ["Custom (Auto-Snap to 32px Grid)", 1152, 1536, 2, true];
+    latent.configure({ ...old, widgets_values: values, outputs: old.outputs.slice(0, 4) });
+    const names = ["resolution_preset", "custom_width", "custom_height", "batch_size", "prevent_29b_white_bg_bias", "seed", "control_after_generate"];
+    const loaded = names.map((n) => latent.widgets.find((w) => w.name === n)?.value);
+    if (JSON.stringify(loaded) !== JSON.stringify([...values, 0, "fixed"])) fail(`Anima Latent from an older workflow loads as ${JSON.stringify(loaded)}`);
+    if (latent.outputs.at(-1)?.name !== "seed") fail("Anima Latent from an older workflow has no seed output");
+
+    // A row whose input is linked is still drawn: the frontend skips custom widgets it marks as suppressed by the connection
+    const seedRow = sampler.widgets.find((w) => w.name === "hades_text_seed");
+    let drawn = 0;
+    const drawSeedRow = seedRow.draw;
+    seedRow.draw = function () {
+        drawn++;
+        return drawSeedRow.apply(this, arguments);
+    };
+    latent.connect(4, sampler, sampler.inputs.indexOf(sampler.getSlotFromWidget(seedRow)));
+    drawn = 0;
+    if (mode === "vue") seedRow.triggerDraw?.();
+    else app.canvas.draw(true, true);
+    if (!drawn || seedRow.connectionSuppressed) fail("a row with a linked input is not drawn");
+
     app.graph.clear();
     return failures;
 }

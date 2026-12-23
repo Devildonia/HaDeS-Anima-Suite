@@ -45,7 +45,7 @@ HADES_META_SCHEMA = {
     "model_saver": ("saved_path", "format", "precision", "topology"),
     "prompt_studio": ("variant", "tag_count", "stripped_tags"),
     "nag": ("active", "scale", "alpha", "tau", "start", "end"),
-    "latent": ("width", "height", "batch"),
+    "latent": ("width", "height", "batch", "seed"),
     "lora_remapper": ("protect_adapter", "remapped_keys", "stripped_adapter_keys"),
     "corner_shield": ("mode", "detected"),
     "ksampler": ("width", "height", "steps", "cfg", "flow_shift", "sampler", "scheduler", "seed", "denoise"),

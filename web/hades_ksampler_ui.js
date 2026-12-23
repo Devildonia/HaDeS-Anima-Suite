@@ -107,8 +107,6 @@ export function createSeedRows(node, wSeed, wControl, seedTooltip = "") {
             tag: "SEED",
             numeric: true,
             promptTitle: "Seed",
-            isDisabled: seedLinked,
-            disabledText: "From the linked seed input",
             tooltip: seedTooltip,
         })));
     }

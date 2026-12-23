@@ -894,16 +894,19 @@ class HaDeSAnimaLatentPipelineGuard:
             "optional": {
                 "model": ("MODEL", {"tooltip": "Optional Anima model to inspect topology (28L / 40L / 52L)."}),
                 "vae": ("VAE", {"tooltip": "Optional VAE to validate 16-channel Wan21/Qwen-Image compatibility (blocks 64ch VAE error)."}),
+                # optional, and the last widget: workflows saved before it existed still load and queue
+                "seed": ("INT", {"default": 0, "min": 0, "max": 0xffffffffffffffff, "control_after_generate": "fixed",
+                                 "tooltip": "Connect the seed output to every node with a seed: one value reproduces the whole image."}),
             }
         }
 
-    RETURN_TYPES = ("LATENT", "INT", "INT", "STRING")
-    RETURN_NAMES = ("latent", "width", "height", "info")
+    RETURN_TYPES = ("LATENT", "INT", "INT", "STRING", "INT")
+    RETURN_NAMES = ("latent", "width", "height", "info", "seed")
     FUNCTION = "generate_latent"
     CATEGORY = "HaDeS/Anima Pipeline"
 
     def generate_latent(self, resolution_preset, custom_width, custom_height, batch_size,
-                        prevent_29b_white_bg_bias=False, model=None, vae=None):
+                        prevent_29b_white_bg_bias=False, model=None, vae=None, seed=0):
         if vae is not None:
             ch = getattr(vae, "latent_channels", None)
             if ch is None and hasattr(vae, "first_stage_model"):
@@ -947,7 +950,7 @@ class HaDeSAnimaLatentPipelineGuard:
 
         info_lines = [
             "=== HADES ANIMA LATENT & PIPELINE GUARD ===",
-            f"Resolution: {w}x{h} ({mp:.2f} MP - {mp_status}) | Batch: {batch_size}",
+            f"Resolution: {w}x{h} ({mp:.2f} MP - {mp_status}) | Batch: {batch_size} | Seed: {seed}",
             f"Latent Shape: [{batch_size}, 16, {h // 8}, {w // 8}] (32px Grid Aligned)",
             f"Detected Model: {topo_str}",
             f"VAE Check: {vae_str}",
@@ -955,7 +958,7 @@ class HaDeSAnimaLatentPipelineGuard:
         if bias_adjusted:
             info_lines.append("Note: Auto-shifted 1280x1280 -> 1216x1216 to prevent Anima-2.9B white background bias.")
 
-        return ({"samples": latent}, w, h, format_info("\n".join(info_lines), "latent", width=w, height=h, batch=batch_size))
+        return ({"samples": latent}, w, h, format_info("\n".join(info_lines), "latent", width=w, height=h, batch=batch_size, seed=seed), seed)
 
 
 # ==============================================================================

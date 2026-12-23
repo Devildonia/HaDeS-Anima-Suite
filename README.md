@@ -220,6 +220,7 @@ No group isolates one attribute: each moves composition, structure, texture and 
 #### 8. `Anima Latent`
 - **Class:** `HaDeSAnimaLatentPipelineGuard`
 - **Purpose:** 16-channel latents (`[B, 16, H // 8, W // 8]`) with optional `model` / `vae` validation.
+- **Shared seed:** connect the `seed` output to every node with a `seed` input, so one value reproduces the whole image. It starts on `fixed` and does not change the latent, which is empty.
 - **Checks:**
   - **64-channel VAE:** raises a clear error if the 64-channel Qwen-Image 2.1 VAE is connected instead of the 16-channel `qwen_image_vae.safetensors`.
   - **Anima-2.9B `1280×1280`:** with `prevent_29b_white_bg_bias` (off by default), shifts `1280×1280` to `1216×1216`, following the community report that this size biases 2.9B towards white backgrounds (not measured here).

@@ -7,13 +7,18 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- **Anima Latent has a seed and a `seed` output:** connect it to every node with a `seed` input, so one value reproduces the whole image. It starts on `fixed`; saved workflows load as before.
+
 ### Fixed
 - **Click a slider's number to type a value:** the click was compared with the rail instead of the number box, so nothing opened.
 - **Flow shift sliders reach 10,** the widget's maximum; they stopped at 6 and only the + button went further (KSampler, Dual-Pass, Triple-Pass, Model Loader).
 - **One tooltip at a time:** rows showed ComfyUI's tooltip and the suite's together, the second one lagging a mouse move behind and changing while a slider was dragged. A clicked row no longer keeps its highlighted border.
+- **A row with a linked input stays visible:** recent ComfyUI frontends left it blank. It is now dimmed and says the value comes from the linked input.
 
 ### Changed
 - **Anima KSampler:** the sigma curve is gone from the banner, and only the scheduler, denoise and shift keep a (short) tooltip.
+- **Anima Latent:** the aspect-ratio box is gone from the banner.
 
 ## [0.4.8] - 2026-12-23
 

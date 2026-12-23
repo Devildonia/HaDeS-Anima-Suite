@@ -1439,8 +1439,6 @@ export function setupMultiModelMergerUI(node) {
                 color: HADES_THEME.amber,
                 numeric: true,
                 promptTitle: "DARE seed",
-                isDisabled: () => node.getSlotFromWidget(wSeed)?.link != null,
-                disabledText: "From the linked seed input",
                 tooltip: `<strong>DARE Seed</strong><br>Picks which entries DARE drops. The same seed gives the same merge on the same kind of device. Unused by the other methods.`,
             })
         );

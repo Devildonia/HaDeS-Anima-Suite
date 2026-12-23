@@ -585,6 +585,8 @@ export function setupLatentPipelineGuardUI(node) {
     const wHeight = findW("custom_height");
     const wBatch = findW("batch_size");
     const wGuard29b = findW("prevent_29b_white_bg_bias");
+    const wSeed = findW("seed");
+    const wControl = findW("control_after_generate");
 
     [wPreset, wWidth, wHeight, wBatch, wGuard29b].forEach(hideBackingWidget);
 
@@ -644,34 +646,18 @@ export function setupLatentPipelineGuardUI(node) {
                 const isOptimal = mp >= 0.5 && mp <= 1.55;
                 const isNarrow = rect.w < 270;
 
-                // Draw aspect-ratio preview box on the left
-                const boxAreaW = isNarrow ? 36 : 44;
-                const maxBoxH = rect.h - 8;
-                const maxBoxW = isNarrow ? 28 : 36;
-                const scale = Math.min(maxBoxW / w, maxBoxH / h);
-                const pw = Math.max(8, w * scale);
-                const ph = Math.max(8, h * scale);
-                const px = rect.x + 8 + (maxBoxW - pw) * 0.5;
-                const py = rect.y + (rect.h - ph) * 0.5;
-
-                drawRoundedRect(ctx, px, py, pw, ph, 2);
-                ctx.fillStyle = `${HADES_THEME.cyan}33`;
-                ctx.fill();
-                ctx.strokeStyle = HADES_THEME.cyan;
-                ctx.stroke();
-
                 ctx.font = isNarrow ? "9.5px ui-monospace, Consolas, monospace" : "600 10px ui-monospace, Consolas, monospace";
                 ctx.textAlign = "left";
                 ctx.textBaseline = "middle";
                 ctx.fillStyle = HADES_THEME.textPrimary;
-                ctx.fillText(`${w} × ${h} px  (${mp.toFixed(2)} MP)`, rect.x + boxAreaW + 8, rect.y + 11);
+                ctx.fillText(`${w} × ${h} px  (${mp.toFixed(2)} MP)`, rect.x + 8, rect.y + 11);
 
                 ctx.font = isNarrow ? "8.5px ui-monospace, Consolas, monospace" : "9px ui-monospace, Consolas, monospace";
                 ctx.fillStyle = isOptimal ? HADES_THEME.emerald : HADES_THEME.amber;
                 const line2 = isOptimal
                     ? (isNarrow ? "16CH WAN21 · 32PX · OPTIMAL" : "16CH WAN21 · 32PX ALIGNED · OPTIMAL MP")
                     : (isNarrow ? "OUTSIDE 0.5–1.5 MP" : "OUTSIDE 0.5–1.5 MP OPTIMAL WINDOW");
-                ctx.fillText(line2, rect.x + boxAreaW + 8, rect.y + 25);
+                ctx.fillText(line2, rect.x + 8, rect.y + 25);
             },
             actions: [
                 {
@@ -770,18 +756,24 @@ export function setupLatentPipelineGuardUI(node) {
           )
         : null;
 
+    const [, , seedRow, controlRow] = createSeedRows(node, wSeed, wControl, "Connect the seed output to every node with a seed: one value reproduces the whole image.");
+
     node.widgets = [
         bannerWidget,
         presetWidget,
         widthWidget,
         heightWidget,
         batchWidget,
+        seedRow,
+        controlRow,
         guardWidget,
         wPreset,
         wWidth,
         wHeight,
         wBatch,
         wGuard29b,
+        wSeed,
+        wControl,
     ].filter(Boolean);
 
     finalizeHadesNode(node, 430);
