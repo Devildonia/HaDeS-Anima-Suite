@@ -293,6 +293,7 @@ No group isolates one attribute: each moves composition, structure, texture and 
 #### 28. `Anima Turbo LoRA`
 - **Class:** `HaDeSAnimaTurbo`
 - **Purpose:** Few-step sampling with one cable. Pick the LoRA and connect `turbo` to the `Anima KSampler`: it applies the LoRA and samples with the settings the file asks for. The KSampler shows them greyed out in place of its own; seed and denoise stay there.
+- **HaDeS turbo LoRAs:** Faithful (CFG 3.5, closest to Anima base) and DMD (CFG 1, the fastest), 8 steps each, on [Hugging Face](https://huggingface.co/DeVilDoNia/HaDeS-Anima-Turbo) and [Civitai](https://civitai.com/models/3092444/hades-anima-turbo-loras). Put them in `models/loras`.
 - **Settings:** read from the file's metadata, key `settings` (e.g. `8 steps, euler / simple, CFG 3.5, shift 9`), or from `N steps` in its name at CFG 1. Few-step Anima LoRAs with settings come first in the list. A LoRA that names none asks for `steps` and `cfg`.
 - **Inputs:** `lora_name`, `strength`, `enabled` (off: the KSampler goes back to its own settings, as with the node bypassed). Advanced: `steps`, `cfg`, `flow_shift`, `sampler_name` and `scheduler`, to override what the file asks for.
 - **Outputs:** `turbo`, `info`.
