@@ -5,7 +5,7 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
-## [Unreleased]
+## [0.4.8] - 2026-12-23
 
 ### Added
 - **Merge Anima (28 blocks) with Anima-2.9B (40 blocks):** Model Block Merger, Predictive Merger and Multi-Model Merger match 2.9B's 28 original blocks with Anima's, using the positions published with 2.9B. The result keeps the depth of `model1` (or `base_model`), and the info output says what happened to the 12 inserted blocks. Checked on `anima-base-v1.0` expanded to 40 blocks as 2.9B was: merging Anima HaDeS v3.0 into it renders the same image as on 28 blocks.

@@ -1,4 +1,4 @@
-# HaDeS Anima Suite v0.4.7
+# HaDeS Anima Suite v0.4.8
 
 25 ComfyUI nodes for the **Anima** model family (CircleStone Labs / Comfy Org: `MiniTrainDIT` DiT + `Qwen3-0.6B` text encoder + 6-layer `llm_adapter` + 16-channel Wan 2.1 VAE): loaders, block, multi-model (TIES / DARE / Model Stock / SLERP) and LoRA mergers, a LoRA extractor and resizer, per-block LoRA strength, a model saver, prompt and pipeline helpers (including a local artist / character catalog), three samplers with a metadata reader for image savers and a telemetry node, with a shared canvas UI.
 
@@ -31,7 +31,7 @@ Claims about what block groups, presets and schedulers do are measured with [`to
 ## Nodes
 
 ```
-HaDeS Anima Suite v0.4.7
+HaDeS Anima Suite v0.4.8
 ├── HaDeS/Anima Loaders (4 Nodes)
 │   ├── 14. Anima Diffusion Model Loader
 │   ├── 15. Anima Text Encoder Loader
@@ -373,7 +373,7 @@ Comfyui-HaDeS-Anima-BlockMerger/
 │   ├── ABLATION_RESULTS.md   # Measured results
 │   └── RESULTS.md            # Lettering, training and turbo LoRA tests
 ├── tests/
-│   ├── test_hades_suite.py   # 31 test suites (standalone stubs or real ComfyUI)
+│   ├── test_hades_suite.py   # 34 test suites (standalone stubs or real ComfyUI)
 │   ├── smoke_test.py         # Boots a real ComfyUI server and runs graphs through it
 │   ├── frontend_test.py      # The HaDeS widgets in a headless browser (classic + Nodes 2.0)
 │   └── frontend_checks.js    # In-page checks used by frontend_test.py
