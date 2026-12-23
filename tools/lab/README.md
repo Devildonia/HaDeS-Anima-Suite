@@ -1,6 +1,6 @@
 # Scripts behind `tools/RESULTS.md`
 
-The scripts as they were run, with local paths removed. Terse and not nodes: read them before running them. They were run on Windows
+The scripts as they were run, with local paths removed. Terse (only reformatted since) and not nodes: read them before running them. They were run on Windows
 with one RTX 5090 and assume CUDA. Ports to other hardware are welcome; please publish your numbers.
 
 - `COMFYUI_DIR`: ComfyUI folder (default: found from this folder). Run with ComfyUI's Python.
@@ -15,7 +15,7 @@ with one RTX 5090 and assume CUDA. Ports to other hardware are welcome; please p
 | Swapping one text path | `sw.py` |
 | 9B text encoder, all-in-one file | `nb_fit.py`, `nb_img.py`, `nb_aio.py`, `ab_gen.py`, `ab_judge.py`, `hd_run.py`, `hd_run2.py` |
 | First text LoRA | `mvp_data.py`, `mvp_train.py`, `mvp_eval.py` |
-| Second text LoRA | `v2_gen.py`, `v2_fix.py`, `v2_check.py`, `v2_train.py` (unstable), `v2b_train.py` (stable), `v2_eval.py`, `v2_vocab.py`, `v2_curve.py`; `run2b.sh` |
+| Second text LoRA | `v2_gen.py`, `v2_fix.py`, `v2_check.py`, `v2_train.py` (unstable), `v2b_train.py` (stable), `v2_eval.py`, `v2_vocab.py`, `v2_vocab_texts.py`, `v2_curve.py`; `run2b.sh` |
 | Learning words, forgetting | `w_words.py`, `w_data.sh`, `w_run.sh`, then `w_forget.py 1000` |
 | Style separation | `sty_models.py` |
 | Turbo LoRAs | `turbo_map.py <base>`, `turbo_ablation.py`, `turbo_ablation_official.py`, `turbo_cos.py`; the LoRAs go in `LAB_DIR/turbos` |
