@@ -280,7 +280,7 @@ def parse_anima_block_key(key):
         match = _LLM_BLOCK_RE.search(key)
         if match:
             return "adapter", int(match.group(1))
-    else:
+    elif "_connector." not in key:  # Anima-3.8B v1.1 bundles a text connector with blocks of its own
         match = _DIT_BLOCK_RE.search(key)
         if match:
             return "dit", int(match.group(1))
@@ -311,42 +311,47 @@ def detect_anima_topology(keys):
     return n_dit, n_adapter
 
 
+def _insert_blocks(ids, positions):
+    source = iter(ids)
+    return [(len(ids), i) if i in positions else next(source) for i in range(len(ids) + len(positions))]
+
+
 # Anima-2.9B keeps Anima's 28 blocks and interleaves 12 new ones, each after the block it was copied from
-# (inserted_to_source in Gazingstars123/Anima-2.9B's expand_manifest.json).
-INSERTED_BLOCKS_40 = (2, 5, 8, 11, 14, 17, 21, 24, 27, 30, 33, 36)
-STEM_BLOCKS_40 = tuple(i for i in range(40) if i not in INSERTED_BLOCKS_40)
+# (inserted_to_source in Gazingstars123/Anima-2.9B's expand_manifest.json). Anima-3.8B does the same to 2.9B; it has no
+# official manifest: the positions are shin131002/ComfyUI-Anima-Remap's, checked here against the weights of 2.9B and 3.8B.
+# Each depth lists its blocks by identity: an int is the original Anima block, a tuple an inserted one.
+BLOCK_IDS = {28: list(range(28))}
+BLOCK_IDS[40] = _insert_blocks(BLOCK_IDS[28], (2, 5, 8, 11, 14, 17, 21, 24, 27, 30, 33, 36))
+BLOCK_IDS[52] = _insert_blocks(BLOCK_IDS[40], (3, 7, 11, 15, 19, 23, 27, 31, 35, 39, 43, 47))
 
 
 def align_block_key(key, n_from, n_to):
-    """The key of the same block in a model of another depth; None for a 2.9B block the 28-block model does not have."""
+    """The key of the same block in a model of another depth; None for an inserted block the other model does not have."""
     kind, idx = parse_anima_block_key(key)
     if n_from == n_to or kind != "dit":
         return key
-    if n_from == 28:
-        new_idx = STEM_BLOCKS_40[idx]
-    elif idx in STEM_BLOCKS_40:
-        new_idx = STEM_BLOCKS_40.index(idx)
-    else:
+    block = BLOCK_IDS[n_from][idx]
+    if block not in BLOCK_IDS[n_to]:
         return None
     start, end = _DIT_BLOCK_RE.search(key).span(1)
-    return f"{key[:start]}{new_idx}{key[end:]}"
+    return f"{key[:start]}{BLOCK_IDS[n_to].index(block)}{key[end:]}"
 
 
 def require_alignable(node, n_a, n_b):
-    if n_a != n_b and {n_a, n_b} != {28, 40}:
+    if n_a != n_b and not (n_a in BLOCK_IDS and n_b in BLOCK_IDS):
         raise ValueError(f"HaDeS {node}: a {n_a}-block and a {n_b}-block model cannot be combined; "
-                         "only Anima 28 and Anima-2.9B (40) have a known block correspondence.")
+                         "only Anima (28), Anima-2.9B (40) and Anima-3.8B (52) have a known block correspondence.")
 
 
 def align_lora_depth(sd, n_dit):
-    """Move a canonical LoRA made for the other depth onto the blocks of an `n_dit` model. Returns (sd, note)."""
+    """Move a canonical LoRA made for another depth onto the blocks of an `n_dit` model. Returns (sd, note)."""
     blocks = {idx for kind, idx in map(parse_anima_block_key, sd) if kind == "dit"}
     if not blocks:
         return sd, ""
-    n_lora = next((n for n in (28, 40) if max(blocks) < n), 52)
+    n_lora = next((n for n in BLOCK_IDS if max(blocks) < n), max(blocks) + 1)
     if n_lora == n_dit:
         return sd, ""
-    if {n_lora, n_dit} != {28, 40}:
+    if n_lora not in BLOCK_IDS or n_dit not in BLOCK_IDS:
         return sd, f"Warning: LoRA reaches block {max(blocks)} but the model has {n_dit}; its blocks were not aligned"
     aligned = {align_block_key(k, n_lora, n_dit): v for k, v in sd.items()}
     aligned.pop(None, None)
@@ -355,10 +360,8 @@ def align_lora_depth(sd, n_dit):
 
 def map_to_canonical_34(kind, idx, n_dit=28, n_adapter=6):
     if kind == "dit" and idx is not None and 0 <= idx < n_dit:
-        if n_dit == 28:
-            return idx
-        if n_dit == 40:
-            return sum(b <= idx for b in STEM_BLOCKS_40) - 1
+        if n_dit in BLOCK_IDS:  # an inserted block follows the original one before it, its source
+            return sum(isinstance(b, int) for b in BLOCK_IDS[n_dit][:idx + 1]) - 1
         return min(27, max(0, int((idx / float(n_dit)) * 28)))
     if kind == "adapter" and idx is not None and 0 <= idx < n_adapter:
         if n_adapter == 6:
@@ -582,9 +585,10 @@ def depth_note(n_dit, others):
     """What a merge of models of different depth did with the blocks only one of them has."""
     if all(n == n_dit for n in others):
         return ""
-    if n_dit == 40:
-        return " | 28 blocks aligned to Anima-2.9B; its 12 inserted blocks are kept"
-    return " | Anima-2.9B aligned to 28 blocks; its 12 inserted blocks are left out"
+    shared = min(n_dit, *others)
+    if shared < n_dit:
+        return f" | {shared} blocks aligned to the model's {n_dit}; its {n_dit - shared} inserted blocks are kept"
+    return f" | {max(others)}-block model aligned to {n_dit}; its {max(others) - n_dit} inserted blocks are left out"
 
 
 def apply_model_block_merge(model1, model2, block_ratios_34, fallback_ratio):

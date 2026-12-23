@@ -436,7 +436,7 @@ def test_1_dynamic_topology_and_diffusers_keys():
     assert hades.get_anima_block_idx("lora_transformer_blocks_21_ff_net_0_proj") == 21
     assert hades.get_anima_block_idx("text_conditioner.blocks.4.cross_attn.to_q") == 32
 
-    # 4. 40-block (2.9B) and 52-block (3.8B) Anima variant detection and proportional mapping
+    # 4. 40-block (2.9B) and 52-block (3.8B) Anima variant detection and slider bands
     keys_40 = [f"diffusion_model.blocks.{i}.weight" for i in range(40)] + [
         f"diffusion_model.llm_adapter.blocks.{j}.weight" for j in range(6)
     ]
@@ -2365,7 +2365,7 @@ def test_32_multi_model_merger():
     print("[OK] Test 32: Multi-Model Merger (TIES / DARE / Task Arithmetic / Model Stock / SLERP math, lazy adapters, adapter lock, errors) verified")
 
 
-def test_33_cross_depth_28_40():
+def test_33_cross_depth_28_40_52():
     stem = [0, 1, 3, 4, 6, 7, 9, 10, 12, 13, 15, 16, 18, 19, 20, 22, 23, 25, 26, 28, 29, 31, 32, 34, 35, 37, 38, 39]
     key = "diffusion_model.blocks.{}.mlp.layer1.weight".format
     assert [hades.align_block_key(key(i), 28, 40) for i in range(28)] == [key(i) for i in stem]
@@ -2398,11 +2398,11 @@ def test_33_cross_depth_28_40():
     multi, _ = hades.HaDeSAnimaMultiModelMerger().merge_models(m40, m28, "Task Arithmetic", 1.0, 1.0, 0, 0.0, 1.0, base_model=m40)
     assert baked(multi) == want_40
 
-    for call in (lambda m52: hades.apply_model_block_merge(m28, m52, [0.5] * 34, 0.5),
-                 lambda m52: hades.HaDeSAnimaMultiModelMerger().merge_models(m28, m52, "SLERP", 1.0, 1.0, 0, 1.0, 1.0)):
+    for call in (lambda m60: hades.apply_model_block_merge(m28, m60, [0.5] * 34, 0.5),
+                 lambda m60: hades.HaDeSAnimaMultiModelMerger().merge_models(m28, m60, "SLERP", 1.0, 1.0, 0, 1.0, 1.0)):
         try:
-            call(toy(52, float))
-            raise AssertionError("28 + 52 must be refused")
+            call(toy(60, float))
+            raise AssertionError("28 + 60 must be refused")
         except ValueError as e:
             assert "cannot be combined" in str(e), e
 
@@ -2413,9 +2413,35 @@ def test_33_cross_depth_28_40():
     lora40 = {**up, "diffusion_model.blocks.2.mlp.layer1.lora_up.weight": -1, "text_encoders.x": 5}
     assert hades.align_lora_depth(lora40, 28)[0] == {**lora, "text_encoders.x": 5}
     assert hades.align_lora_depth(lora, 28) == (lora, "") and hades.align_lora_depth(lora40, 40) == (lora40, "")
-    same, warning = hades.align_lora_depth(lora, 52)
+    same, warning = hades.align_lora_depth(lora, 60)
     assert same == lora and warning.startswith("Warning")
-    print("[OK] Test 33: 28 <-> 40 block alignment (mergers, multi-merger, LoRAs, sliders, unknown depths) verified")
+
+    # Anima-3.8B: 2.9B with 12 more blocks. Expected positions written out from the weights comparison
+    from_40 = [0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 16, 17, 18, 20, 21, 22, 24, 25, 26, 28, 29, 30, 32, 33, 34, 36, 37, 38, 40, 41, 42, 44, 45, 46, 48, 49, 50, 51]
+    from_28 = [from_40[i] for i in stem]
+    assert [hades.align_block_key(key(i), 40, 52) for i in range(40)] == [key(i) for i in from_40]
+    assert [hades.align_block_key(key(i), 28, 52) for i in range(28)] == [key(i) for i in from_28]
+    assert [hades.align_block_key(key(i), 52, 40) for i in from_40] == [key(i) for i in range(40)]
+    assert [hades.align_block_key(key(i), 52, 28) for i in from_28] == [key(i) for i in range(28)]
+    assert hades.align_block_key(key(3), 52, 40) is None and hades.align_block_key(key(2), 52, 28) is None
+    band = [hades.map_to_canonical_34("dit", i, n_dit=52) for i in range(52)]
+    assert [band[i] for i in from_28] == list(range(28)) and band[2] == band[3] == 1 and band[47] == band[48] == 24
+
+    assert hades.parse_anima_block_key("diffusion_model.anima_v2_connector.semantic_resampler.blocks.1.mlp_in.weight") == (None, None)
+
+    m52 = toy(52, lambda i: -float(i) - 1)
+    merged, n, topo = hades.apply_model_block_merge(m52, m28, [1.0] * 34, 1.0)
+    assert (n, topo) == (28, (52, 6))
+    assert baked(merged) == [100.0 + from_28.index(i) if i in from_28 else -float(i) - 1 for i in range(52)]
+    assert baked(hades.apply_model_block_merge(m40, m52, [1.0] * 34, 1.0)[0]) == [-float(i) - 1 for i in from_40]
+    _, info = hades.HaDeSAnimaModelBlockMerger().merge_models(m52, m28, 0.5)
+    assert "24 inserted blocks are kept" in info
+    _, info = hades.HaDeSAnimaModelBlockMerger().merge_models(m40, m52, 0.5)
+    assert "12 inserted blocks are left out" in info
+    up, note = hades.align_lora_depth(lora, 52)
+    assert up == {f"diffusion_model.blocks.{from_28[i]}.mlp.layer1.lora_up.weight": i for i in range(28)} and "aligned" in note
+    assert hades.align_lora_depth(up, 28)[0] == lora
+    print("[OK] Test 33: 28 / 40 / 52 block alignment (mergers, multi-merger, LoRAs, sliders, unknown depths) verified")
 
 
 def test_38_turbo_lora():
@@ -2847,7 +2873,7 @@ if __name__ == "__main__":
     test_30_audit_regressions()
     test_31_sampler_metadata()
     test_32_multi_model_merger()
-    test_33_cross_depth_28_40()
+    test_33_cross_depth_28_40_52()
     test_34_merge_math_and_atomic_saves()
     test_35_prompt_board()
     test_36_all_in_one_loader()

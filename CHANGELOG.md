@@ -7,6 +7,12 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- **Anima-3.8B works with the rest of the family:** LoRAs made for Anima (28 blocks) or Anima-2.9B (40) are moved to the matching blocks of 3.8B (52), and the other way round, in every LoRA node and in the LoRA Merger. Before, they were applied to the wrong blocks with a warning. The three model mergers combine 28, 40 and 52-block models. The block positions are those of [ComfyUI-Anima-Remap](https://github.com/shin131002/ComfyUI-Anima-Remap), checked against the weights of 2.9B and 3.8B.
+
+### Changed
+- **Block sliders on 3.8B follow the real block positions** instead of a proportional estimate, so a 3.8B merge or LoRA with different values per block can change slightly.
+
 ## [0.5.0] - 2026-12-23
 
 ### Added
