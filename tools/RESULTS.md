@@ -220,6 +220,28 @@ Cross-attention changes least (0.41%, against 0.61% in self-attention and 0.66% 
 in self-attention (blocks 4, 14, 22, 26). It is unrelated to turbo v1.2 (0.008). What each block does to the image is in
 [`ABLATION_RESULTS.md`](ABLATION_RESULTS.md#block-groups).
 
+## Anima, 2.9B and 3.8B share their blocks
+
+Quick test (2026-12-23): 3 prompts (woman in a cafe, castle, knight) x 2 seeds (101, 202), 832x1216, euler / simple, 24 steps, CFG 4.5, shift 3,
+Qwen3-0.6B only. Models: `anima-base-v1.0`, `Anima-2.9B-preview-v1` (`0b3020d1...`), `Anima-3.8B` (`1432c925...`, without the Qwen3.5 connector).
+
+- **The 28 base blocks are identical in the three models,** and the 40 of 2.9B in 3.8B: merging them with each other modifies 0 tensors and
+  the images are pixel-identical. Merge a finetune instead. 3.8B with `anima-aesthetic-v1.1` at 0.5 modifies 521 tensors and renders clean.
+- **28-block LoRAs on 3.8B, moved to the matching blocks or left on their old numbers.** "Same change" is the CLIP ViT-H cosine between what
+  the LoRA changes on 3.8B and what it changes on Anima, averaged over the 6 images (strength 1.0; turbo: 8 steps, CFG 3.5, shift 9).
+
+| LoRA | Same change, moved | Same change, old numbers |
+| :--- | :--- | :--- |
+| Comic style | 0.74 | 0.05 |
+| HaDeS Turbo Faithful v0.1 | 0.54 | 0.05 |
+| Pixel art style | 0.41 | 0.12 |
+| Semi-realistic style | 0.36 | -0.07 |
+| Realistic style | 0.32 | 0.23 |
+
+- On the old numbers the turbo renders blurry (sharpness 9.1, against 21.5 moved) and the styles hardly show.
+- Moved, the styles show but weaker than on Anima: the pixel art LoRA keeps its palette and drawing and loses the visible pixels. Higher strengths
+  and copying the LoRA onto the inserted blocks were not tried.
+
 ## Smaller checks
 
 - **All-in-one file:** model + Qwen3-0.6B + VAE in one 5.63 GB checkpoint loads with ComfyUI's stock checkpoint loader and renders
