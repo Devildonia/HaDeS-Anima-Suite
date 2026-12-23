@@ -8,6 +8,7 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- **Anima Multi-LoRA** (node 30): as many LoRAs as you want, each with its switch, strength and, folded, a strength per block group. LoRAs are picked from a searchable list, and a strength of 1.0 is applied as 1.0.
 - **Anima Image Saver** (node 29): saves PNG images with their prompt, settings, model and LoRAs in the A1111 format Civitai reads. The images are the only cable: the settings are read from the Anima nodes that made them, as they really ran. The generation examples now save with it.
 - **Anima Latent has a seed and a `seed` output:** connect it to every node with a `seed` input, so one value reproduces the whole image. It starts on `fixed`; saved workflows load as before.
 - **Anima Turbo LoRA** (node 28): few-step LoRAs in a node of their own. Connected to the Anima KSampler's new `turbo` input, it applies the LoRA and samples with the steps, CFG, sampler, scheduler and shift written in the file; the KSampler shows them greyed out. Switched off or bypassed, the KSampler goes back to its own settings.
@@ -24,6 +25,7 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 - **A row with a linked input stays visible:** recent ComfyUI frontends left it blank. It is now dimmed and says the value comes from the linked input.
 
 ### Changed
+- **Anima Predictive Multi-LoRA is deprecated:** Anima Multi-LoRA replaces it. It leaves the node search; workflows that use it load and render as before.
 - **The shift is set in the KSampler only:** the Diffusion Model Loader no longer shows its own, which counted only when the KSampler's was 0. Workflows saved with a value other than 3 keep it and show the row.
 - **Telemetry** no longer warns about a shift divergence when the loader has Anima's default 3, as with a turbo LoRA at another shift.
 - **Anima Model Saver:** the banner says what goes inside the file and its real size (it announced 4.8 GB for a 3.9 GB file); the adapter, metadata, author and title settings are folded as advanced inputs.

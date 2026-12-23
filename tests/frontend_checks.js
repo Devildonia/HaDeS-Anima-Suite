@@ -12,7 +12,7 @@ async (mode) => {
     LGraphCanvas.active_canvas = app.canvas;
 
     const types = Object.keys(LiteGraph.registered_node_types).filter((t) => t.startsWith("HaDeSAnima")).sort();
-    if (types.length !== 29) fail(`expected 29 HaDeS node types, got ${types.length}`);
+    if (types.length !== 30) fail(`expected 30 HaDeS node types, got ${types.length}`);
 
     const nodes = [];
     let x = 0;
@@ -180,6 +180,39 @@ async (mode) => {
         }
     }
     spec.included = saved;
+
+    // Anima Multi-LoRA: rows come from the saved list, and the node grows and shrinks with them
+    const stack = LiteGraph.createNode("HaDeSAnimaMultiLora");
+    app.graph.add(stack);
+    const emptyHeight = stack.size[1];
+    const listText = stack.widgets.find((w) => w.name === "loras");
+    const loraRows = [{ name: "a.safetensors", on: true, strength: 1 }, { name: "b.safetensors", on: true, strength: 0.5 }];
+    stack.configure({ ...stack.serialize(), widgets_values_named: undefined, widgets_values: [true, JSON.stringify(loraRows), true] });
+    if (stack.size[1] < emptyHeight + 52) fail(`Multi-LoRA with 2 rows is ${stack.size[1]} px high, ${emptyHeight} when empty`);
+    const listRow = stack.widgets.find((w) => w.name === "hades_lora_list");
+    const press = (kind, i) => {
+        listRow.draw(document.createElement("canvas").getContext("2d"), stack, 420, 0);
+        const z = listRow._pillBounds.find((b) => b.kind === kind && b.i === i);
+        listRow.mouse(new PointerEvent("pointerdown", { clientX: 200, clientY: 200 }), [z.x + z.w / 2, z.y + z.h / 2], stack);
+    };
+    press("toggle", 0);
+    press("plus", 1);
+    press("weights", 1);
+    if (stack.size[1] !== emptyHeight + 102) fail(`Multi-LoRA with its block weights open is ${stack.size[1]} px high, ${emptyHeight} when empty`);
+    if (mode === "vue") {
+        await tick(500);
+        const listCanvas = () => [...document.querySelectorAll(`[data-node-id="${stack.id}"] canvas`)].find((c) => c._hadesWidget?.name === "hades_lora_list");
+        const before = listCanvas()?.offsetHeight;
+        press("weights", 0);
+        await tick(100);
+        if (Math.abs(listCanvas()?.offsetHeight - before - 42) > 2) fail(`Multi-LoRA list canvas goes from ${before} to ${listCanvas()?.offsetHeight} px when 42 px are added`);
+        press("weights", 0);
+    }
+    let saved2 = JSON.parse(listText.value);
+    if (saved2[0].on !== false || saved2[1].strength !== 0.55) fail(`Multi-LoRA rows saved ${listText.value}`);
+    press("remove", 0);
+    saved2 = JSON.parse(listText.value);
+    if (saved2.length !== 1 || saved2[0].name !== "b.safetensors") fail(`Multi-LoRA after removing a row: ${listText.value}`);
 
     // Anima Turbo LoRA: the KSampler shows the settings of the LoRA on its turbo input, dimmed, until it is off
     const turbo = LiteGraph.createNode("HaDeSAnimaTurbo");

@@ -1953,7 +1953,7 @@ def test_25_info_meta_contract():
     node_classes = {cls.__name__ for cls in hades.NODE_CLASS_MAPPINGS.values()}
     covered = set()
     seen_ids = set()
-    for fname in ("__init__.py", "anima_pipeline_nodes.py", "anima_ksampler_nodes.py", "anima_loader_nodes.py"):
+    for fname in ("__init__.py", "anima_pipeline_nodes.py", "anima_ksampler_nodes.py", "anima_loader_nodes.py", "anima_multi_lora_nodes.py"):
         tree = ast.parse(open(os.path.join(PKG_DIR, fname), encoding="utf-8").read())
         for cls in (n for n in tree.body if isinstance(n, ast.ClassDef) and n.name in node_classes):
             for call in (n for n in ast.walk(cls) if isinstance(n, ast.Call) and getattr(n.func, "id", None) == "format_info"):
@@ -2663,9 +2663,48 @@ def test_34_merge_math_and_atomic_saves():
     print("[OK] Test 34: TIES ties, zero weights, opposite SLERP, atomic saves and repeated merges verified")
 
 
+def test_40_multi_lora():
+    import json
+    mod = hades.anima_multi_lora_nodes
+    keys = ["diffusion_model.blocks.2.attn.weight", "diffusion_model.blocks.22.mlp.weight", "diffusion_model.final_layer.linear.weight"]
+    model = DummyModelPatcher({**{f"diffusion_model.blocks.{i}.attn.weight": torch.zeros(4, 4) for i in range(28)}, **{k: torch.zeros(4, 4) for k in keys}})
+    clip = DummyCLIP({"te.weight": torch.zeros(4, 4)})
+    files = {"a.safetensors": {k: "a" for k in [*keys, "te.weight"]}, "b.safetensors": {keys[0]: "b"}, "other.safetensors": {}}
+    calls = []
+    for target in (model, clip.patcher):
+        target.clone = lambda target=target: target
+        target.add_patches = lambda patches, strength_patch=1.0, strength_model=1.0: calls.extend((k, v, strength_patch) for k, v in patches.items())
+    clip.clone = lambda: clip
+    old = mod.load_anima_lora_patches, mod.read_turbo_lora
+    mod.load_anima_lora_patches = lambda name, *args, **kwargs: (files[name], "")
+    mod.read_turbo_lora = lambda name: (True, {"steps": 8, "cfg": 3.5} if name == "b.safetensors" else None)
+    try:
+        run = hades.HaDeSAnimaMultiLora().apply_loras
+        rows = [
+            {"name": "a.safetensors", "strength": 0.5, "groups": {"blocks_00_04": 2.0, "blocks_20_23": 0.0, "other_layers": 0.5}},
+            {"name": "b.safetensors", "on": True, "strength": 1.0},
+            {"name": "a.safetensors", "on": False}, {"name": "a.safetensors", "strength": 0}, {"name": ""}, {"name": "other.safetensors"},
+        ]
+        info = run(model, True, json.dumps(rows), clip=clip)[2]
+        assert sorted(calls) == sorted([(keys[0], "a", 1.0), (keys[2], "a", 0.25), ("te.weight", "a", 0.5), (keys[0], "b", 1.0)]), calls
+        assert "8 steps, CFG 3.5" in info and "not an Anima LoRA?" in info and hades.parse_info_meta(info)["active_loras"] == 3
+        calls.clear()
+        assert run(model, False, json.dumps(rows))[:2] == (model, None) and run(model, True, "[]", clip=clip)[:2] == (model, clip) and not calls
+        try:
+            run(model, True, "[{")
+            raise AssertionError("a broken list must stop the node")
+        except ValueError as e:
+            assert "not valid JSON" in str(e)
+    finally:
+        mod.load_anima_lora_patches, mod.read_turbo_lora = old
+    assert hades.HaDeSAnimaPredictiveMultiLoraLoader.DEPRECATED
+    print("[OK] Test 40: Multi-LoRA rows, block weights, switches and list errors verified")
+
+
 def test_39_image_saver():
     import copy
     import hashlib
+    import json
     import numpy as np
     from PIL import Image
     saver = hades.anima_image_saver_nodes
@@ -2743,6 +2782,14 @@ def test_39_image_saver():
             edited["3"]["inputs"]["positive_prompt"] = "edited"
             assert saver.read_generation(edited, "9") is None
 
+            # The Multi-LoRA's list: only the rows switched on, none with the node off
+            listed = copy.deepcopy(prompt)
+            rows = [{"name": "style.safetensors", "strength": 0.6}, {"name": "off.safetensors", "on": False}]
+            listed["2"] = node("HaDeSAnimaMultiLora", model=["1", 0], enabled=True, loras=json.dumps(rows))
+            assert saver.read_loras(listed, ["2"]) == {"style.safetensors": 0.6}
+            listed["2"]["inputs"]["enabled"] = False
+            assert saver.read_loras(listed, ["2"]) == {}
+
             # A model merged in the workflow has no file to hash; text from core nodes; no sampler at all
             merged = copy.deepcopy(prompt)
             merged["7"] = node("UNETLoader", unet_name="other.safetensors")
@@ -2807,4 +2854,5 @@ if __name__ == "__main__":
     test_37_all_in_one_saver()
     test_38_turbo_lora()
     test_39_image_saver()
-    print("\nALL 39 HADES ANIMA SUITE TEST SUITES PASSED!")
+    test_40_multi_lora()
+    print("\nALL 40 HADES ANIMA SUITE TEST SUITES PASSED!")

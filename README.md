@@ -1,6 +1,6 @@
 # HaDeS Anima Suite v0.4.8
 
-29 ComfyUI nodes for the **Anima** model family (CircleStone Labs / Comfy Org: `MiniTrainDIT` DiT + `Qwen3-0.6B` text encoder + 6-layer `llm_adapter` + 16-channel Wan 2.1 VAE): loaders, block, multi-model (TIES / DARE / Model Stock / SLERP) and LoRA mergers, a LoRA extractor and resizer, per-block LoRA strength, a model saver, prompt and pipeline helpers (including a local artist / character catalog), three samplers with a metadata reader for image savers and a telemetry node, with a shared canvas UI.
+30 ComfyUI nodes for the **Anima** model family (CircleStone Labs / Comfy Org: `MiniTrainDIT` DiT + `Qwen3-0.6B` text encoder + 6-layer `llm_adapter` + 16-channel Wan 2.1 VAE): loaders, block, multi-model (TIES / DARE / Model Stock / SLERP) and LoRA mergers, a LoRA extractor and resizer, per-block LoRA strength, a model saver, prompt and pipeline helpers (including a local artist / character catalog), three samplers with a metadata reader for image savers and a telemetry node, with a shared canvas UI.
 
 Claims about what block groups, presets and schedulers do are measured with [`tools/anima_ablation.py`](tools/anima_ablation.py); results are in [`tools/ABLATION_RESULTS.md`](tools/ABLATION_RESULTS.md). Lettering, LoRA training, forgetting and turbo LoRA tests are in [`tools/RESULTS.md`](https://github.com/Devildonia/HaDeS-Anima-Suite/blob/main/tools/RESULTS.md).
 
@@ -40,11 +40,12 @@ HaDeS Anima Suite v0.4.8
 │   ├── 15. Anima Text Encoder Loader
 │   ├── 16. Anima VAE Loader
 │   └── 17. Anima VAE Decode
-├── HaDeS/Anima Mergers (10 Nodes)
+├── HaDeS/Anima Mergers (11 Nodes)
 │   ├── 1. Anima Model Block Merger
 │   ├── 2. Anima Predictive Model Merger
 │   ├── 25. Anima Multi-Model Merger
-│   ├── 3. Anima Predictive Multi-LoRA
+│   ├── 30. Anima Multi-LoRA
+│   ├── 3. Anima Predictive Multi-LoRA (deprecated)
 │   ├── 4. Anima LoRA Merger
 │   ├── 5. Anima CLIP Block Merger
 │   ├── 19. Anima Model Saver
@@ -132,6 +133,7 @@ No group isolates one attribute: each moves composition, structure, texture and 
 
 #### 3. `Anima Predictive Multi-LoRA`
 - **Class:** `HaDeSAnimaPredictiveMultiLoraLoader`
+- **Deprecated:** replaced by `Anima Multi-LoRA` (30). It no longer appears in the node search; saved workflows load and render as before.
 - **Purpose:** Loads up to 4 Anima LoRAs (`PRI`, `S2`–`S4`), remaps Diffusers / Kohya keys, and damps secondary slots by their overlap with the primary LoRA (reduced QR on the low-rank factors).
 - **Notes:** per-slot 34-band curve; strips `llm_adapter` keys when `protect_llm_adapter = True`; `1/√N` damping on shared CLIP layers.
 - **Presets (measured with two style LoRAs):** `Character + Style Fusion (A identity, B style)` leans towards slot 1 in composition and style alike and is shown as **Favor Slot 1 (PRI)** in the HaDeS UI; `Anti-Overcook`, `Orthogonal Synthesis` and `Balanced 50/50 Adaptive` stay within 0.03 of stacking the LoRAs at 1.0.
@@ -180,6 +182,15 @@ No group isolates one attribute: each moves composition, structure, texture and 
 - **Purpose:** Applies one LoRA with a multiplier per DiT depth group (`blocks_00_04` … `blocks_24_27`, canonical 28-block index; on 2.9B an inserted block follows the block it was copied from; 52L models are mapped proportionally) and `other_layers` for the embedders, final layer and unprotected `llm_adapter`. Keys are remapped like the other LoRA nodes.
 - **Inputs:** `model`, `lora_name`, `strength_model`, the six group multipliers and `other_layers` (`-2..3`, default `1.0`); optional `clip`, `strength_clip`, `protect_llm_adapter` (default `True`).
 - **Measured:** one style LoRA acted mostly in blocks 05–19, another in 00–04 (with most of its color change in 20–23); blocks 24–27 carried the least change for both. Fixed "style only" / "identity only" presets would be wrong for one of them, so the node has none; use `tools/anima_ablation.py --mode lora --lora <name>` to see where a LoRA acts.
+
+#### 30. `Anima Multi-LoRA`
+- **Class:** `HaDeSAnimaMultiLora`
+- **Purpose:** Any number of LoRAs in one node. **+ ADD LORA** opens a searchable list; each row has its switch, name, strength and remove button, and the small bars open a strength per block group (the groups of `Anima LoRA Block Weight`).
+- **Inputs:** `model`, `enabled` (off passes the model through and keeps the list), `loras` (the list as JSON, edited by the rows); `protect_llm_adapter` (advanced, default `True`); optional `clip`, only for LoRAs that train the text encoder.
+- **Outputs:** `MODEL`, `CLIP`, `info`.
+- **No presets, no damping:** a strength of 1.0 is 1.0. With one and two LoRAs the images are identical, pixel by pixel, to chained stock `Load LoRA` nodes, and with block weights to `Anima LoRA Block Weight`. LoRAs with `llm_adapter` weights are the exception while `protect_llm_adapter` is on.
+- **Coming from `Anima Predictive Multi-LoRA`:** one LoRA renders the same image; two or more do not, because the old node weakened them by preset.
+- **Few-step LoRAs** get a TURBO tag: in `Anima Turbo LoRA` they also set the KSampler.
 
 #### 22. `Anima LoRA Resize`
 - **Class:** `HaDeSAnimaLoraResize`
@@ -393,16 +404,18 @@ Comfyui-HaDeS-Anima-BlockMerger/
 ├── __init__.py               # 34-band topology, Diffusers remapper, info contract, 5 mergers, Model Saver, LoRA Extractor, LoRA Block Weight, LoRA Resize
 ├── anima_pipeline_nodes.py   # Prompt Studio, Artist & Character Picker, NAG, Latent, LoRA Remapper, Corner Shield, Telemetry
 ├── anima_ksampler_nodes.py   # Single, Dual-Pass and Triple-Pass KSamplers, Sampler Metadata, Anima schedulers
+├── anima_multi_lora_nodes.py # Multi-LoRA
 ├── anima_image_saver_nodes.py # Image Saver and the record of what each node sampled
 ├── anima_loader_nodes.py     # Model / text encoder / VAE loaders and VAE Decode
 ├── web/
 │   ├── icon.png
-│   ├── hades_suite.js        # Extension entry point and settings (29 nodes)
+│   ├── hades_suite.js        # Extension entry point and settings (30 nodes)
 │   ├── data/                 # Local Danbooru tag catalog (artists, characters, series) for the picker
 │   ├── hades_widgets.js      # Shared canvas widgets, design tokens, Vue-node adapter
 │   ├── hades_mergers_ui.js   # Merger, LoRA, Saver, Extractor, Block Weight and Resize node UIs
 │   ├── hades_pipeline_ui.js  # Pipeline, Picker (catalog search) and Telemetry node UIs
 │   ├── hades_ksampler_ui.js  # Sampler node UIs
+│   ├── hades_multilora_ui.js # Multi-LoRA list and LoRA search
 │   └── hades_loaders_ui.js   # Loader and VAE Decode node UIs
 ├── examples/                 # Example workflows
 ├── docs/images/              # README screenshots (not in the Registry package)
@@ -441,7 +454,7 @@ python tests/smoke_test.py --comfy-dir /path/to/ComfyUI
 
 Add `--models --lora <an Anima LoRA>` to also merge, apply a LoRA, sample, extract a LoRA and save a ConvRot INT8 checkpoint with real Anima models (defaults: `anima-base-v1.0`, `anima-aesthetic-v1.1`, `qwen_3_06b_base`, `qwen_image_vae`; override with `--unet`, `--unet2`, `--clip`, `--vae`). Run it from the ComfyUI environment before a release.
 
-The frontend test opens that server in a headless browser and checks the HaDeS widgets on all 29 nodes, in the classic canvas and in Nodes 2.0: native widgets hidden, links dropped on a row reaching its input, sockets on their rows, the vanilla view complete and the dropdown filter box. It needs `pip install playwright`; CI runs it with Playwright's Chromium, locally `--channel msedge` or `--channel chrome` uses an installed browser:
+The frontend test opens that server in a headless browser and checks the HaDeS widgets on all 30 nodes, in the classic canvas and in Nodes 2.0: native widgets hidden, links dropped on a row reaching its input, sockets on their rows, the vanilla view complete and the dropdown filter box. It needs `pip install playwright`; CI runs it with Playwright's Chromium, locally `--channel msedge` or `--channel chrome` uses an installed browser:
 
 ```bash
 python tests/frontend_test.py --comfy-dir /path/to/ComfyUI --channel msedge

@@ -1140,6 +1140,7 @@ def load_anima_lora_patches(lora_name, model, clip, protect_llm_adapter=True):
 
 
 class HaDeSAnimaPredictiveMultiLoraLoader:
+    DEPRECATED = True  # replaced by Anima Multi-LoRA; kept for saved workflows
     GROUP_MAP = HaDeSAnimaModelBlockMerger.GROUP_MAP
 
     @classmethod
@@ -1442,6 +1443,30 @@ class HaDeSAnimaPredictiveMultiLoraLoader:
 # ==============================================================================
 # 21. HADES ANIMA LORA BLOCK WEIGHT (PER-DEPTH STRENGTH FOR ONE LORA)
 # ==============================================================================
+def add_lora_by_group(model, patches, strength, weights, other_layers):
+    """Add a LoRA's patches to a cloned model, with one weight per HaDeSAnimaLoraBlockWeight.GROUPS band. Returns the CLIP patches."""
+    band_weight = [other_layers] * 34
+    for w, band in zip(weights, HaDeSAnimaLoraBlockWeight.GROUPS.values()):
+        for b in band:
+            band_weight[b] = w
+    model_keys = set(model.model.state_dict().keys())
+    n_dit, n_adapter = detect_anima_topology(model_keys)
+    by_strength = {}
+    clip_patches = {}
+    for k, patch in patches.items():
+        target = k[0] if isinstance(k, tuple) else k
+        if target in model_keys:
+            b = get_anima_block_idx(target, n_dit=n_dit, n_adapter=n_adapter)
+            s_val = round(strength * (band_weight[b] if b is not None and b < 28 else other_layers), 4)
+            if s_val != 0.0:
+                by_strength.setdefault(s_val, {})[k] = patch
+        else:
+            clip_patches[k] = patch
+    for s_val, group in by_strength.items():
+        model.add_patches(group, strength_patch=s_val)
+    return clip_patches
+
+
 class HaDeSAnimaLoraBlockWeight:
     # canonical 34-band index ranges (40L / 52L models are mapped proportionally)
     GROUPS = {
@@ -1481,28 +1506,10 @@ class HaDeSAnimaLoraBlockWeight:
     def apply_block_weight(self, model, lora_name, strength_model, blocks_00_04, blocks_05_09, blocks_10_14, blocks_15_19,
                            blocks_20_23, blocks_24_27, other_layers, clip=None, strength_clip=1.0, protect_llm_adapter=True):
         weights = [blocks_00_04, blocks_05_09, blocks_10_14, blocks_15_19, blocks_20_23, blocks_24_27]
-        band_weight = [other_layers] * 34
-        for w, band in zip(weights, self.GROUPS.values()):
-            for b in band:
-                band_weight[b] = w
-
         patches, note = load_anima_lora_patches(lora_name, model, clip, protect_llm_adapter=protect_llm_adapter)
         new_model = model.clone()
-        model_keys = set(new_model.model.state_dict().keys())
-        n_dit, n_adapter = detect_anima_topology(model_keys)
-        by_strength = {}
-        clip_patches = {}
-        for k, patch in patches.items():
-            target = k[0] if isinstance(k, tuple) else k
-            if target in model_keys:
-                b = get_anima_block_idx(target, n_dit=n_dit, n_adapter=n_adapter)
-                s_val = round(strength_model * (band_weight[b] if b is not None and b < 28 else other_layers), 4)
-                if s_val != 0.0:
-                    by_strength.setdefault(s_val, {})[k] = patch
-            else:
-                clip_patches[k] = patch
-        for s_val, group in by_strength.items():
-            new_model.add_patches(group, strength_patch=s_val)
+        n_dit, n_adapter = detect_anima_topology(new_model.model.state_dict().keys())
+        clip_patches = add_lora_by_group(new_model, patches, strength_model, weights, other_layers)
 
         new_clip = clip
         if clip is not None and strength_clip != 0.0 and clip_patches:
@@ -2345,6 +2352,7 @@ from .anima_loader_nodes import (
     validate_anima_te_state_dict,
     _inspect_and_validate_anima_vae_sd,
 )
+from .anima_multi_lora_nodes import HaDeSAnimaMultiLora
 from .anima_image_saver_nodes import HaDeSAnimaImageSaver, record_outputs
 
 for _recorded in (HaDeSAnimaPromptStudio, HaDeSAnimaKSampler, HaDeSAnimaDualPassKSampler, HaDeSAnimaTriplePassKSampler):
@@ -2688,6 +2696,7 @@ NODE_CLASS_MAPPINGS = {
     "HaDeSAnimaModelBlockMerger": HaDeSAnimaModelBlockMerger,
     "HaDeSAnimaPredictiveModelMerger": HaDeSAnimaPredictiveModelMerger,
     "HaDeSAnimaMultiModelMerger": HaDeSAnimaMultiModelMerger,
+    "HaDeSAnimaMultiLora": HaDeSAnimaMultiLora,
     "HaDeSAnimaPredictiveMultiLoraLoader": HaDeSAnimaPredictiveMultiLoraLoader,
     "HaDeSAnimaStandaloneLoraMerger": HaDeSAnimaStandaloneLoraMerger,
     "HaDeSAnimaCLIPBlockMerger": HaDeSAnimaCLIPBlockMerger,
@@ -2720,6 +2729,7 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "HaDeSAnimaModelBlockMerger": "Anima Model Block Merger",
     "HaDeSAnimaPredictiveModelMerger": "Anima Predictive Model Merger",
     "HaDeSAnimaMultiModelMerger": "Anima Multi-Model Merger",
+    "HaDeSAnimaMultiLora": "Anima Multi-LoRA",
     "HaDeSAnimaPredictiveMultiLoraLoader": "Anima Predictive Multi-LoRA",
     "HaDeSAnimaStandaloneLoraMerger": "Anima LoRA Merger",
     "HaDeSAnimaCLIPBlockMerger": "Anima CLIP Block Merger",

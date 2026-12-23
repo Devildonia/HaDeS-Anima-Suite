@@ -184,6 +184,12 @@ function wrapVueWidgetDraw(widget) {
                 continue;
             }
             const ratio = el.width / args[0];
+            const height = Math.max(0, this.computedHeight ?? this.computeSize(args[0])[1]);
+            if (height !== args[2]) {
+                args[2] = height;
+                el.height = height && (height + 2) * ratio;
+                el.parentElement.style.minHeight = `${height}px`;
+            }
             el.width = el.width;  // clears it and its transform
             const ctx = el.getContext("2d");
             ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
@@ -222,6 +228,8 @@ function wrapVueWidgetDraw(widget) {
 function redrawVueWidgets(node) {
     for (const w of node.widgets || []) {
         if (!w._repaintCanvases) continue;
+        // The height of the last layout, which these canvases use: out of date for a row that has just grown or shrunk
+        if (w.computedHeight != null) w.computedHeight = w.computeSize(node.size[0])[1] + 4;
         w.triggerDraw?.();
         w._repaintCanvases(node);
     }

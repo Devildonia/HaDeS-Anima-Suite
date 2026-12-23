@@ -13,6 +13,7 @@ import folder_paths
 from comfy.cli_args import args
 
 from . import parse_info_meta
+from .anima_multi_lora_nodes import active_lora_rows
 
 SAMPLER_NODES = ("ksampler", "ksampler_dual", "ksampler_triple")
 MODEL_FILE_EXTENSIONS = (".safetensors", ".sft", ".gguf", ".ckpt", ".pt", ".pth")
@@ -119,6 +120,9 @@ def read_loras(prompt, node_ids):
         inputs = prompt[node_id].get("inputs", {})
         if prompt[node_id]["class_type"] == "HaDeSAnimaPredictiveMultiLoraLoader":
             rows = [(inputs.get(f"lora_{i}"), inputs.get(f"strength_{i}")) for i in range(1, 5) if inputs.get("enable_all") and inputs.get(f"on_{i}")]
+        elif prompt[node_id]["class_type"] == "HaDeSAnimaMultiLora":
+            loras_text = inputs.get("loras")
+            rows = [row[:2] for row in active_lora_rows(loras_text)] if inputs.get("enabled") and isinstance(loras_text, str) else []
         elif prompt[node_id]["class_type"] == "HaDeSAnimaTurbo":
             continue  # the KSampler's record says whether it was on
         else:
