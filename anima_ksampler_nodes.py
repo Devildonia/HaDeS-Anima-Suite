@@ -1,5 +1,10 @@
 import copy
+import functools
+import json
 import logging
+import os
+import re
+import struct
 import torch
 import torch.nn.functional as F
 import comfy.sample
@@ -7,10 +12,11 @@ import comfy.samplers
 import comfy.utils
 import comfy.model_sampling
 import comfy.model_management
+import folder_paths
 
 logger = logging.getLogger("HaDeSAnimaSuite")
 
-from . import format_info, parse_info_meta
+from . import format_info, load_anima_lora_patches, parse_info_meta
 import latent_preview
 import scipy.stats
 
@@ -371,6 +377,125 @@ def run_anima_ksampler_pass(
 
 
 # ==============================================================================
+# NODE 28: HaDeS Anima Turbo LoRA (few-step LoRA for the KSampler's turbo input)
+# ==============================================================================
+FEW_STEPS_MAX = 12  # "30 steps, CFG 4" in a LoRA's settings is an ordinary recipe, not a few-step LoRA
+AUTO = "auto (from the file)"
+_ANIMA_LORA_KEY_RE = re.compile(r"(?:^|[._])blocks[._]\d+[._](?:self|cross)_attn[._](?:q|k|v|output)_proj")
+_TURBO_NAME_RE = re.compile(r"turbo|step|lightning|dmd|lcm|distill", re.IGNORECASE)
+_NAME_STEPS_RE = re.compile(r"(?<!\d)(\d{1,2})[ _-]?steps?(?![a-z])", re.IGNORECASE)
+
+
+def turbo_recipe(settings: str, lora_name: str):
+    """What a few-step LoRA asks for: its metadata's settings ("8 steps, euler / simple, CFG 3.5, shift 9"), else "N steps" in its
+    file name at CFG 1. None when neither names a step count."""
+    steps, cfg = re.match(r"\s*(\d+)\s+steps?\b", settings, re.IGNORECASE), re.search(r"\bCFG (\d+(?:\.\d+)?)", settings)
+    if steps and cfg and 1 <= int(steps.group(1)) <= FEW_STEPS_MAX:
+        shift = re.search(r"\bshift (\d+(?:\.\d+)?)", settings, re.IGNORECASE)
+        pair = re.search(r"\b(\w+) / (\w+)\b", settings)
+        known = pair is not None and pair.group(1) in ANIMA_SAMPLER_LIST and pair.group(2) in ANIMA_SCHEDULER_LIST
+        return {"steps": int(steps.group(1)), "cfg": float(cfg.group(1)), "shift": float(shift.group(1)) if shift else None,
+                "sampler": pair.group(1) if known else "euler", "scheduler": pair.group(2) if known else "simple", "source": "file metadata"}
+    steps = _NAME_STEPS_RE.search(os.path.basename(lora_name))
+    if steps and 1 <= int(steps.group(1)) <= FEW_STEPS_MAX:
+        return {"steps": int(steps.group(1)), "cfg": 1.0, "shift": None, "sampler": "euler", "scheduler": "simple", "source": "file name"}
+    return None
+
+
+@functools.lru_cache(maxsize=None)
+def _read_turbo_file(path: str, mtime: float, size: int):
+    """(is an Anima LoRA, recipe or None) from the file's header."""
+    try:
+        header = json.loads(comfy.utils.safetensors_header(path) or b"{}")
+    except (OSError, ValueError, struct.error):
+        return False, None
+    settings = str((header.pop("__metadata__", None) or {}).get("settings", ""))
+    return any(_ANIMA_LORA_KEY_RE.search(k) for k in header), turbo_recipe(settings, path)
+
+
+def read_turbo_lora(lora_name: str):
+    path = folder_paths.get_full_path("loras", lora_name)
+    if path is None or not path.lower().endswith((".safetensors", ".sft")):
+        return False, None
+    stat = os.stat(path)
+    return _read_turbo_file(path, stat.st_mtime, stat.st_size)
+
+
+def list_turbo_loras():
+    """Every LoRA, the few-step Anima ones first, and the settings of those. Only names that look like one are opened: reading the
+    header of a whole collection would take seconds."""
+    names = folder_paths.get_filename_list("loras")
+    recipes = {}
+    for name in names:
+        if _TURBO_NAME_RE.search(os.path.basename(name)):
+            is_anima, recipe = read_turbo_lora(name)
+            if is_anima and recipe is not None:
+                recipes[name] = recipe
+    return [*recipes, *(name for name in names if name not in recipes)], recipes
+
+
+class HaDeSAnimaTurbo:
+    @classmethod
+    def INPUT_TYPES(cls):
+        names, recipes = list_turbo_loras()
+        return {
+            "required": {
+                # "recipes" lets the interface show the settings the KSampler will use
+                "lora_name": (names, {"recipes": recipes, "tooltip": "A few-step Anima LoRA. Those that name their own settings come first."}),
+                "strength": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 2.0, "step": 0.01, "tooltip": "1.0 is the strength few-step LoRAs are trained for. 0 is the same as off."}),
+                "enabled": ("BOOLEAN", {"default": True, "tooltip": "Off: the KSampler applies no LoRA and samples with its own settings."}),
+                "steps": ("INT", {"advanced": True, "default": 0, "min": 0, "max": 50, "tooltip": "0 = what the LoRA file asks for."}),
+                "cfg": ("FLOAT", {"advanced": True, "default": 0.0, "min": 0.0, "max": 20.0, "step": 0.1, "tooltip": "0 = what the LoRA file asks for. At 1 the negative prompt does nothing."}),
+                "flow_shift": ("FLOAT", {"advanced": True, "default": 0.0, "min": 0.0, "max": 10.0, "step": 0.05, "tooltip": "0 = what the LoRA file asks for, or the KSampler's when it names none."}),
+                "sampler_name": ([AUTO, *ANIMA_SAMPLER_LIST], {"advanced": True, "default": AUTO}),
+                "scheduler": ([AUTO, *ANIMA_SCHEDULER_LIST], {"advanced": True, "default": AUTO}),
+            },
+        }
+
+    RETURN_TYPES = ("HADES_ANIMA_TURBO", "STRING")
+    RETURN_NAMES = ("turbo", "info")
+    FUNCTION = "pick"
+    CATEGORY = "HaDeS/Anima Samplers"
+    DESCRIPTION = "A few-step LoRA for the Anima KSampler's turbo input. The KSampler applies it and samples with the settings the LoRA asks for instead of its own."
+
+    @classmethod
+    def IS_CHANGED(cls, lora_name, **kwargs):
+        path = folder_paths.get_full_path("loras", lora_name)
+        return os.path.getmtime(path) if path else ""
+
+    def pick(self, lora_name, strength, enabled, steps, cfg, flow_shift, sampler_name, scheduler):
+        enabled = bool(enabled) and strength != 0.0
+        recipe = read_turbo_lora(lora_name)[1]
+        if recipe is None:
+            if enabled and (steps == 0 or cfg == 0.0):
+                raise ValueError(f"[HaDeS Anima Turbo LoRA] '{lora_name}' does not say how many steps it needs. Set steps and cfg in the advanced inputs.")
+            recipe = {"steps": steps, "cfg": cfg, "shift": None, "sampler": "euler", "scheduler": "simple", "source": "node"}
+        turbo = {
+            "lora": lora_name, "strength": float(strength), "enabled": enabled,
+            "steps": steps or recipe["steps"], "cfg": cfg or recipe["cfg"], "flow_shift": flow_shift or recipe["shift"] or 0.0,
+            "sampler": recipe["sampler"] if sampler_name == AUTO else sampler_name,
+            "scheduler": recipe["scheduler"] if scheduler == AUTO else scheduler,
+        }
+        info = (
+            f"HaDeS Anima Turbo LoRA | {lora_name} x {strength:g} | {'On' if enabled else 'Off: the KSampler uses its own settings'} | "
+            f"Steps: {turbo['steps']} | CFG: {turbo['cfg']:.2f} | Shift: {turbo['flow_shift'] or 'KSampler'} | "
+            f"{turbo['sampler']} / {turbo['scheduler']} | Settings from: {recipe['source']}"
+        )
+        return (turbo, format_info(
+            info, "turbo", lora=lora_name, strength=turbo["strength"], enabled=enabled, steps=turbo["steps"], cfg=turbo["cfg"],
+            flow_shift=turbo["flow_shift"], sampler=turbo["sampler"], scheduler=turbo["scheduler"],
+        ))
+
+
+def apply_turbo_lora(model, turbo):
+    patches, _ = load_anima_lora_patches(turbo["lora"], model, None, protect_llm_adapter=False)
+    patched = model.clone()
+    if not patched.add_patches(patches, turbo["strength"]):
+        raise ValueError(f"[HaDeS Anima Turbo LoRA] '{turbo['lora']}' has no layer of this Anima model. Select an Anima LoRA.")
+    return patched
+
+
+# ==============================================================================
 # NODE 11: HaDeS Anima KSampler (Single-Pass Master)
 # ==============================================================================
 class HaDeSAnimaKSampler:
@@ -423,6 +548,7 @@ class HaDeSAnimaKSampler:
             },
             "optional": {
                 "vae": ("VAE",),
+                "turbo": ("HADES_ANIMA_TURBO", {"tooltip": "Anima Turbo LoRA: applied to the model, and its steps, CFG, sampler, scheduler and shift replace this node's. Seed and denoise stay here."}),
             },
         }
 
@@ -446,10 +572,18 @@ class HaDeSAnimaKSampler:
         denoise,
         flow_shift,
         vae=None,
+        turbo=None,
     ):
         canonical_profile = self._LEGACY_PROFILE_MAP.get(variant_profile, variant_profile)
         prof = self.VARIANT_PROFILES.get(canonical_profile)
-        if prof is not None:
+        turbo_name, turbo_strength = "", 0.0
+        if turbo is not None and turbo["enabled"]:
+            model = apply_turbo_lora(model, turbo)
+            canonical_profile = f"Turbo LoRA {turbo['lora']} x {turbo['strength']:g}"
+            steps, cfg, sampler_name, scheduler = turbo["steps"], turbo["cfg"], turbo["sampler"], turbo["scheduler"]
+            flow_shift = turbo["flow_shift"] or flow_shift
+            turbo_name, turbo_strength = turbo["lora"], turbo["strength"]
+        elif prof is not None:
             steps, cfg, sampler_name, scheduler, denoise, flow_shift = prof
 
         out_latent, sigmas = run_anima_ksampler_pass(
@@ -481,7 +615,7 @@ class HaDeSAnimaKSampler:
         info = format_info(
             info, "ksampler", width=w_px, height=h_px, steps=int(steps), cfg=float(cfg),
             flow_shift=_resolve_flow_shift(model, flow_shift), sampler=sampler_name, scheduler=scheduler,
-            seed=int(seed), denoise=float(denoise),
+            seed=int(seed), denoise=float(denoise), turbo=turbo_name, turbo_strength=turbo_strength,
         )
         return (out_latent, decoded_img, info)
 

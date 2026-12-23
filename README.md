@@ -1,6 +1,6 @@
 # HaDeS Anima Suite v0.4.8
 
-27 ComfyUI nodes for the **Anima** model family (CircleStone Labs / Comfy Org: `MiniTrainDIT` DiT + `Qwen3-0.6B` text encoder + 6-layer `llm_adapter` + 16-channel Wan 2.1 VAE): loaders, block, multi-model (TIES / DARE / Model Stock / SLERP) and LoRA mergers, a LoRA extractor and resizer, per-block LoRA strength, a model saver, prompt and pipeline helpers (including a local artist / character catalog), three samplers with a metadata reader for image savers and a telemetry node, with a shared canvas UI.
+28 ComfyUI nodes for the **Anima** model family (CircleStone Labs / Comfy Org: `MiniTrainDIT` DiT + `Qwen3-0.6B` text encoder + 6-layer `llm_adapter` + 16-channel Wan 2.1 VAE): loaders, block, multi-model (TIES / DARE / Model Stock / SLERP) and LoRA mergers, a LoRA extractor and resizer, per-block LoRA strength, a model saver, prompt and pipeline helpers (including a local artist / character catalog), three samplers with a metadata reader for image savers and a telemetry node, with a shared canvas UI.
 
 Claims about what block groups, presets and schedulers do are measured with [`tools/anima_ablation.py`](tools/anima_ablation.py); results are in [`tools/ABLATION_RESULTS.md`](tools/ABLATION_RESULTS.md). Lettering, LoRA training, forgetting and turbo LoRA tests are in [`tools/RESULTS.md`](https://github.com/Devildonia/HaDeS-Anima-Suite/blob/main/tools/RESULTS.md).
 
@@ -60,8 +60,9 @@ HaDeS Anima Suite v0.4.8
 │   ├── 9. Anima Universal LoRA Remapper
 │   ├── 10. Anima Corner Shield
 │   └── 18. Anima Suite Telemetry
-└── HaDeS/Anima Samplers (4 Nodes)
+└── HaDeS/Anima Samplers (5 Nodes)
     ├── 11. Anima KSampler
+    ├── 28. Anima Turbo LoRA
     ├── 12. Anima Dual-Pass KSampler
     ├── 13. Anima Triple-Pass KSampler
     └── 24. Anima Sampler Metadata
@@ -266,6 +267,13 @@ No group isolates one attribute: each moves composition, structure, texture and 
   - **Variant profiles:** `Anima Base / Raehoshi`, `Anima Aesthetic Crisp`, `Anima Aesthetic Painterly (beta57)`, `Anima Turbo`, `Anima Lightning TDM`, `Anima 2.9B / 3.8B`.
   - **Optional decode:** when a VAE is connected, checks `latent_channels == 16` and also outputs the decoded image.
 
+#### 28. `Anima Turbo LoRA`
+- **Class:** `HaDeSAnimaTurbo`
+- **Purpose:** Few-step sampling with one cable. Pick the LoRA and connect `turbo` to the `Anima KSampler`: it applies the LoRA and samples with the settings the file asks for. The KSampler shows them greyed out in place of its own; seed and denoise stay there.
+- **Settings:** read from the file's metadata, key `settings` (e.g. `8 steps, euler / simple, CFG 3.5, shift 9`), or from `N steps` in its name at CFG 1. Few-step Anima LoRAs with settings come first in the list. A LoRA that names none asks for `steps` and `cfg`.
+- **Inputs:** `lora_name`, `strength`, `enabled` (off: the KSampler goes back to its own settings, as with the node bypassed). Advanced: `steps`, `cfg`, `flow_shift`, `sampler_name` and `scheduler`, to override what the file asks for.
+- **Outputs:** `turbo`, `info`.
+
 #### 12. `Anima Dual-Pass KSampler`
 - **Class:** `HaDeSAnimaDualPassKSampler`
 - **Purpose:** Composition pass followed by an upscaled refinement pass (`1.25x`–`2.0x`), with the intermediate size snapped to 32 px.
@@ -330,7 +338,7 @@ The suite draws its own canvas widgets (`web/hades_widgets.js`): a neutral dark 
 
 ![Anima KSampler with the HaDeS widgets (left) and the standard ComfyUI widgets (right)](docs/images/ui_hades_vs_standard.webp)
 
-To use the plain ComfyUI inputs instead, open **Settings → HaDeS Anima Suite → Appearance** and enable `Use standard ComfyUI widgets on HaDeS nodes` (setting id `HaDeS.ClassicUI`). It applies immediately to all 27 nodes; a single node can also be switched from its right-click menu (**HaDeS Suite → Use standard ComfyUI widgets**).
+To use the plain ComfyUI inputs instead, open **Settings → HaDeS Anima Suite → Appearance** and enable `Use standard ComfyUI widgets on HaDeS nodes` (setting id `HaDeS.ClassicUI`). It applies immediately to all 28 nodes; a single node can also be switched from its right-click menu (**HaDeS Suite → Use standard ComfyUI widgets**).
 
 Both the classic LiteGraph canvas and the Vue node renderer (*Nodes 2.0*, `Comfy.VueNodes.Enabled`) are supported, including the classic-widget toggle.
 
@@ -379,7 +387,7 @@ Comfyui-HaDeS-Anima-BlockMerger/
 ├── anima_loader_nodes.py     # Model / text encoder / VAE loaders and VAE Decode
 ├── web/
 │   ├── icon.png
-│   ├── hades_suite.js        # Extension entry point and settings (27 nodes)
+│   ├── hades_suite.js        # Extension entry point and settings (28 nodes)
 │   ├── data/                 # Local Danbooru tag catalog (artists, characters, series) for the picker
 │   ├── hades_widgets.js      # Shared canvas widgets, design tokens, Vue-node adapter
 │   ├── hades_mergers_ui.js   # Merger, LoRA, Saver, Extractor, Block Weight and Resize node UIs
@@ -423,7 +431,7 @@ python tests/smoke_test.py --comfy-dir /path/to/ComfyUI
 
 Add `--models --lora <an Anima LoRA>` to also merge, apply a LoRA, sample, extract a LoRA and save a ConvRot INT8 checkpoint with real Anima models (defaults: `anima-base-v1.0`, `anima-aesthetic-v1.1`, `qwen_3_06b_base`, `qwen_image_vae`; override with `--unet`, `--unet2`, `--clip`, `--vae`). Run it from the ComfyUI environment before a release.
 
-The frontend test opens that server in a headless browser and checks the HaDeS widgets on all 27 nodes, in the classic canvas and in Nodes 2.0: native widgets hidden, links dropped on a row reaching its input, sockets on their rows, the vanilla view complete and the dropdown filter box. It needs `pip install playwright`; CI runs it with Playwright's Chromium, locally `--channel msedge` or `--channel chrome` uses an installed browser:
+The frontend test opens that server in a headless browser and checks the HaDeS widgets on all 28 nodes, in the classic canvas and in Nodes 2.0: native widgets hidden, links dropped on a row reaching its input, sockets on their rows, the vanilla view complete and the dropdown filter box. It needs `pip install playwright`; CI runs it with Playwright's Chromium, locally `--channel msedge` or `--channel chrome` uses an installed browser:
 
 ```bash
 python tests/frontend_test.py --comfy-dir /path/to/ComfyUI --channel msedge

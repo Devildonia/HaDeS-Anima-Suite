@@ -12,7 +12,7 @@ async (mode) => {
     LGraphCanvas.active_canvas = app.canvas;
 
     const types = Object.keys(LiteGraph.registered_node_types).filter((t) => t.startsWith("HaDeSAnima")).sort();
-    if (types.length !== 27) fail(`expected 27 HaDeS node types, got ${types.length}`);
+    if (types.length !== 28) fail(`expected 28 HaDeS node types, got ${types.length}`);
 
     const nodes = [];
     let x = 0;
@@ -180,6 +180,38 @@ async (mode) => {
         }
     }
     spec.included = saved;
+
+    // Anima Turbo LoRA: the KSampler shows the settings of the LoRA on its turbo input, dimmed, until it is off
+    const turbo = LiteGraph.createNode("HaDeSAnimaTurbo");
+    const turboSampler = LiteGraph.createNode("HaDeSAnimaKSampler");
+    app.graph.add(turbo);
+    app.graph.add(turboSampler);
+    const loraOptions = LiteGraph.registered_node_types.HaDeSAnimaTurbo.nodeData.input.required.lora_name[1];
+    const savedRecipes = loraOptions.recipes;
+    loraOptions.recipes = { "t.safetensors": { steps: 8, cfg: 3.5, shift: 9, sampler: "euler", scheduler: "simple" } };
+    turbo.widgets.find((w) => w.name === "lora_name").value = "t.safetensors";
+    const samplerRow = (name) => {
+        const texts = [];
+        const ctx = document.createElement("canvas").getContext("2d");
+        ctx.fillText = (text) => texts.push(text);
+        turboSampler.widgets.find((w) => w.name === name).draw(ctx, turboSampler, 420, 0);
+        return texts;
+    };
+    const expectSettings = (when, steps, cfg, shiftText, samplerName, isHeld) => {
+        const shown = { hades_slider_steps: steps, hades_slider_cfg: cfg, hades_slider_flow_shift: shiftText, hades_combo_sampler_name: samplerName };
+        for (const [row, text] of Object.entries(shown)) {
+            if (!samplerRow(row).includes(text)) fail(`KSampler ${when}: ${row} draws ${samplerRow(row)}, expected ${text}`);
+        }
+        if (Boolean(turboSampler.widgets.find((w) => w.name === "steps").disabled) !== isHeld) fail(`KSampler ${when}: native steps widget disabled is not ${isHeld}`);
+    };
+    expectSettings("alone", "32", "4.50", "INHERIT", "er_sde", false);
+    turbo.connect(0, turboSampler, "turbo");
+    expectSettings("with a turbo", "8", "3.50", "9.00", "euler", true);
+    widgetsModule.setWidgetValue(turbo.widgets.find((w) => w.name === "steps"), 6, turbo);
+    expectSettings("with 6 steps set on the turbo", "6", "3.50", "9.00", "euler", true);
+    widgetsModule.setWidgetValue(turbo.widgets.find((w) => w.name === "enabled"), false, turbo);
+    expectSettings("with the turbo off", "32", "4.50", "INHERIT", "er_sde", false);
+    loraOptions.recipes = savedRecipes;
 
     // Diffusion Model Loader: the shift row shows only in a workflow saved with a value of its own
     const oldLoader = LiteGraph.createNode("HaDeSAnimaModelLoader");

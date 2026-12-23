@@ -890,6 +890,7 @@ export function createSpectralBannerWidget(node, config) {
         drawCustomHUD = null,
         customHeight = null,
         actions = [],
+        actionsDisabled = null,
         tooltip = config.tooltip || "",
     } = config;
 
@@ -952,6 +953,7 @@ export function createSpectralBannerWidget(node, config) {
 
             ctx.font = HADES_FONT.small;
             ctx.textAlign = "center";
+            if (actionsDisabled?.()) ctx.globalAlpha = 0.45;
 
             if (!labelText && actions.length > 0) {
                 const maxAvailableW = w - 8;
@@ -1040,6 +1042,7 @@ export function createSpectralBannerWidget(node, config) {
                 }
             }
 
+            ctx.globalAlpha = 1;
             const hasTopRow = Boolean(labelText) || actions.length > 0;
             if (hasGraph) {
                 const graphX = x + 6;
@@ -1097,7 +1100,7 @@ export function createSpectralBannerWidget(node, config) {
             const [mx, my] = pos;
             for (const btn of this._btnBounds) {
                 if (mx >= btn.x && mx <= btn.x + btn.w && my >= btn.y && my <= btn.y + btn.h) {
-                    btn.onClick?.(n);
+                    if (!actionsDisabled?.()) btn.onClick?.(n);
                     n.setDirtyCanvas(true, true);
                     return true;
                 }
@@ -1119,6 +1122,8 @@ export function createStyledComboWidget(node, backingWidget, config = {}) {
         displayNames = null,
         isDisabled = null,
         disabledText = "",
+        // a value another node imposes: the row shows it dimmed and does not open
+        override = null,
         tooltip = config.tooltip || backingWidget?.tooltip || backingWidget?.options?.tooltip || "",
     } = config;
 
@@ -1147,14 +1152,15 @@ export function createStyledComboWidget(node, backingWidget, config = {}) {
             const rowY = y + 2;
 
             ctx.save();
-            if (isDisabled?.()) ctx.globalAlpha = 0.45;
+            const imposed = override?.() ?? null;
+            if (isDisabled?.() || imposed !== null) ctx.globalAlpha = 0.45;
             drawRowSurface(ctx, x, rowY, w, h);
             ctx.font = HADES_FONT.label;
             const tagW = tagWidth || Math.max(52, Math.round(ctx.measureText(tag).width + 18));
             drawRowLabel(ctx, x, rowY, h, tagW, tag, marker);
             ctx.textBaseline = "middle";
 
-            const rawVal = backingWidget?.value ?? "";
+            const rawVal = imposed ?? backingWidget?.value ?? "";
             const note = isDisabled?.() ? disabledText : "";
             const valText = note || (cleanFileNames ? formatCleanLabel(rawVal) : String(displayNames?.[rawVal] ?? rawVal));
 
@@ -1198,7 +1204,7 @@ export function createStyledComboWidget(node, backingWidget, config = {}) {
             const isInside = mx >= b.x && mx <= b.x + b.w && my >= b.y && my <= b.y + b.h;
 
             if ((event.type === "pointerdown" || event.type === "mousedown") && isInside) {
-                if (isDisabled?.()) return true;
+                if (isDisabled?.() || (override?.() ?? null) !== null) return true;
                 const values = backingWidget.options?.values || [];
                 const entries = displayNames ? values.map((v) => ({ content: displayNames[v] ?? v, value: v })) : values;
                 new LiteGraph.ContextMenu(entries, {
@@ -1234,7 +1240,8 @@ export function createSpectralSliderWidget(node, backingWidget, config = {}) {
         defaultVal = config.defVal ?? 0.5,
         decimals = 2,
         isInt = false,
-        zeroLabel = null,
+        zeroLabel = null, // text, or a function that returns it
+        override = null, // as in the combo rows
         marker = null,
         tooltip = config.tooltip || backingWidget?.tooltip || backingWidget?.options?.tooltip || "",
     } = config;
@@ -1268,9 +1275,13 @@ export function createSpectralSliderWidget(node, backingWidget, config = {}) {
             const h = 24;
             const rowY = y + 2;
 
-            const curVal = clampNum(backingWidget?.value ?? defaultVal, min, max, isInt ? 0 : decimals);
+            const imposed = override?.() ?? null;
+            const isUnknown = typeof imposed === "string"; // e.g. "auto": imposed, but the interface cannot tell the number
+            const curVal = isUnknown ? visMin : clampNum(imposed ?? backingWidget?.value ?? defaultVal, min, max, isInt ? 0 : decimals);
+            const zeroText = typeof zeroLabel === "function" ? zeroLabel() : zeroLabel;
 
             ctx.save();
+            if (imposed !== null) ctx.globalAlpha = 0.45;
             drawRowSurface(ctx, x, rowY, w, h);
 
             const isNarrow = w < 280;
@@ -1306,7 +1317,7 @@ export function createSpectralSliderWidget(node, backingWidget, config = {}) {
 
             ctx.font = HADES_FONT.value;
             ctx.fillStyle = HADES_THEME.textPrimary;
-            const valStr = zeroLabel && curVal === 0 ? zeroLabel : (isInt ? String(Math.round(curVal)) : curVal.toFixed(decimals));
+            const valStr = isUnknown ? imposed : zeroText && curVal === 0 ? zeroText : (isInt ? String(Math.round(curVal)) : curVal.toFixed(decimals));
             ctx.fillText(valStr, trackX + trackW * 0.5, ctrlY + ctrlH * 0.5 + 0.5);
 
             let railStartX = 0;
@@ -1395,6 +1406,7 @@ export function createSpectralSliderWidget(node, backingWidget, config = {}) {
 
             if (event.type === "pointerdown" || event.type === "mousedown") {
                 if (my < z.rowY || my > z.rowY + z.h) return false;
+                if ((override?.() ?? null) !== null) return true;
 
                 if (event.button === 2) {
                     setWidgetValue(backingWidget, defaultVal, n);

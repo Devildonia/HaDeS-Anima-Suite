@@ -266,6 +266,8 @@ class DummyModelPatcher:
     def add_patches(self, patches, strength_patch=1.0, strength_model=1.0):
         for k, v in patches.items():
             self.patches.setdefault(k, []).append((strength_patch, v, strength_model, None, None))
+        return list(patches)
+
 
     def get_key_patches(self, filter_prefix=None):
         # Mirrors ComfyUI: [(stored weight, convert_func)] + the key's patches. Dummy state dicts may omit "diffusion_model."
@@ -2413,6 +2415,97 @@ def test_33_cross_depth_28_40():
     print("[OK] Test 33: 28 <-> 40 block alignment (mergers, multi-merger, LoRAs, sliders, unknown depths) verified")
 
 
+def test_38_turbo_lora():
+    """The Turbo LoRA node reads the settings from the file, and the KSampler samples with them instead of its own."""
+    import json
+    import struct
+    import folder_paths
+
+    ks = hades.anima_ksampler_nodes
+    faithful = {"steps": 8, "cfg": 3.5, "shift": 9.0, "sampler": "euler", "scheduler": "simple", "source": "file metadata"}
+    assert hades.turbo_recipe("8 steps, euler / simple, CFG 3.5, shift 9, strength 1.0", "x.safetensors") == faithful
+    assert hades.turbo_recipe("4 steps, CFG 1", "x.safetensors")["shift"] is None
+    assert hades.turbo_recipe("30 steps, CFG 4", "style.safetensors") is None, "an ordinary recipe is not a few-step LoRA"
+    assert hades.turbo_recipe("", "folder_4steps/style.safetensors") is None, "only the file's own name counts"
+    named = hades.turbo_recipe("", "Lightning-4step.safetensors")
+    assert (named["steps"], named["cfg"], named["source"]) == (4, 1.0, "file name")
+
+    anima_key = "diffusion_model.blocks.16.cross_attn.k_proj.lora_down.weight"
+    files = {
+        "style.safetensors": ([anima_key], None),
+        "sdxl_4step.safetensors": (["lora_unet_down_blocks_0_attentions_0_to_k.alpha"], None),
+        "my_turbo.safetensors": ([anima_key], "8 steps, euler / simple, CFG 3.5, shift 9, strength 1.0"),
+        "turbo_without_settings.safetensors": ([anima_key], None),
+    }
+
+    def read_header(path, max_size=0):
+        with open(path, "rb") as f:
+            return f.read(struct.unpack("<Q", f.read(8))[0])
+
+    owners = [(folder_paths, "get_filename_list"), (folder_paths, "get_full_path"), (ks.comfy.utils, "safetensors_header"),
+              (ks, "load_anima_lora_patches"), (ks, "run_anima_ksampler_pass")]
+    originals = [(owner, name, getattr(owner, name, None)) for owner, name in owners]
+    with tempfile.TemporaryDirectory() as tmp:
+        for name, (keys, settings) in files.items():
+            header = {k: {"dtype": "F32", "shape": [0], "data_offsets": [0, 0]} for k in keys}
+            if settings:
+                header["__metadata__"] = {"settings": settings}
+            data = json.dumps(header).encode()
+            with open(os.path.join(tmp, name), "wb") as f:
+                f.write(struct.pack("<Q", len(data)) + data)
+        folder_paths.get_filename_list = lambda folder: list(files)
+        folder_paths.get_full_path = lambda _, name: os.path.join(tmp, name)
+        ks.comfy.utils.safetensors_header = read_header
+        try:
+            names, options = hades.HaDeSAnimaTurbo.INPUT_TYPES()["required"]["lora_name"]
+            assert names[0] == "my_turbo.safetensors" and sorted(names) == sorted(files), names
+            assert options["recipes"] == {"my_turbo.safetensors": faithful}
+
+            auto = {"strength": 1.0, "enabled": True, "steps": 0, "cfg": 0.0, "flow_shift": 0.0, "sampler_name": ks.AUTO, "scheduler": ks.AUTO}
+            pick = hades.HaDeSAnimaTurbo().pick
+            turbo, _ = pick("my_turbo.safetensors", **auto)
+            assert (turbo["steps"], turbo["cfg"], turbo["flow_shift"], turbo["sampler"], turbo["scheduler"]) == (8, 3.5, 9.0, "euler", "simple")
+            own, _ = pick("my_turbo.safetensors", **{**auto, "steps": 6, "cfg": 2.0, "sampler_name": "er_sde"})
+            assert (own["steps"], own["cfg"], own["flow_shift"], own["sampler"]) == (6, 2.0, 9.0, "er_sde"), "a value set on the node wins"
+            try:
+                pick("turbo_without_settings.safetensors", **auto)
+                raise AssertionError("a file that names no steps needs them set")
+            except ValueError as e:
+                assert "Set steps and cfg" in str(e)
+            assert pick("turbo_without_settings.safetensors", **{**auto, "enabled": False})[0]["enabled"] is False
+            assert pick("my_turbo.safetensors", **{**auto, "strength": 0.0})[0]["enabled"] is False
+
+            ran = []
+            ks.run_anima_ksampler_pass = lambda **kw: (ran.append(kw), ({"samples": torch.zeros(1, 16, 8, 8)}, torch.tensor([1.0, 0.0])))[1]
+            ks.load_anima_lora_patches = lambda name, model, clip, protect_llm_adapter: ({"diffusion_model.w": ("diff", (torch.ones(2, 2),))}, "")
+
+            def sample(turbo):
+                model = DummyModelPatcher({"diffusion_model.w": torch.zeros(2, 2)})
+                info = hades.HaDeSAnimaKSampler().sample_anima(model, [], [], {}, "Anima Aesthetic Painterly", 1, 30, 4.5, "er_sde", "normal", 0.6, 1.5, turbo=turbo)[2]
+                return ran.pop(), hades.parse_info_meta(info), model
+
+            used, meta, model = sample(turbo)
+            assert (used["steps"], used["cfg"], used["sampler_name"], used["scheduler"], used["flow_shift"]) == (8, 3.5, "euler", "simple", 9.0)
+            assert used["denoise"] == 0.6 and used["model"] is not model, "denoise stays the KSampler's, the input model stays clean"
+            assert meta["turbo"] == "my_turbo.safetensors" and meta["turbo_strength"] == 1.0
+            for off in (None, {**turbo, "enabled": False}):
+                used, meta, model = sample(off)
+                assert used["steps"] == 35 and used["model"] is model and meta["turbo"] == "", "without a turbo the KSampler's profile rules"
+            ks.load_anima_lora_patches = lambda *args, **kwargs: ({}, "")
+            try:
+                sample(turbo)
+                raise AssertionError("a LoRA that patches nothing must stop the KSampler")
+            except ValueError as e:
+                assert "Select an Anima LoRA" in str(e)
+        finally:
+            for owner, name, value in originals:
+                if value is None:
+                    delattr(owner, name)
+                else:
+                    setattr(owner, name, value)
+    print("[OK] Test 38: Anima Turbo LoRA reads each file's settings, and the KSampler uses them unless it is off")
+
+
 def test_37_all_in_one_saver():
     """A connected text encoder / VAE is written inside the file, with the keys the Anima Loader and ComfyUI read."""
     from safetensors import safe_open
@@ -2605,4 +2698,5 @@ if __name__ == "__main__":
     test_35_prompt_board()
     test_36_all_in_one_loader()
     test_37_all_in_one_saver()
-    print("\nALL 37 HADES ANIMA SUITE TEST SUITES PASSED!")
+    test_38_turbo_lora()
+    print("\nALL 38 HADES ANIMA SUITE TEST SUITES PASSED!")

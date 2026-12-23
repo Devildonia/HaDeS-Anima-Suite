@@ -9,6 +9,7 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 - **Anima Latent has a seed and a `seed` output:** connect it to every node with a `seed` input, so one value reproduces the whole image. It starts on `fixed`; saved workflows load as before.
+- **Anima Turbo LoRA** (node 28): few-step LoRAs in a node of their own. Connected to the Anima KSampler's new `turbo` input, it applies the LoRA and samples with the steps, CFG, sampler, scheduler and shift written in the file; the KSampler shows them greyed out. Switched off or bypassed, the KSampler goes back to its own settings.
 - **Anima Loader** (node 27): model, text encoder and VAE in one node. The list shows only the Anima models of `models/diffusion_models` and `models/checkpoints`. When the model file is an all-in-one, the rows it makes unnecessary are turned off, and a workflow with one runs without the separate files. The three separate loaders stay.
 - **Anima Model Saver saves all-in-one files:** connect the new `clip` and `vae` inputs and they go inside the file, which loads in Anima Loader and in ComfyUI's Load Checkpoint.
 - **Anima Prompt Board** (node 26, optional): large boxes for the positive, negative, character and artist texts, connected to Anima Prompt Studio's new `board` input with one cable. Each box folds with a click on its title. With the Board connected, the Studio hides its own fields.

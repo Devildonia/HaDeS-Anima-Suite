@@ -1,3 +1,5 @@
+import { app } from "../../scripts/app.js";
+import { api } from "../../scripts/api.js";
 import {
     HADES_THEME,
     setWidgetValue,
@@ -8,6 +10,10 @@ import {
     createSpectralSliderWidget,
     createStyledComboWidget,
     createStyledTextRowWidget,
+    createStyledToggleWidget,
+    createAdvancedFoldRow,
+    foldWhenAdvanced,
+    formatCleanLabel,
     finalizeHadesNode,
 } from "./hades_widgets.js";
 
@@ -164,6 +170,106 @@ function bindPresetSync(node, wPreset, presetTable, orderedWidgets, manualLabel 
     return applyProfile;
 }
 
+const TURBO_AUTO = "auto (from the file)";
+
+// The settings a Turbo LoRA node gives the KSampler: its own values, or at 0 / auto the ones ComfyUI read from the LoRA file.
+// "auto" stands for a number the interface cannot tell, null for a shift nobody sets.
+function turboSettings(turboNode) {
+    const value = (name) => turboNode.widgets.find((w) => w.name === name)?.value;
+    const options = LiteGraph.registered_node_types[turboNode.type]?.nodeData?.input?.required?.lora_name?.[1];
+    const recipe = options?.recipes?.[value("lora_name")];
+    const pick = (name) => (value(name) === TURBO_AUTO ? recipe?.[name === "sampler_name" ? "sampler" : name] ?? "auto" : value(name));
+    return {
+        name: formatCleanLabel(value("lora_name")),
+        active: Boolean(value("enabled")) && Number(value("strength")) !== 0,
+        steps: value("steps") || recipe?.steps || "auto",
+        cfg: value("cfg") || recipe?.cfg || "auto",
+        shift: value("flow_shift") || (recipe ? recipe.shift : "auto"),
+        sampler: pick("sampler_name"),
+        scheduler: pick("scheduler"),
+    };
+}
+
+const syncTurboInputs = () => {
+    for (const node of app.canvas?.graph?._nodes ?? []) node._hadesSyncTurbo?.();
+};
+// Muting or bypassing the turbo node calls no hook of its own, only ComfyUI's "the workflow changed"
+api.addEventListener("graphChanged", syncTurboInputs);
+
+// What the KSampler's turbo input imposes, or null when it is free, off, muted or bypassed
+function readTurboInput(node) {
+    const slot = node.inputs?.findIndex((i) => i.name === "turbo") ?? -1;
+    if (slot < 0 || node.inputs[slot].link == null) return null;
+    let source = node.getInputNode(slot);
+    while (source?.type === "Reroute") source = source.getInputNode(0);
+    if (source?.type !== "HaDeSAnimaTurbo") {
+        return { name: "from the turbo input", steps: "auto", cfg: "auto", shift: "auto", sampler: "auto", scheduler: "auto" };
+    }
+    const settings = turboSettings(source);
+    return settings.active && source.mode !== 2 && source.mode !== 4 ? settings : null;
+}
+
+export function setupAnimaTurboUI(node) {
+    applyNodeFrameStyle(node);
+    const names = ["lora_name", "strength", "enabled", "steps", "cfg", "flow_shift", "sampler_name", "scheduler"];
+    const [wLora, wStrength, wEnabled, wSteps, wCfg, wShift, wSampler, wSched] = names.map((name) => node.widgets.find((w) => w.name === name));
+    const backing = [wLora, wStrength, wEnabled, wSteps, wCfg, wShift, wSampler, wSched];
+    backing.forEach(hideBackingWidget);
+    const TAG_W = 66;
+    const settings = () => turboSettings(node);
+
+    node.addCustomWidget(
+        createSpectralBannerWidget(node, {
+            title: "",
+            customHeight: 34,
+            drawCustomHUD(ctx, rect) {
+                const s = settings();
+                const isMissing = s.steps === "auto" || s.cfg === "auto";
+                const number = (value, digits) => (typeof value === "number" ? String(Number(value.toFixed(digits))) : value);
+                const recipe = `${s.steps} STEPS  |  CFG ${number(s.cfg, 2)}  |  SHIFT ${number(s.shift, 2) ?? "KSAMPLER"}  |  ${s.sampler} / ${s.scheduler}`;
+                ctx.font = "600 9px ui-monospace, Consolas, monospace";
+                ctx.textAlign = "left";
+                ctx.textBaseline = "middle";
+                ctx.fillStyle = !s.active ? HADES_THEME.textMuted : isMissing ? HADES_THEME.amber : HADES_THEME.emerald;
+                const text = !s.active ? "OFF: the KSampler uses its own settings" : isMissing ? "This file may not name its settings: set STEPS and CFG" : recipe;
+                ctx.fillText(text, rect.x + 8, rect.y + rect.h / 2);
+            },
+        })
+    );
+    node.addCustomWidget(createStyledComboWidget(node, wLora, { tag: "TURBO", tagWidth: TAG_W, cleanFileNames: true }));
+    node.addCustomWidget(
+        createSpectralSliderWidget(node, wStrength, { tag: "STRENGTH", tagWidth: TAG_W, label: "", min: 0, max: 2, visMin: 0, visMax: 2, step: 0.01, defaultVal: 1.0 })
+    );
+    node.addCustomWidget(createStyledToggleWidget(node, wEnabled, { tag: "ACTIVE", tagWidth: TAG_W, label: "", onText: "ON", offText: "OFF" }));
+
+    const fromFile = (key) => () => {
+        const value = settings()[key];
+        return value === null ? "KSAMPLER" : value === "auto" ? "AUTO" : `${Number(value.toFixed(2))} FILE`;
+    };
+    const slider = (widget, tag, key, config) =>
+        createSpectralSliderWidget(node, widget, { tag, tagWidth: TAG_W, label: "", min: 0, visMin: 0, defaultVal: 0, zeroLabel: fromFile(key), ...config });
+    const advanced = [
+        slider(wSteps, "STEPS", "steps", { max: 50, visMax: 20, step: 1, isInt: true }),
+        slider(wCfg, "CFG", "cfg", { max: 20, visMax: 8, step: 0.1 }),
+        slider(wShift, "SHIFT", "shift", { max: 10, visMax: 10, step: 0.05 }),
+        createStyledComboWidget(node, wSampler, { tag: "SAMPLER", tagWidth: TAG_W }),
+        createStyledComboWidget(node, wSched, { tag: "SCHED", tagWidth: TAG_W }),
+    ];
+    advanced.forEach((row) => node.addCustomWidget(foldWhenAdvanced(node, row)));
+    node.addCustomWidget(createAdvancedFoldRow(advanced.length));
+
+    // The KSampler draws these settings on its own rows
+    for (const w of backing) {
+        const callback = w.callback;
+        w.callback = function () {
+            const result = callback?.apply(this, arguments);
+            syncTurboInputs();
+            return result;
+        };
+    }
+    finalizeHadesNode(node, 420);
+}
+
 export function setupAnimaKSamplerUI(node) {
     applyNodeFrameStyle(node);
     const findW = (name) => node.widgets?.find((w) => w.name === name);
@@ -180,6 +286,7 @@ export function setupAnimaKSamplerUI(node) {
 
     const managed = [wProfile, wSteps, wCfg, wSampler, wSched, wDenoise, wShift];
     managed.forEach(hideBackingWidget);
+    const turbo = () => readTurboInput(node);
 
     const applyProfile = bindPresetSync(
         node,
@@ -194,13 +301,16 @@ export function setupAnimaKSamplerUI(node) {
             title: "",
             accentColor: HADES_THEME.blue,
             customHeight: 72,
+            actionsDisabled: () => turbo() !== null,
             drawCustomHUD(ctx, rect) {
-                const shiftRaw = Number(wShift?.value ?? 0.0);
-                const shiftText = shiftRaw > 0 ? shiftRaw.toFixed(2) : "INHERIT";
-                const steps = Number(wSteps?.value ?? 32);
-                const cfg = Number(wCfg?.value ?? 4.5);
-                const sampler = String(wSampler?.value ?? "er_sde");
-                const sched = String(wSched?.value ?? "normal");
+                const t = turbo();
+                const fixed = (value, digits) => (typeof value === "string" ? value : value.toFixed(digits));
+                const shiftRaw = t?.shift ?? Number(wShift?.value ?? 0.0);
+                const shiftText = shiftRaw === 0 ? "INHERIT" : fixed(shiftRaw, 2);
+                const steps = t?.steps ?? Number(wSteps?.value ?? 32);
+                const cfg = t?.cfg ?? Number(wCfg?.value ?? 4.5);
+                const sampler = t?.sampler ?? String(wSampler?.value ?? "er_sde");
+                const sched = t?.scheduler ?? String(wSched?.value ?? "normal");
 
                 const isNarrow = rect.w < 260;
                 const infoX = rect.x + 8;
@@ -209,14 +319,14 @@ export function setupAnimaKSamplerUI(node) {
 
                 ctx.font = isNarrow ? "9px ui-monospace, Consolas, monospace" : "600 10px ui-monospace, Consolas, monospace";
                 ctx.fillStyle = HADES_THEME.textPrimary;
-                const line1 = isNarrow ? `${sampler.toUpperCase()} · ${sched}` : `${sampler.toUpperCase()}  |  ${sched}`;
+                const line1 = t ? `TURBO  |  ${t.name}` : isNarrow ? `${sampler.toUpperCase()} · ${sched}` : `${sampler.toUpperCase()}  |  ${sched}`;
                 ctx.fillText(line1, infoX, rect.y + 11);
 
                 ctx.font = isNarrow ? "8.5px ui-monospace, Consolas, monospace" : "9px ui-monospace, Consolas, monospace";
                 ctx.fillStyle = HADES_THEME.emerald;
                 const line2 = isNarrow
-                    ? `${steps}s · C:${cfg.toFixed(1)} · S:${shiftText}`
-                    : `STEPS: ${steps}  |  CFG: ${cfg.toFixed(1)}  |  SHIFT: ${shiftText}`;
+                    ? `${steps}s · C:${fixed(cfg, 1)} · S:${shiftText}`
+                    : `STEPS: ${steps}  |  CFG: ${fixed(cfg, 1)}  |  SHIFT: ${shiftText}`;
                 ctx.fillText(line2, infoX, rect.y + 25);
             },
             actions: [
@@ -254,6 +364,8 @@ export function setupAnimaKSamplerUI(node) {
     const profileWidget = node.addCustomWidget(
         createStyledComboWidget(node, wProfile, {
             tag: "PROFILE",
+            isDisabled: () => turbo() !== null,
+            disabledText: "set by the turbo LoRA",
             tagColor: HADES_THEME.blue,
             tagWidth: K_TAG_WIDTH,
         })
@@ -261,6 +373,7 @@ export function setupAnimaKSamplerUI(node) {
     const samplerWidget = node.addCustomWidget(
         createStyledComboWidget(node, wSampler, {
             tag: "SAMPLER",
+            override: () => turbo()?.sampler,
             tagColor: HADES_THEME.cyan,
             tagWidth: K_TAG_WIDTH,
         })
@@ -268,6 +381,7 @@ export function setupAnimaKSamplerUI(node) {
     const schedWidget = node.addCustomWidget(
         createStyledComboWidget(node, wSched, {
             tag: "SCHED",
+            override: () => turbo()?.scheduler,
             tagColor: HADES_THEME.purple,
             tagWidth: K_TAG_WIDTH,
             tooltip: "anima_beta57: more steps on fine detail. anima_lightning_tdm: only for the 4-step Lightning TDM.",
@@ -277,6 +391,7 @@ export function setupAnimaKSamplerUI(node) {
     const stepsWidget = node.addCustomWidget(
         createSpectralSliderWidget(node, wSteps, {
             tag: "STEPS",
+            override: () => turbo()?.steps,
             rangeTag: "STEPS",
             tagWidth: K_TAG_WIDTH,
             label: "",
@@ -293,6 +408,7 @@ export function setupAnimaKSamplerUI(node) {
     const cfgWidget = node.addCustomWidget(
         createSpectralSliderWidget(node, wCfg, {
             tag: "CFG",
+            override: () => turbo()?.cfg,
             rangeTag: "CFG",
             tagWidth: K_TAG_WIDTH,
             label: "",
@@ -323,6 +439,7 @@ export function setupAnimaKSamplerUI(node) {
     const shiftWidget = node.addCustomWidget(
         createSpectralSliderWidget(node, wShift, {
             tag: "SHIFT",
+            override: () => turbo()?.shift,
             rangeTag: "SHIFT",
             tagWidth: K_TAG_WIDTH,
             label: "",
@@ -334,7 +451,7 @@ export function setupAnimaKSamplerUI(node) {
             step: 0.05,
             defaultVal: 0.0,
             zeroLabel: "INHERIT",
-            tooltip: "0 = inherit the model's shift. 3 is right up to 1536 px, ~6 at 2048². Turbo LoRAs may need their own value.",
+            tooltip: "0 = inherit the model's shift. 3 is right up to 1536 px, ~6 at 2048². The turbo LoRA brings its own.",
         })
     );
 
@@ -390,6 +507,21 @@ export function setupAnimaKSamplerUI(node) {
         this.setDirtyCanvas(true, true);
     };
     sanitizeSinglePassValues();
+
+    // ComfyUI's own widgets, for the vanilla view: greyed out while the turbo input replaces them
+    node._hadesSyncTurbo = () => {
+        const t = turbo();
+        for (const w of [wProfile, wSteps, wCfg, wSampler, wSched]) w.disabled = t !== null;
+        wShift.disabled = Boolean(t?.shift);
+        node.setDirtyCanvas(true, true);
+    };
+    for (const event of ["onConnectionsChange", "onAfterGraphConfigured"]) {
+        const original = node[event];
+        node[event] = function () {
+            original?.apply(this, arguments);
+            this._hadesSyncTurbo();
+        };
+    }
 
     finalizeHadesNode(node, 440);
 }
@@ -1275,6 +1407,7 @@ export function setupSamplerMetadataUI(node) {
 
 export const KSAMPLER_NODE_DISPATCH = {
     HaDeSAnimaKSampler: setupAnimaKSamplerUI,
+    HaDeSAnimaTurbo: setupAnimaTurboUI,
     HaDeSAnimaDualPassKSampler: setupAnimaDualPassKSamplerUI,
     HaDeSAnimaTriplePassKSampler: setupAnimaTriplePassKSamplerUI,
     HaDeSAnimaSamplerMetadata: setupSamplerMetadataUI,
