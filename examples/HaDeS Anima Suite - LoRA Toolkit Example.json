@@ -1,328 +1,52 @@
 {
   "id": "6e90dc34-6367-4135-81b6-55be3841cb2a",
   "revision": 0,
-  "last_node_id": 28,
-  "last_link_id": 53,
+  "last_node_id": 30,
+  "last_link_id": 62,
   "nodes": [
-    {
-      "id": 1,
-      "type": "HaDeSAnimaVAELoader",
-      "pos": [
-        7607.2406574424995,
-        2974.416271007117
-      ],
-      "size": [
-        420,
-        188.2135837192668
-      ],
-      "flags": {
-        "classic_ui": false
-      },
-      "order": 0,
-      "mode": 0,
-      "inputs": [
-        {
-          "localized_name": "vae_name",
-          "name": "vae_name",
-          "type": "COMBO",
-          "widget": {
-            "name": "vae_name"
-          },
-          "link": null
-        },
-        {
-          "localized_name": "vae_precision",
-          "name": "vae_precision",
-          "type": "COMBO",
-          "widget": {
-            "name": "vae_precision"
-          },
-          "link": null
-        }
-      ],
-      "outputs": [
-        {
-          "localized_name": "vae",
-          "name": "vae",
-          "type": "VAE",
-          "links": [
-            22,
-            32
-          ]
-        },
-        {
-          "localized_name": "info",
-          "name": "info",
-          "type": "STRING",
-          "links": []
-        }
-      ],
-      "properties": {
-        "cnr_id": "hades-anima-suite",
-        "ver": "e938e61f365f62fb026cd7686d59027cb8419256",
-        "Node name for S&R": "HaDeSAnimaVAELoader",
-        "aux_id": "Devildonia/HaDeS-Anima-Suite",
-        "ue_properties": {
-          "widget_ue_connectable": {},
-          "input_ue_unconnectable": {},
-          "version": "7.8"
-        }
-      },
-      "widgets_values": [
-        "qwen_image_vae.safetensors",
-        "bfloat16 (Recommended Wan21)"
-      ],
-      "widgets_values_named": {
-        "vae_name": "qwen_image_vae.safetensors",
-        "vae_precision": "bfloat16 (Recommended Wan21)"
-      },
-      "color": "#1b2028",
-      "bgcolor": "#12151a"
-    },
-    {
-      "id": 2,
-      "type": "HaDeSAnimaModelLoader",
-      "pos": [
-        7596.026916101493,
-        2339.409589239115
-      ],
-      "size": [
-        420,
-        270
-      ],
-      "flags": {
-        "classic_ui": false
-      },
-      "order": 1,
-      "mode": 0,
-      "inputs": [
-        {
-          "localized_name": "unet_name",
-          "name": "unet_name",
-          "type": "COMBO",
-          "widget": {
-            "name": "unet_name"
-          },
-          "link": null
-        },
-        {
-          "localized_name": "weight_dtype",
-          "name": "weight_dtype",
-          "type": "COMBO",
-          "widget": {
-            "name": "weight_dtype"
-          },
-          "link": null
-        },
-        {
-          "localized_name": "flow_shift",
-          "name": "flow_shift",
-          "type": "FLOAT",
-          "widget": {
-            "name": "flow_shift"
-          },
-          "link": null
-        },
-        {
-          "localized_name": "auto_remap_diffusers",
-          "name": "auto_remap_diffusers",
-          "type": "BOOLEAN",
-          "widget": {
-            "name": "auto_remap_diffusers"
-          },
-          "link": null
-        },
-        {
-          "localized_name": "external_llm_adapter",
-          "name": "external_llm_adapter",
-          "type": "COMBO",
-          "widget": {
-            "name": "external_llm_adapter"
-          },
-          "link": null
-        }
-      ],
-      "outputs": [
-        {
-          "localized_name": "model",
-          "name": "model",
-          "type": "MODEL",
-          "links": [
-            46,
-            53
-          ]
-        },
-        {
-          "localized_name": "info",
-          "name": "info",
-          "type": "STRING",
-          "links": []
-        }
-      ],
-      "properties": {
-        "cnr_id": "hades-anima-suite",
-        "ver": "e938e61f365f62fb026cd7686d59027cb8419256",
-        "Node name for S&R": "HaDeSAnimaModelLoader",
-        "aux_id": "Devildonia/HaDeS-Anima-Suite",
-        "ue_properties": {
-          "widget_ue_connectable": {},
-          "input_ue_unconnectable": {},
-          "version": "7.8"
-        }
-      },
-      "widgets_values": [
-        "anima-base-v1.0.safetensors",
-        "default",
-        3,
-        true,
-        "None"
-      ],
-      "widgets_values_named": {
-        "unet_name": "anima-base-v1.0.safetensors",
-        "weight_dtype": "default",
-        "flow_shift": 3,
-        "auto_remap_diffusers": true,
-        "external_llm_adapter": "None"
-      },
-      "color": "#1b2028",
-      "bgcolor": "#12151a"
-    },
-    {
-      "id": 3,
-      "type": "HaDeSAnimaCLIPLoader",
-      "pos": [
-        7599.120963657689,
-        2687.463990693321
-      ],
-      "size": [
-        420,
-        238
-      ],
-      "flags": {
-        "classic_ui": false
-      },
-      "order": 2,
-      "mode": 0,
-      "inputs": [
-        {
-          "localized_name": "clip_name",
-          "name": "clip_name",
-          "type": "COMBO",
-          "widget": {
-            "name": "clip_name"
-          },
-          "link": null
-        },
-        {
-          "localized_name": "device_mode",
-          "name": "device_mode",
-          "type": "COMBO",
-          "widget": {
-            "name": "device_mode"
-          },
-          "link": null
-        },
-        {
-          "localized_name": "precision",
-          "name": "precision",
-          "type": "COMBO",
-          "widget": {
-            "name": "precision"
-          },
-          "link": null
-        },
-        {
-          "localized_name": "strict_qwen3_guard",
-          "name": "strict_qwen3_guard",
-          "type": "BOOLEAN",
-          "widget": {
-            "name": "strict_qwen3_guard"
-          },
-          "link": null
-        }
-      ],
-      "outputs": [
-        {
-          "localized_name": "clip",
-          "name": "clip",
-          "type": "CLIP",
-          "links": [
-            47
-          ]
-        },
-        {
-          "localized_name": "info",
-          "name": "info",
-          "type": "STRING",
-          "links": []
-        }
-      ],
-      "properties": {
-        "cnr_id": "hades-anima-suite",
-        "ver": "e938e61f365f62fb026cd7686d59027cb8419256",
-        "Node name for S&R": "HaDeSAnimaCLIPLoader",
-        "aux_id": "Devildonia/HaDeS-Anima-Suite",
-        "ue_properties": {
-          "widget_ue_connectable": {},
-          "input_ue_unconnectable": {},
-          "version": "7.8"
-        }
-      },
-      "widgets_values": [
-        "qwen_3_06b_base.safetensors",
-        "default (GPU Dynamic)",
-        "auto",
-        true
-      ],
-      "widgets_values_named": {
-        "clip_name": "qwen_3_06b_base.safetensors",
-        "device_mode": "default (GPU Dynamic)",
-        "precision": "auto",
-        "strict_qwen3_guard": true
-      },
-      "color": "#1b2028",
-      "bgcolor": "#12151a"
-    },
     {
       "id": 6,
       "type": "HaDeSAnimaPromptStudio",
       "pos": [
-        7961.788388202578,
-        2690.0792129916717
+        510,
+        500
       ],
       "size": [
         440,
-        590.5217526533611
+        528
       ],
       "flags": {
         "classic_ui": false
       },
-      "order": 11,
+      "order": 9,
       "mode": 0,
+      "showAdvanced": null,
       "inputs": [
         {
-          "localized_name": "clip",
           "name": "clip",
           "shape": 7,
           "type": "CLIP",
-          "link": 51
+          "link": 62
         },
         {
-          "localized_name": "artist",
           "name": "artist",
           "shape": 7,
           "type": "STRING",
           "link": null
         },
         {
-          "localized_name": "character",
           "name": "character",
           "shape": 7,
           "type": "STRING",
           "link": null
         },
         {
-          "localized_name": "model_variant",
+          "name": "board",
+          "shape": 7,
+          "type": "HADES_PROMPT_BOARD",
+          "link": null
+        },
+        {
           "name": "model_variant",
           "type": "COMBO",
           "widget": {
@@ -331,7 +55,6 @@
           "link": null
         },
         {
-          "localized_name": "style_mode",
           "name": "style_mode",
           "type": "COMBO",
           "widget": {
@@ -340,7 +63,6 @@
           "link": null
         },
         {
-          "localized_name": "booru_sanitizer",
           "name": "booru_sanitizer",
           "type": "BOOLEAN",
           "widget": {
@@ -349,7 +71,6 @@
           "link": null
         },
         {
-          "localized_name": "t5_weight_multiplier",
           "name": "t5_weight_multiplier",
           "type": "FLOAT",
           "widget": {
@@ -358,7 +79,6 @@
           "link": null
         },
         {
-          "localized_name": "character_tag",
           "name": "character_tag",
           "type": "STRING",
           "widget": {
@@ -367,7 +87,6 @@
           "link": null
         },
         {
-          "localized_name": "artist_tag",
           "name": "artist_tag",
           "type": "STRING",
           "widget": {
@@ -376,7 +95,6 @@
           "link": null
         },
         {
-          "localized_name": "positive_prompt",
           "name": "positive_prompt",
           "type": "STRING",
           "widget": {
@@ -385,7 +103,6 @@
           "link": null
         },
         {
-          "localized_name": "negative_prompt",
           "name": "negative_prompt",
           "type": "STRING",
           "widget": {
@@ -394,7 +111,6 @@
           "link": null
         },
         {
-          "localized_name": "header_mode",
           "name": "header_mode",
           "shape": 7,
           "type": "COMBO",
@@ -404,7 +120,6 @@
           "link": null
         },
         {
-          "localized_name": "header_trigger",
           "name": "header_trigger",
           "shape": 7,
           "type": "COMBO",
@@ -414,7 +129,6 @@
           "link": null
         },
         {
-          "localized_name": "artwork_title",
           "name": "artwork_title",
           "shape": 7,
           "type": "STRING",
@@ -426,44 +140,44 @@
       ],
       "outputs": [
         {
-          "localized_name": "positive",
           "name": "positive",
           "type": "CONDITIONING",
+          "slot_index": null,
           "links": [
             26
           ]
         },
         {
-          "localized_name": "negative",
           "name": "negative",
           "type": "CONDITIONING",
+          "slot_index": null,
           "links": [
             27
           ]
         },
         {
-          "localized_name": "positive_string",
           "name": "positive_string",
           "type": "STRING",
+          "slot_index": null,
           "links": []
         },
         {
-          "localized_name": "negative_string",
           "name": "negative_string",
           "type": "STRING",
+          "slot_index": null,
           "links": []
         },
         {
-          "localized_name": "info",
           "name": "info",
           "type": "STRING",
+          "slot_index": null,
           "links": []
         }
       ],
       "properties": {
+        "Node name for S&R": "HaDeSAnimaPromptStudio",
         "cnr_id": "hades-anima-suite",
         "ver": "e938e61f365f62fb026cd7686d59027cb8419256",
-        "Node name for S&R": "HaDeSAnimaPromptStudio",
         "aux_id": "Devildonia/HaDeS-Anima-Suite",
         "ue_properties": {
           "widget_ue_connectable": {},
@@ -504,35 +218,33 @@
       "id": 8,
       "type": "HaDeSAnimaLatentPipelineGuard",
       "pos": [
-        8329.974716607323,
-        2947.830145060238
+        0,
+        326
       ],
       "size": [
         430,
-        322
+        406
       ],
       "flags": {
         "classic_ui": false
       },
-      "order": 3,
+      "order": 0,
       "mode": 0,
+      "showAdvanced": null,
       "inputs": [
         {
-          "localized_name": "model",
           "name": "model",
           "shape": 7,
           "type": "MODEL",
           "link": null
         },
         {
-          "localized_name": "vae",
           "name": "vae",
           "shape": 7,
           "type": "VAE",
           "link": null
         },
         {
-          "localized_name": "resolution_preset",
           "name": "resolution_preset",
           "type": "COMBO",
           "widget": {
@@ -541,7 +253,6 @@
           "link": null
         },
         {
-          "localized_name": "custom_width",
           "name": "custom_width",
           "type": "INT",
           "widget": {
@@ -550,7 +261,6 @@
           "link": null
         },
         {
-          "localized_name": "custom_height",
           "name": "custom_height",
           "type": "INT",
           "widget": {
@@ -559,7 +269,6 @@
           "link": null
         },
         {
-          "localized_name": "batch_size",
           "name": "batch_size",
           "type": "INT",
           "widget": {
@@ -568,47 +277,61 @@
           "link": null
         },
         {
-          "localized_name": "prevent_29b_white_bg_bias",
           "name": "prevent_29b_white_bg_bias",
           "type": "BOOLEAN",
           "widget": {
             "name": "prevent_29b_white_bg_bias"
           },
           "link": null
+        },
+        {
+          "name": "seed",
+          "shape": 7,
+          "type": "INT",
+          "widget": {
+            "name": "seed"
+          },
+          "link": null
         }
       ],
       "outputs": [
         {
-          "localized_name": "latent",
           "name": "latent",
           "type": "LATENT",
+          "slot_index": null,
           "links": [
             28
           ]
         },
         {
-          "localized_name": "width",
           "name": "width",
           "type": "INT",
+          "slot_index": null,
           "links": null
         },
         {
-          "localized_name": "height",
           "name": "height",
           "type": "INT",
+          "slot_index": null,
           "links": null
         },
         {
-          "localized_name": "info",
           "name": "info",
           "type": "STRING",
+          "slot_index": null,
           "links": []
+        },
+        {
+          "name": "seed",
+          "type": "INT",
+          "slot_index": null,
+          "links": null
         }
       ],
       "properties": {
+        "Node name for S&R": "HaDeSAnimaLatentPipelineGuard",
         "cnr_id": "hades-anima-suite",
         "ver": "e938e61f365f62fb026cd7686d59027cb8419256",
-        "Node name for S&R": "HaDeSAnimaLatentPipelineGuard",
         "aux_id": "Devildonia/HaDeS-Anima-Suite",
         "ue_properties": {
           "widget_ue_connectable": {},
@@ -621,14 +344,18 @@
         1024,
         1024,
         1,
-        true
+        true,
+        0,
+        "fixed"
       ],
       "widgets_values_named": {
         "resolution_preset": "1024x1024 (1:1 Square - 1.05 MP)",
         "custom_width": 1024,
         "custom_height": 1024,
         "batch_size": 1,
-        "prevent_29b_white_bg_bias": true
+        "prevent_29b_white_bg_bias": true,
+        "seed": 0,
+        "control_after_generate": "fixed"
       },
       "color": "#1b2028",
       "bgcolor": "#12151a"
@@ -637,34 +364,68 @@
       "id": 10,
       "type": "HaDeSAnimaImageSaver",
       "pos": [
-        9530,
-        2672.0952635037206
+        2050,
+        500
       ],
       "size": [
         562.7736905532114,
         715.1659117482732
       ],
       "flags": {},
-      "order": 14,
+      "order": 12,
       "mode": 0,
+      "showAdvanced": null,
       "inputs": [
         {
           "name": "images",
           "type": "IMAGE",
           "link": 23
+        },
+        {
+          "name": "filename_prefix",
+          "type": "STRING",
+          "widget": {
+            "name": "filename_prefix"
+          },
+          "link": null
+        },
+        {
+          "name": "write_metadata",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "write_metadata"
+          },
+          "link": null
+        },
+        {
+          "name": "embed_workflow",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "embed_workflow"
+          },
+          "link": null
+        },
+        {
+          "name": "hashes",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "hashes"
+          },
+          "link": null
         }
       ],
       "outputs": [
         {
           "name": "parameters",
           "type": "STRING",
+          "slot_index": null,
           "links": null
         }
       ],
       "properties": {
+        "Node name for S&R": "HaDeSAnimaImageSaver",
         "cnr_id": "hades-anima-suite",
-        "aux_id": "Devildonia/HaDeS-Anima-Suite",
-        "Node name for S&R": "HaDeSAnimaImageSaver"
+        "aux_id": "Devildonia/HaDeS-Anima-Suite"
       },
       "widgets_values": [
         "Anima/%model%_%seed%",
@@ -672,6 +433,12 @@
         true,
         true
       ],
+      "widgets_values_named": {
+        "filename_prefix": "Anima/%model%_%seed%",
+        "write_metadata": true,
+        "embed_workflow": true,
+        "hashes": true
+      },
       "color": "#1f2228",
       "bgcolor": "#17191e"
     },
@@ -679,33 +446,31 @@
       "id": 15,
       "type": "HaDeSAnimaVAEDecode",
       "pos": [
-        9069.396958648458,
-        2671.724030267593
+        1550,
+        500
       ],
       "size": [
         420,
-        243.56204872374838
+        238
       ],
       "flags": {
         "collapsed": false
       },
-      "order": 13,
+      "order": 11,
       "mode": 0,
+      "showAdvanced": null,
       "inputs": [
         {
-          "localized_name": "samples",
           "name": "samples",
           "type": "LATENT",
           "link": 29
         },
         {
-          "localized_name": "vae",
           "name": "vae",
           "type": "VAE",
-          "link": 22
+          "link": 57
         },
         {
-          "localized_name": "decode_mode",
           "name": "decode_mode",
           "type": "COMBO",
           "widget": {
@@ -714,7 +479,6 @@
           "link": null
         },
         {
-          "localized_name": "tile_size_px",
           "name": "tile_size_px",
           "type": "INT",
           "widget": {
@@ -723,7 +487,6 @@
           "link": null
         },
         {
-          "localized_name": "tile_overlap_px",
           "name": "tile_overlap_px",
           "type": "INT",
           "widget": {
@@ -732,7 +495,6 @@
           "link": null
         },
         {
-          "localized_name": "auto_tile_mp_threshold",
           "name": "auto_tile_mp_threshold",
           "type": "FLOAT",
           "widget": {
@@ -743,24 +505,24 @@
       ],
       "outputs": [
         {
-          "localized_name": "image",
           "name": "image",
           "type": "IMAGE",
+          "slot_index": null,
           "links": [
             23
           ]
         },
         {
-          "localized_name": "info",
           "name": "info",
           "type": "STRING",
+          "slot_index": null,
           "links": []
         }
       ],
       "properties": {
+        "Node name for S&R": "HaDeSAnimaVAEDecode",
         "cnr_id": "hades-anima-suite",
         "ver": "08df1949855e95919cc7d2d16e047c2e5f2071a5",
-        "Node name for S&R": "HaDeSAnimaVAEDecode",
         "aux_id": "Devildonia/HaDeS-Anima-Suite",
         "ue_properties": {
           "widget_ue_connectable": {},
@@ -787,50 +549,51 @@
       "id": 17,
       "type": "HaDeSAnimaKSampler",
       "pos": [
-        8586.434898211139,
-        2672.7396014502824
+        1030,
+        500
       ],
       "size": [
         440,
-        478
+        498
       ],
       "flags": {},
-      "order": 12,
+      "order": 10,
       "mode": 0,
+      "showAdvanced": null,
       "inputs": [
         {
-          "localized_name": "model",
           "name": "model",
           "type": "MODEL",
-          "link": 50
+          "link": 61
         },
         {
-          "localized_name": "positive",
           "name": "positive",
           "type": "CONDITIONING",
           "link": 26
         },
         {
-          "localized_name": "negative",
           "name": "negative",
           "type": "CONDITIONING",
           "link": 27
         },
         {
-          "localized_name": "latent_image",
           "name": "latent_image",
           "type": "LATENT",
           "link": 28
         },
         {
-          "localized_name": "vae",
           "name": "vae",
           "shape": 7,
           "type": "VAE",
-          "link": 32
+          "link": 58
         },
         {
-          "localized_name": "variant_profile",
+          "name": "turbo",
+          "shape": 7,
+          "type": "HADES_ANIMA_TURBO",
+          "link": null
+        },
+        {
           "name": "variant_profile",
           "type": "COMBO",
           "widget": {
@@ -839,7 +602,6 @@
           "link": null
         },
         {
-          "localized_name": "seed",
           "name": "seed",
           "type": "INT",
           "widget": {
@@ -848,7 +610,6 @@
           "link": null
         },
         {
-          "localized_name": "steps",
           "name": "steps",
           "type": "INT",
           "widget": {
@@ -857,7 +618,6 @@
           "link": null
         },
         {
-          "localized_name": "cfg",
           "name": "cfg",
           "type": "FLOAT",
           "widget": {
@@ -866,7 +626,6 @@
           "link": null
         },
         {
-          "localized_name": "sampler_name",
           "name": "sampler_name",
           "type": "COMBO",
           "widget": {
@@ -875,7 +634,6 @@
           "link": null
         },
         {
-          "localized_name": "scheduler",
           "name": "scheduler",
           "type": "COMBO",
           "widget": {
@@ -884,7 +642,6 @@
           "link": null
         },
         {
-          "localized_name": "denoise",
           "name": "denoise",
           "type": "FLOAT",
           "widget": {
@@ -893,7 +650,6 @@
           "link": null
         },
         {
-          "localized_name": "flow_shift",
           "name": "flow_shift",
           "type": "FLOAT",
           "widget": {
@@ -904,30 +660,30 @@
       ],
       "outputs": [
         {
-          "localized_name": "latent",
           "name": "latent",
           "type": "LATENT",
+          "slot_index": null,
           "links": [
             29
           ]
         },
         {
-          "localized_name": "image",
           "name": "image",
           "type": "IMAGE",
+          "slot_index": null,
           "links": []
         },
         {
-          "localized_name": "info",
           "name": "info",
           "type": "STRING",
+          "slot_index": null,
           "links": []
         }
       ],
       "properties": {
+        "Node name for S&R": "HaDeSAnimaKSampler",
         "cnr_id": "hades-anima-suite",
         "ver": "08df1949855e95919cc7d2d16e047c2e5f2071a5",
-        "Node name for S&R": "HaDeSAnimaKSampler",
         "aux_id": "Devildonia/HaDeS-Anima-Suite",
         "ue_properties": {
           "widget_ue_connectable": {},
@@ -964,32 +720,30 @@
       "id": 22,
       "type": "HaDeSAnimaUniversalLoraLoader",
       "pos": [
-        7962,
-        1640
+        510,
+        0
       ],
       "size": [
         430,
-        368
+        360
       ],
       "flags": {},
-      "order": 8,
+      "order": 7,
       "mode": 0,
+      "showAdvanced": null,
       "inputs": [
         {
-          "localized_name": "model",
           "name": "model",
           "type": "MODEL",
-          "link": 46
+          "link": 54
         },
         {
-          "localized_name": "clip",
           "name": "clip",
           "shape": 7,
           "type": "CLIP",
-          "link": 47
+          "link": 56
         },
         {
-          "localized_name": "lora_name",
           "name": "lora_name",
           "type": "COMBO",
           "widget": {
@@ -998,7 +752,6 @@
           "link": null
         },
         {
-          "localized_name": "strength_model",
           "name": "strength_model",
           "type": "FLOAT",
           "widget": {
@@ -1007,7 +760,6 @@
           "link": null
         },
         {
-          "localized_name": "strip_llm_adapter",
           "name": "strip_llm_adapter",
           "type": "BOOLEAN",
           "widget": {
@@ -1016,7 +768,6 @@
           "link": null
         },
         {
-          "localized_name": "clamp_spectral_outliers",
           "name": "clamp_spectral_outliers",
           "type": "BOOLEAN",
           "widget": {
@@ -1025,7 +776,6 @@
           "link": null
         },
         {
-          "localized_name": "save_converted_copy",
           "name": "save_converted_copy",
           "type": "BOOLEAN",
           "widget": {
@@ -1034,7 +784,6 @@
           "link": null
         },
         {
-          "localized_name": "output_filename",
           "name": "output_filename",
           "type": "STRING",
           "widget": {
@@ -1043,7 +792,6 @@
           "link": null
         },
         {
-          "localized_name": "strength_clip",
           "name": "strength_clip",
           "shape": 7,
           "type": "FLOAT",
@@ -1055,36 +803,36 @@
       ],
       "outputs": [
         {
-          "localized_name": "MODELO",
           "name": "MODEL",
           "type": "MODEL",
+          "slot_index": null,
           "links": [
-            48
+            59
           ]
         },
         {
-          "localized_name": "CLIP",
           "name": "CLIP",
           "type": "CLIP",
+          "slot_index": null,
           "links": [
-            49
+            60
           ]
         },
         {
-          "localized_name": "info",
           "name": "info",
           "type": "STRING",
+          "slot_index": null,
           "links": null
         }
       ],
       "properties": {
+        "Node name for S&R": "HaDeSAnimaUniversalLoraLoader",
         "ue_properties": {
           "widget_ue_connectable": {},
           "input_ue_unconnectable": {}
         },
         "cnr_id": "hades-anima-suite",
-        "ver": "7819145eb68a0ce0a2f963b8c15e9ec4068b7be9",
-        "Node name for S&R": "HaDeSAnimaUniversalLoraLoader"
+        "ver": "7819145eb68a0ce0a2f963b8c15e9ec4068b7be9"
       },
       "widgets_values": [
         "anima\\Detailer-AnimeBooster.safetensors",
@@ -1108,214 +856,22 @@
       "bgcolor": "#17191e"
     },
     {
-      "id": 23,
-      "type": "HaDeSAnimaLoraBlockWeight",
-      "pos": [
-        8420,
-        1640
-      ],
-      "size": [
-        430,
-        500
-      ],
-      "flags": {},
-      "order": 10,
-      "mode": 0,
-      "inputs": [
-        {
-          "localized_name": "model",
-          "name": "model",
-          "type": "MODEL",
-          "link": 48
-        },
-        {
-          "localized_name": "clip",
-          "name": "clip",
-          "shape": 7,
-          "type": "CLIP",
-          "link": 49
-        },
-        {
-          "localized_name": "lora_name",
-          "name": "lora_name",
-          "type": "COMBO",
-          "widget": {
-            "name": "lora_name"
-          },
-          "link": null
-        },
-        {
-          "localized_name": "strength_model",
-          "name": "strength_model",
-          "type": "FLOAT",
-          "widget": {
-            "name": "strength_model"
-          },
-          "link": null
-        },
-        {
-          "localized_name": "blocks_00_04",
-          "name": "blocks_00_04",
-          "type": "FLOAT",
-          "widget": {
-            "name": "blocks_00_04"
-          },
-          "link": null
-        },
-        {
-          "localized_name": "blocks_05_09",
-          "name": "blocks_05_09",
-          "type": "FLOAT",
-          "widget": {
-            "name": "blocks_05_09"
-          },
-          "link": null
-        },
-        {
-          "localized_name": "blocks_10_14",
-          "name": "blocks_10_14",
-          "type": "FLOAT",
-          "widget": {
-            "name": "blocks_10_14"
-          },
-          "link": null
-        },
-        {
-          "localized_name": "blocks_15_19",
-          "name": "blocks_15_19",
-          "type": "FLOAT",
-          "widget": {
-            "name": "blocks_15_19"
-          },
-          "link": null
-        },
-        {
-          "localized_name": "blocks_20_23",
-          "name": "blocks_20_23",
-          "type": "FLOAT",
-          "widget": {
-            "name": "blocks_20_23"
-          },
-          "link": null
-        },
-        {
-          "localized_name": "blocks_24_27",
-          "name": "blocks_24_27",
-          "type": "FLOAT",
-          "widget": {
-            "name": "blocks_24_27"
-          },
-          "link": null
-        },
-        {
-          "localized_name": "other_layers",
-          "name": "other_layers",
-          "type": "FLOAT",
-          "widget": {
-            "name": "other_layers"
-          },
-          "link": null
-        },
-        {
-          "localized_name": "strength_clip",
-          "name": "strength_clip",
-          "shape": 7,
-          "type": "FLOAT",
-          "widget": {
-            "name": "strength_clip"
-          },
-          "link": null
-        },
-        {
-          "localized_name": "protect_llm_adapter",
-          "name": "protect_llm_adapter",
-          "shape": 7,
-          "type": "BOOLEAN",
-          "widget": {
-            "name": "protect_llm_adapter"
-          },
-          "link": null
-        }
-      ],
-      "outputs": [
-        {
-          "localized_name": "MODELO",
-          "name": "MODEL",
-          "type": "MODEL",
-          "links": [
-            50
-          ]
-        },
-        {
-          "localized_name": "CLIP",
-          "name": "CLIP",
-          "type": "CLIP",
-          "links": [
-            51
-          ]
-        },
-        {
-          "localized_name": "info",
-          "name": "info",
-          "type": "STRING",
-          "links": null
-        }
-      ],
-      "properties": {
-        "ue_properties": {
-          "widget_ue_connectable": {},
-          "input_ue_unconnectable": {}
-        },
-        "cnr_id": "hades-anima-suite",
-        "ver": "7819145eb68a0ce0a2f963b8c15e9ec4068b7be9",
-        "Node name for S&R": "HaDeSAnimaLoraBlockWeight"
-      },
-      "widgets_values": [
-        "anima\\Style_soph-Roberts-ANIMA3P.safetensors",
-        0.9,
-        0.6,
-        0.8,
-        1,
-        1,
-        0.8,
-        0.6,
-        1,
-        1,
-        true
-      ],
-      "widgets_values_named": {
-        "lora_name": "anima\\Style_soph-Roberts-ANIMA3P.safetensors",
-        "strength_model": 0.9,
-        "blocks_00_04": 0.6,
-        "blocks_05_09": 0.8,
-        "blocks_10_14": 1,
-        "blocks_15_19": 1,
-        "blocks_20_23": 0.8,
-        "blocks_24_27": 0.6,
-        "other_layers": 1,
-        "strength_clip": 1,
-        "protect_llm_adapter": true
-      },
-      "color": "#1f2228",
-      "bgcolor": "#17191e"
-    },
-    {
       "id": 24,
       "type": "HaDeSAnimaModelLoader",
       "pos": [
-        7020,
-        3420
+        0,
+        1415.1659117482732
       ],
       "size": [
         420,
-        278
+        238
       ],
       "flags": {},
-      "order": 4,
+      "order": 1,
       "mode": 4,
+      "showAdvanced": null,
       "inputs": [
         {
-          "localized_name": "unet_name",
           "name": "unet_name",
           "type": "COMBO",
           "widget": {
@@ -1324,7 +880,6 @@
           "link": null
         },
         {
-          "localized_name": "weight_dtype",
           "name": "weight_dtype",
           "type": "COMBO",
           "widget": {
@@ -1333,7 +888,6 @@
           "link": null
         },
         {
-          "localized_name": "flow_shift",
           "name": "flow_shift",
           "type": "FLOAT",
           "widget": {
@@ -1342,7 +896,6 @@
           "link": null
         },
         {
-          "localized_name": "auto_remap_diffusers",
           "name": "auto_remap_diffusers",
           "type": "BOOLEAN",
           "widget": {
@@ -1351,7 +904,6 @@
           "link": null
         },
         {
-          "localized_name": "external_llm_adapter",
           "name": "external_llm_adapter",
           "type": "COMBO",
           "widget": {
@@ -1362,29 +914,29 @@
       ],
       "outputs": [
         {
-          "localized_name": "model",
           "name": "model",
           "type": "MODEL",
+          "slot_index": null,
           "links": [
             52
           ]
         },
         {
-          "localized_name": "info",
           "name": "info",
           "type": "STRING",
+          "slot_index": null,
           "links": null
         }
       ],
       "title": "Tuned model (for the Extractor)",
       "properties": {
+        "Node name for S&R": "HaDeSAnimaModelLoader",
         "ue_properties": {
           "widget_ue_connectable": {},
           "input_ue_unconnectable": {}
         },
         "cnr_id": "hades-anima-suite",
-        "ver": "7819145eb68a0ce0a2f963b8c15e9ec4068b7be9",
-        "Node name for S&R": "HaDeSAnimaModelLoader"
+        "ver": "7819145eb68a0ce0a2f963b8c15e9ec4068b7be9"
       },
       "widgets_values": [
         "anima-aesthetic-v1.1.safetensors",
@@ -1407,31 +959,29 @@
       "id": 25,
       "type": "HaDeSAnimaLoraExtractor",
       "pos": [
-        7480,
-        3420
+        500,
+        1415.1659117482732
       ],
       "size": [
-        400,
-        222
+        420,
+        214
       ],
       "flags": {},
-      "order": 9,
+      "order": 6,
       "mode": 4,
+      "showAdvanced": null,
       "inputs": [
         {
-          "localized_name": "model_tuned",
           "name": "model_tuned",
           "type": "MODEL",
           "link": 52
         },
         {
-          "localized_name": "model_base",
           "name": "model_base",
           "type": "MODEL",
-          "link": 53
+          "link": 55
         },
         {
-          "localized_name": "rank",
           "name": "rank",
           "type": "INT",
           "widget": {
@@ -1440,7 +990,6 @@
           "link": null
         },
         {
-          "localized_name": "export_filename",
           "name": "export_filename",
           "type": "STRING",
           "widget": {
@@ -1449,7 +998,6 @@
           "link": null
         },
         {
-          "localized_name": "include_llm_adapter",
           "name": "include_llm_adapter",
           "shape": 7,
           "type": "BOOLEAN",
@@ -1459,7 +1007,6 @@
           "link": null
         },
         {
-          "localized_name": "overwrite_existing",
           "name": "overwrite_existing",
           "shape": 7,
           "type": "BOOLEAN",
@@ -1471,26 +1018,26 @@
       ],
       "outputs": [
         {
-          "localized_name": "saved_lora_path",
           "name": "saved_lora_path",
           "type": "STRING",
+          "slot_index": null,
           "links": null
         },
         {
-          "localized_name": "info",
           "name": "info",
           "type": "STRING",
+          "slot_index": null,
           "links": null
         }
       ],
       "properties": {
+        "Node name for S&R": "HaDeSAnimaLoraExtractor",
         "ue_properties": {
           "widget_ue_connectable": {},
           "input_ue_unconnectable": {}
         },
         "cnr_id": "hades-anima-suite",
-        "ver": "7819145eb68a0ce0a2f963b8c15e9ec4068b7be9",
-        "Node name for S&R": "HaDeSAnimaLoraExtractor"
+        "ver": "7819145eb68a0ce0a2f963b8c15e9ec4068b7be9"
       },
       "widgets_values": [
         32,
@@ -1511,19 +1058,19 @@
       "id": 26,
       "type": "HaDeSAnimaLoraResize",
       "pos": [
-        7920,
-        3420
+        1000,
+        1415.1659117482732
       ],
       "size": [
-        400,
-        254
+        420,
+        246
       ],
       "flags": {},
-      "order": 5,
+      "order": 2,
       "mode": 4,
+      "showAdvanced": null,
       "inputs": [
         {
-          "localized_name": "lora_name",
           "name": "lora_name",
           "type": "COMBO",
           "widget": {
@@ -1532,7 +1079,6 @@
           "link": null
         },
         {
-          "localized_name": "target_rank",
           "name": "target_rank",
           "type": "INT",
           "widget": {
@@ -1541,7 +1087,6 @@
           "link": null
         },
         {
-          "localized_name": "export_filename",
           "name": "export_filename",
           "type": "STRING",
           "widget": {
@@ -1550,7 +1095,6 @@
           "link": null
         },
         {
-          "localized_name": "dynamic_energy",
           "name": "dynamic_energy",
           "shape": 7,
           "type": "FLOAT",
@@ -1560,7 +1104,6 @@
           "link": null
         },
         {
-          "localized_name": "overwrite_existing",
           "name": "overwrite_existing",
           "shape": 7,
           "type": "BOOLEAN",
@@ -1572,26 +1115,26 @@
       ],
       "outputs": [
         {
-          "localized_name": "saved_lora_path",
           "name": "saved_lora_path",
           "type": "STRING",
+          "slot_index": null,
           "links": null
         },
         {
-          "localized_name": "info",
           "name": "info",
           "type": "STRING",
+          "slot_index": null,
           "links": null
         }
       ],
       "properties": {
+        "Node name for S&R": "HaDeSAnimaLoraResize",
         "ue_properties": {
           "widget_ue_connectable": {},
           "input_ue_unconnectable": {}
         },
         "cnr_id": "hades-anima-suite",
-        "ver": "7819145eb68a0ce0a2f963b8c15e9ec4068b7be9",
-        "Node name for S&R": "HaDeSAnimaLoraResize"
+        "ver": "7819145eb68a0ce0a2f963b8c15e9ec4068b7be9"
       },
       "widgets_values": [
         "anima\\Detailer-AnimeBooster.safetensors",
@@ -1614,26 +1157,25 @@
       "id": 27,
       "type": "HaDeSAnimaStandaloneLoraMerger",
       "pos": [
-        8360,
-        3420
+        1500,
+        1415.1659117482732
       ],
       "size": [
         430,
-        480
+        472
       ],
       "flags": {},
-      "order": 6,
+      "order": 3,
       "mode": 4,
+      "showAdvanced": null,
       "inputs": [
         {
-          "localized_name": "reference_model",
           "name": "reference_model",
           "shape": 7,
           "type": "MODEL",
           "link": null
         },
         {
-          "localized_name": "lora_a",
           "name": "lora_a",
           "type": "COMBO",
           "widget": {
@@ -1642,7 +1184,6 @@
           "link": null
         },
         {
-          "localized_name": "lora_b",
           "name": "lora_b",
           "type": "COMBO",
           "widget": {
@@ -1651,7 +1192,6 @@
           "link": null
         },
         {
-          "localized_name": "preset",
           "name": "preset",
           "type": "COMBO",
           "widget": {
@@ -1660,7 +1200,6 @@
           "link": null
         },
         {
-          "localized_name": "target_influence_b",
           "name": "target_influence_b",
           "type": "FLOAT",
           "widget": {
@@ -1669,7 +1208,6 @@
           "link": null
         },
         {
-          "localized_name": "aggressiveness",
           "name": "aggressiveness",
           "type": "FLOAT",
           "widget": {
@@ -1678,7 +1216,6 @@
           "link": null
         },
         {
-          "localized_name": "target_rank",
           "name": "target_rank",
           "type": "INT",
           "widget": {
@@ -1687,7 +1224,6 @@
           "link": null
         },
         {
-          "localized_name": "export_filename",
           "name": "export_filename",
           "type": "STRING",
           "widget": {
@@ -1696,7 +1232,6 @@
           "link": null
         },
         {
-          "localized_name": "merge_mode",
           "name": "merge_mode",
           "shape": 7,
           "type": "COMBO",
@@ -1706,7 +1241,6 @@
           "link": null
         },
         {
-          "localized_name": "protect_llm_adapter",
           "name": "protect_llm_adapter",
           "shape": 7,
           "type": "BOOLEAN",
@@ -1716,7 +1250,6 @@
           "link": null
         },
         {
-          "localized_name": "overwrite_existing",
           "name": "overwrite_existing",
           "shape": 7,
           "type": "BOOLEAN",
@@ -1726,7 +1259,6 @@
           "link": null
         },
         {
-          "localized_name": "topology_override",
           "name": "topology_override",
           "shape": 7,
           "type": "COMBO",
@@ -1738,26 +1270,26 @@
       ],
       "outputs": [
         {
-          "localized_name": "saved_lora_path",
           "name": "saved_lora_path",
           "type": "STRING",
+          "slot_index": null,
           "links": null
         },
         {
-          "localized_name": "info",
           "name": "info",
           "type": "STRING",
+          "slot_index": null,
           "links": null
         }
       ],
       "properties": {
+        "Node name for S&R": "HaDeSAnimaStandaloneLoraMerger",
         "ue_properties": {
           "widget_ue_connectable": {},
           "input_ue_unconnectable": {}
         },
         "cnr_id": "hades-anima-suite",
-        "ver": "7819145eb68a0ce0a2f963b8c15e9ec4068b7be9",
-        "Node name for S&R": "HaDeSAnimaStandaloneLoraMerger"
+        "ver": "7819145eb68a0ce0a2f963b8c15e9ec4068b7be9"
       },
       "widgets_values": [
         "anima\\Detailer-AnimeBooster.safetensors",
@@ -1792,38 +1324,234 @@
       "id": 28,
       "type": "Note",
       "pos": [
-        8880,
-        1640
+        1520,
+        0
       ],
       "size": [
-        380,
+        440,
         300
       ],
       "flags": {},
-      "order": 7,
+      "order": 4,
       "mode": 0,
+      "showAdvanced": null,
       "inputs": [],
       "outputs": [],
       "properties": {},
       "widgets_values": [
-        "Universal LoRA Remapper loads any LoRA format (Kohya, Diffusers, PEFT) with Anima's key mapping; strip_llm_adapter keeps the text adapter untouched.\n\nLoRA Block Weight sets the LoRA strength per DiT block group. Measured influence: blocks 10-14 > 15-19 ~ 00-09 > 20-23 > 24-27; where a LoRA acts differs per LoRA, so tune by eye.\n\nThe bottom group writes new LoRA files and is bypassed: LoRA Extractor (tuned - base model, truncated SVD), LoRA Resize (exact rank reduction) and LoRA Merger (two LoRAs into one). Enable a node with Ctrl+B and queue."
+        "Anima Universal LoRA Remapper loads any LoRA format (Kohya, Diffusers, PEFT) with Anima's key mapping; strip_llm_adapter keeps the text adapter untouched.\n\nAnima Multi-LoRA takes as many LoRAs as you want. Click a row's name to search your LoRAs, and unfold the row to set a strength per block group.\n\nThe LoRA files are examples: choose your own."
       ],
       "widgets_values_named": {
-        "text": "Universal LoRA Remapper loads any LoRA format (Kohya, Diffusers, PEFT) with Anima's key mapping; strip_llm_adapter keeps the text adapter untouched.\n\nLoRA Block Weight sets the LoRA strength per DiT block group. Measured influence: blocks 10-14 > 15-19 ~ 00-09 > 20-23 > 24-27; where a LoRA acts differs per LoRA, so tune by eye.\n\nThe bottom group writes new LoRA files and is bypassed: LoRA Extractor (tuned - base model, truncated SVD), LoRA Resize (exact rank reduction) and LoRA Merger (two LoRAs into one). Enable a node with Ctrl+B and queue."
+        "text": "Anima Universal LoRA Remapper loads any LoRA format (Kohya, Diffusers, PEFT) with Anima's key mapping; strip_llm_adapter keeps the text adapter untouched.\n\nAnima Multi-LoRA takes as many LoRAs as you want. Click a row's name to search your LoRAs, and unfold the row to set a strength per block group.\n\nThe LoRA files are examples: choose your own."
       },
       "color": "#432",
       "bgcolor": "#653"
+    },
+    {
+      "id": 29,
+      "type": "HaDeSAnimaLoader",
+      "pos": [
+        0,
+        0
+      ],
+      "size": [
+        420,
+        216
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "showAdvanced": null,
+      "inputs": [
+        {
+          "name": "model_name",
+          "type": "COMBO",
+          "widget": {
+            "name": "model_name"
+          },
+          "link": null
+        },
+        {
+          "name": "clip_name",
+          "type": "COMBO",
+          "widget": {
+            "name": "clip_name"
+          },
+          "link": null
+        },
+        {
+          "name": "vae_name",
+          "type": "COMBO",
+          "widget": {
+            "name": "vae_name"
+          },
+          "link": null
+        },
+        {
+          "name": "weight_dtype",
+          "type": "COMBO",
+          "widget": {
+            "name": "weight_dtype"
+          },
+          "link": null
+        },
+        {
+          "name": "clip_device",
+          "type": "COMBO",
+          "widget": {
+            "name": "clip_device"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "slot_index": null,
+          "links": [
+            54,
+            55
+          ]
+        },
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "slot_index": null,
+          "links": [
+            56
+          ]
+        },
+        {
+          "name": "vae",
+          "type": "VAE",
+          "slot_index": null,
+          "links": [
+            57,
+            58
+          ]
+        },
+        {
+          "name": "info",
+          "type": "STRING",
+          "slot_index": null,
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "HaDeSAnimaLoader"
+      },
+      "widgets_values": [
+        "anima-base-v1.0.safetensors",
+        "qwen_3_06b_base.safetensors",
+        "qwen_image_vae.safetensors",
+        "default",
+        "default (GPU Dynamic)"
+      ],
+      "widgets_values_named": {
+        "model_name": "anima-base-v1.0.safetensors",
+        "clip_name": "qwen_3_06b_base.safetensors",
+        "vae_name": "qwen_image_vae.safetensors",
+        "weight_dtype": "default",
+        "clip_device": "default (GPU Dynamic)"
+      },
+      "color": "#1f2228",
+      "bgcolor": "#17191e"
+    },
+    {
+      "id": 30,
+      "type": "HaDeSAnimaMultiLora",
+      "pos": [
+        1020,
+        0
+      ],
+      "size": [
+        420,
+        196
+      ],
+      "flags": {},
+      "order": 8,
+      "mode": 0,
+      "showAdvanced": null,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 59
+        },
+        {
+          "name": "clip",
+          "shape": 7,
+          "type": "CLIP",
+          "link": 60
+        },
+        {
+          "name": "enabled",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "enabled"
+          },
+          "link": null
+        },
+        {
+          "name": "loras",
+          "type": "STRING",
+          "widget": {
+            "name": "loras"
+          },
+          "link": null
+        },
+        {
+          "name": "protect_llm_adapter",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "protect_llm_adapter"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL",
+          "slot_index": null,
+          "links": [
+            61
+          ]
+        },
+        {
+          "name": "CLIP",
+          "type": "CLIP",
+          "slot_index": null,
+          "links": [
+            62
+          ]
+        },
+        {
+          "name": "info",
+          "type": "STRING",
+          "slot_index": null,
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "HaDeSAnimaMultiLora"
+      },
+      "widgets_values": [
+        true,
+        "[{\"name\":\"anima\\\\Style_soph-Roberts-ANIMA3P.safetensors\",\"on\":true,\"strength\":0.9,\"groups\":{\"blocks_00_04\":0.6,\"blocks_05_09\":0.8,\"blocks_10_14\":1,\"blocks_15_19\":1,\"blocks_20_23\":0.8,\"blocks_24_27\":0.6,\"other_layers\":1}}]",
+        true
+      ],
+      "widgets_values_named": {
+        "enabled": true,
+        "loras": "[{\"name\":\"anima\\\\Style_soph-Roberts-ANIMA3P.safetensors\",\"on\":true,\"strength\":0.9,\"groups\":{\"blocks_00_04\":0.6,\"blocks_05_09\":0.8,\"blocks_10_14\":1,\"blocks_15_19\":1,\"blocks_20_23\":0.8,\"blocks_24_27\":0.6,\"other_layers\":1}}]",
+        "protect_llm_adapter": true
+      },
+      "color": "#1f2228",
+      "bgcolor": "#17191e"
     }
   ],
   "links": [
-    [
-      22,
-      1,
-      0,
-      15,
-      1,
-      "VAE"
-    ],
     [
       23,
       15,
@@ -1865,62 +1593,6 @@
       "LATENT"
     ],
     [
-      32,
-      1,
-      0,
-      17,
-      4,
-      "VAE"
-    ],
-    [
-      46,
-      2,
-      0,
-      22,
-      0,
-      "MODEL"
-    ],
-    [
-      47,
-      3,
-      0,
-      22,
-      1,
-      "CLIP"
-    ],
-    [
-      48,
-      22,
-      0,
-      23,
-      0,
-      "MODEL"
-    ],
-    [
-      49,
-      22,
-      1,
-      23,
-      1,
-      "CLIP"
-    ],
-    [
-      50,
-      23,
-      0,
-      17,
-      0,
-      "MODEL"
-    ],
-    [
-      51,
-      23,
-      1,
-      6,
-      0,
-      "CLIP"
-    ],
-    [
       52,
       24,
       0,
@@ -1929,23 +1601,88 @@
       "MODEL"
     ],
     [
-      53,
-      2,
+      54,
+      29,
+      0,
+      22,
+      0,
+      "MODEL"
+    ],
+    [
+      55,
+      29,
       0,
       25,
       1,
       "MODEL"
+    ],
+    [
+      56,
+      29,
+      1,
+      22,
+      1,
+      "CLIP"
+    ],
+    [
+      57,
+      29,
+      2,
+      15,
+      1,
+      "VAE"
+    ],
+    [
+      58,
+      29,
+      2,
+      17,
+      4,
+      "VAE"
+    ],
+    [
+      59,
+      22,
+      0,
+      30,
+      0,
+      "MODEL"
+    ],
+    [
+      60,
+      22,
+      1,
+      30,
+      1,
+      "CLIP"
+    ],
+    [
+      61,
+      30,
+      0,
+      17,
+      0,
+      "MODEL"
+    ],
+    [
+      62,
+      30,
+      1,
+      6,
+      0,
+      "CLIP"
     ]
   ],
+  "floatingLinks": null,
   "groups": [
     {
       "id": 1,
       "title": "LoRA loading (runs with the graph)",
       "bounding": [
-        7942,
-        1570,
-        928,
-        590
+        490,
+        -80,
+        970,
+        460
       ],
       "color": "#3f789e",
       "flags": {}
@@ -1954,31 +1691,33 @@
       "id": 2,
       "title": "LoRA files (bypassed: select a node and press Ctrl+B to enable it; it writes a file to models/loras)",
       "bounding": [
-        7000,
-        3350,
-        1810,
-        570
+        -20,
+        1335.1659117482732,
+        1970,
+        632
       ],
       "color": "#a1309b",
       "flags": {}
     }
   ],
+  "definitions": null,
   "config": {},
   "extra": {
     "ue_links": [],
     "links_added_by_ue": [],
     "ds": {
-      "scale": 0.45,
+      "scale": 0.41,
       "offset": [
-        -6980,
-        -1560
+        215,
+        324
       ]
     },
     "frontendVersion": "1.53.10",
     "VHS_latentpreview": false,
     "VHS_latentpreviewrate": 0,
     "VHS_MetadataImage": true,
-    "VHS_KeepIntermediate": true
+    "VHS_KeepIntermediate": true,
+    "reroutes": null
   },
   "extensions": {
     "seed_widgets": {

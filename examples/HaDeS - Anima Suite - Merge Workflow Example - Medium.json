@@ -1,28 +1,28 @@
 {
   "id": "ca068025-976f-4d0d-a27c-0b4127d2a824",
   "revision": 0,
-  "last_node_id": 152,
-  "last_link_id": 268,
+  "last_node_id": 154,
+  "last_link_id": 289,
   "nodes": [
     {
       "id": 61,
       "type": "PreviewImage",
       "pos": [
-        8603.855168186523,
-        2145.2001606185754
+        2730,
+        700
       ],
       "size": [
-        1028.0686073522434,
-        1329.2920552726832
+        460,
+        620
       ],
       "flags": {
         "pinned": true
       },
-      "order": 28,
+      "order": 24,
       "mode": 0,
+      "showAdvanced": null,
       "inputs": [
         {
-          "localized_name": "imagenes",
           "name": "images",
           "type": "IMAGE",
           "link": 227
@@ -30,13 +30,13 @@
       ],
       "outputs": [
         {
-          "localized_name": "images",
           "name": "images",
           "type": "IMAGE",
+          "slot_index": null,
           "links": null
         }
       ],
-      "title": "Donor A Preview",
+      "title": "Model A alone",
       "properties": {
         "Node name for S&R": "PreviewImage",
         "cnr_id": "comfy-core",
@@ -54,21 +54,21 @@
       "id": 62,
       "type": "PreviewImage",
       "pos": [
-        9653.31248774283,
-        2145.8266973458494
+        2730,
+        1400
       ],
       "size": [
-        1028.0686073522434,
-        1329.2920552726832
+        460,
+        620
       ],
       "flags": {
         "pinned": true
       },
-      "order": 29,
+      "order": 25,
       "mode": 0,
+      "showAdvanced": null,
       "inputs": [
         {
-          "localized_name": "imagenes",
           "name": "images",
           "type": "IMAGE",
           "link": 228
@@ -76,13 +76,13 @@
       ],
       "outputs": [
         {
-          "localized_name": "images",
           "name": "images",
           "type": "IMAGE",
+          "slot_index": null,
           "links": []
         }
       ],
-      "title": "Donor B Preview",
+      "title": "Model B alone",
       "properties": {
         "Node name for S&R": "PreviewImage",
         "cnr_id": "comfy-core",
@@ -100,21 +100,21 @@
       "id": 63,
       "type": "PreviewImage",
       "pos": [
-        10704.048898190069,
-        2148.0540393240317
+        2730,
+        0
       ],
       "size": [
-        1028.0686073522434,
-        1329.2920552726832
+        460,
+        620
       ],
       "flags": {
         "pinned": true
       },
-      "order": 27,
+      "order": 23,
       "mode": 0,
+      "showAdvanced": null,
       "inputs": [
         {
-          "localized_name": "imagenes",
           "name": "images",
           "type": "IMAGE",
           "link": 229
@@ -122,13 +122,13 @@
       ],
       "outputs": [
         {
-          "localized_name": "images",
           "name": "images",
           "type": "IMAGE",
+          "slot_index": null,
           "links": []
         }
       ],
-      "title": "A+B+LoRa Preview",
+      "title": "Block merge + LoRAs",
       "properties": {
         "Node name for S&R": "PreviewImage",
         "cnr_id": "comfy-core",
@@ -146,19 +146,19 @@
       "id": 103,
       "type": "PreviewImage",
       "pos": [
-        11761.059313382355,
-        2151.009821366792
+        2730,
+        2100
       ],
       "size": [
-        1028.0686073522434,
-        1329.2920552726832
+        460,
+        620
       ],
       "flags": {},
-      "order": 30,
+      "order": 26,
       "mode": 0,
+      "showAdvanced": null,
       "inputs": [
         {
-          "localized_name": "imagenes",
           "name": "images",
           "type": "IMAGE",
           "link": 236
@@ -166,13 +166,13 @@
       ],
       "outputs": [
         {
-          "localized_name": "images",
           "name": "images",
           "type": "IMAGE",
+          "slot_index": null,
           "links": []
         }
       ],
-      "title": "Predictive A+B Preview",
+      "title": "Predictive merge",
       "properties": {
         "Node name for S&R": "PreviewImage",
         "cnr_id": "comfy-core",
@@ -190,41 +190,38 @@
       "id": 114,
       "type": "HaDeSAnimaPredictiveModelMerger",
       "pos": [
-        7085.620043012946,
-        3356.3696866576784
+        540,
+        1216
       ],
       "size": [
         430,
-        276
+        268
       ],
       "flags": {
         "collapsed": false,
         "pinned": true
       },
-      "order": 9,
+      "order": 5,
       "mode": 0,
+      "showAdvanced": null,
       "inputs": [
         {
-          "localized_name": "model1",
           "name": "model1",
           "type": "MODEL",
-          "link": 248
+          "link": 271
         },
         {
-          "localized_name": "model2",
           "name": "model2",
           "type": "MODEL",
           "link": 251
         },
         {
-          "localized_name": "base_model",
           "name": "base_model",
           "shape": 7,
           "type": "MODEL",
           "link": null
         },
         {
-          "localized_name": "preset",
           "name": "preset",
           "type": "COMBO",
           "widget": {
@@ -233,7 +230,6 @@
           "link": null
         },
         {
-          "localized_name": "target_influence",
           "name": "target_influence",
           "type": "FLOAT",
           "widget": {
@@ -242,7 +238,6 @@
           "link": null
         },
         {
-          "localized_name": "aggressiveness",
           "name": "aggressiveness",
           "type": "FLOAT",
           "widget": {
@@ -251,7 +246,6 @@
           "link": null
         },
         {
-          "localized_name": "protect_llm_adapter",
           "name": "protect_llm_adapter",
           "shape": 7,
           "type": "BOOLEAN",
@@ -263,17 +257,17 @@
       ],
       "outputs": [
         {
-          "localized_name": "MODELO",
           "name": "MODEL",
           "type": "MODEL",
+          "slot_index": null,
           "links": [
             237
           ]
         },
         {
-          "localized_name": "info",
           "name": "info",
           "type": "STRING",
+          "slot_index": null,
           "links": [
             243
           ]
@@ -309,33 +303,31 @@
       "id": 115,
       "type": "HaDeSAnimaModelBlockMerger",
       "pos": [
-        7083.526301762278,
-        2201.2861903918447
+        540,
+        0
       ],
       "size": [
         430,
-        416
+        408
       ],
       "flags": {
         "pinned": true
       },
-      "order": 8,
+      "order": 4,
       "mode": 0,
+      "showAdvanced": null,
       "inputs": [
         {
-          "localized_name": "model1",
           "name": "model1",
           "type": "MODEL",
-          "link": 246
+          "link": 269
         },
         {
-          "localized_name": "model2",
           "name": "model2",
           "type": "MODEL",
           "link": 249
         },
         {
-          "localized_name": "base_ratio",
           "name": "base_ratio",
           "type": "FLOAT",
           "widget": {
@@ -344,7 +336,6 @@
           "link": null
         },
         {
-          "localized_name": "BLOCKS_Layout_Geometry",
           "name": "BLOCKS_Layout_Geometry",
           "type": "FLOAT",
           "widget": {
@@ -353,7 +344,6 @@
           "link": null
         },
         {
-          "localized_name": "BLOCKS_Global_Composition",
           "name": "BLOCKS_Global_Composition",
           "type": "FLOAT",
           "widget": {
@@ -362,7 +352,6 @@
           "link": null
         },
         {
-          "localized_name": "BLOCKS_Subject_Identity",
           "name": "BLOCKS_Subject_Identity",
           "type": "FLOAT",
           "widget": {
@@ -371,7 +360,6 @@
           "link": null
         },
         {
-          "localized_name": "BLOCKS_Material_Substance",
           "name": "BLOCKS_Material_Substance",
           "type": "FLOAT",
           "widget": {
@@ -380,7 +368,6 @@
           "link": null
         },
         {
-          "localized_name": "BLOCKS_Art_Style_Medium",
           "name": "BLOCKS_Art_Style_Medium",
           "type": "FLOAT",
           "widget": {
@@ -389,7 +376,6 @@
           "link": null
         },
         {
-          "localized_name": "BLOCKS_Lighting_Sharpness",
           "name": "BLOCKS_Lighting_Sharpness",
           "type": "FLOAT",
           "widget": {
@@ -398,7 +384,6 @@
           "link": null
         },
         {
-          "localized_name": "ADAPTER_Text_Alignment",
           "name": "ADAPTER_Text_Alignment",
           "type": "FLOAT",
           "widget": {
@@ -407,7 +392,6 @@
           "link": null
         },
         {
-          "localized_name": "recipe_override",
           "name": "recipe_override",
           "shape": 7,
           "type": "STRING",
@@ -419,17 +403,17 @@
       ],
       "outputs": [
         {
-          "localized_name": "MODELO",
           "name": "MODEL",
           "type": "MODEL",
+          "slot_index": null,
           "links": [
-            140
+            280
           ]
         },
         {
-          "localized_name": "info",
           "name": "info",
           "type": "STRING",
+          "slot_index": null,
           "links": [
             232
           ]
@@ -475,33 +459,31 @@
       "id": 116,
       "type": "HaDeSAnimaCLIPBlockMerger",
       "pos": [
-        7085.566820620522,
-        3008.980939615901
+        540,
+        794
       ],
       "size": [
         430,
-        320
+        312
       ],
       "flags": {
         "pinned": true
       },
-      "order": 11,
+      "order": 7,
       "mode": 0,
+      "showAdvanced": null,
       "inputs": [
         {
-          "localized_name": "clip1",
           "name": "clip1",
           "type": "CLIP",
-          "link": 230
+          "link": 274
         },
         {
-          "localized_name": "clip2",
           "name": "clip2",
           "type": "CLIP",
           "link": 231
         },
         {
-          "localized_name": "base_ratio",
           "name": "base_ratio",
           "type": "FLOAT",
           "widget": {
@@ -510,7 +492,6 @@
           "link": null
         },
         {
-          "localized_name": "vocab_embeddings",
           "name": "vocab_embeddings",
           "type": "FLOAT",
           "widget": {
@@ -519,7 +500,6 @@
           "link": null
         },
         {
-          "localized_name": "syntax_rigidity",
           "name": "syntax_rigidity",
           "type": "FLOAT",
           "widget": {
@@ -528,7 +508,6 @@
           "link": null
         },
         {
-          "localized_name": "semantic_focus",
           "name": "semantic_focus",
           "type": "FLOAT",
           "widget": {
@@ -537,7 +516,6 @@
           "link": null
         },
         {
-          "localized_name": "style_abstraction",
           "name": "style_abstraction",
           "type": "FLOAT",
           "widget": {
@@ -546,7 +524,6 @@
           "link": null
         },
         {
-          "localized_name": "final_projections",
           "name": "final_projections",
           "type": "FLOAT",
           "widget": {
@@ -557,15 +534,15 @@
       ],
       "outputs": [
         {
-          "localized_name": "CLIP",
           "name": "CLIP",
           "type": "CLIP",
+          "slot_index": null,
           "links": []
         },
         {
-          "localized_name": "info",
           "name": "info",
           "type": "STRING",
+          "slot_index": null,
           "links": [
             233
           ]
@@ -602,305 +579,56 @@
       "bgcolor": "#12151a"
     },
     {
-      "id": 122,
-      "type": "HaDeSAnimaPredictiveMultiLoraLoader",
-      "pos": [
-        7084.325168164445,
-        2644.934761900729
-      ],
-      "size": [
-        430,
-        346
-      ],
-      "flags": {
-        "pinned": true
-      },
-      "order": 12,
-      "mode": 0,
-      "inputs": [
-        {
-          "localized_name": "model",
-          "name": "model",
-          "type": "MODEL",
-          "link": 140
-        },
-        {
-          "localized_name": "clip",
-          "name": "clip",
-          "type": "CLIP",
-          "link": 206
-        },
-        {
-          "localized_name": "enable_all",
-          "name": "enable_all",
-          "type": "BOOLEAN",
-          "widget": {
-            "name": "enable_all"
-          },
-          "link": null
-        },
-        {
-          "localized_name": "preset",
-          "name": "preset",
-          "type": "COMBO",
-          "widget": {
-            "name": "preset"
-          },
-          "link": null
-        },
-        {
-          "localized_name": "aggressiveness",
-          "name": "aggressiveness",
-          "type": "FLOAT",
-          "widget": {
-            "name": "aggressiveness"
-          },
-          "link": null
-        },
-        {
-          "localized_name": "lora_1",
-          "name": "lora_1",
-          "type": "COMBO",
-          "widget": {
-            "name": "lora_1"
-          },
-          "link": null
-        },
-        {
-          "localized_name": "on_1",
-          "name": "on_1",
-          "type": "BOOLEAN",
-          "widget": {
-            "name": "on_1"
-          },
-          "link": null
-        },
-        {
-          "localized_name": "strength_1",
-          "name": "strength_1",
-          "type": "FLOAT",
-          "widget": {
-            "name": "strength_1"
-          },
-          "link": null
-        },
-        {
-          "localized_name": "lora_2",
-          "name": "lora_2",
-          "type": "COMBO",
-          "widget": {
-            "name": "lora_2"
-          },
-          "link": null
-        },
-        {
-          "localized_name": "on_2",
-          "name": "on_2",
-          "type": "BOOLEAN",
-          "widget": {
-            "name": "on_2"
-          },
-          "link": null
-        },
-        {
-          "localized_name": "strength_2",
-          "name": "strength_2",
-          "type": "FLOAT",
-          "widget": {
-            "name": "strength_2"
-          },
-          "link": null
-        },
-        {
-          "localized_name": "lora_3",
-          "name": "lora_3",
-          "type": "COMBO",
-          "widget": {
-            "name": "lora_3"
-          },
-          "link": null
-        },
-        {
-          "localized_name": "on_3",
-          "name": "on_3",
-          "type": "BOOLEAN",
-          "widget": {
-            "name": "on_3"
-          },
-          "link": null
-        },
-        {
-          "localized_name": "strength_3",
-          "name": "strength_3",
-          "type": "FLOAT",
-          "widget": {
-            "name": "strength_3"
-          },
-          "link": null
-        },
-        {
-          "localized_name": "lora_4",
-          "name": "lora_4",
-          "type": "COMBO",
-          "widget": {
-            "name": "lora_4"
-          },
-          "link": null
-        },
-        {
-          "localized_name": "on_4",
-          "name": "on_4",
-          "type": "BOOLEAN",
-          "widget": {
-            "name": "on_4"
-          },
-          "link": null
-        },
-        {
-          "localized_name": "strength_4",
-          "name": "strength_4",
-          "type": "FLOAT",
-          "widget": {
-            "name": "strength_4"
-          },
-          "link": null
-        },
-        {
-          "localized_name": "protect_llm_adapter",
-          "name": "protect_llm_adapter",
-          "shape": 7,
-          "type": "BOOLEAN",
-          "widget": {
-            "name": "protect_llm_adapter"
-          },
-          "link": null
-        }
-      ],
-      "outputs": [
-        {
-          "localized_name": "MODELO",
-          "name": "MODEL",
-          "type": "MODEL",
-          "links": [
-            245,
-            257
-          ]
-        },
-        {
-          "localized_name": "CLIP",
-          "name": "CLIP",
-          "type": "CLIP",
-          "links": [
-            213
-          ]
-        },
-        {
-          "localized_name": "info",
-          "name": "info",
-          "type": "STRING",
-          "links": null
-        }
-      ],
-      "properties": {
-        "Node name for S&R": "HaDeSAnimaPredictiveMultiLoraLoader",
-        "cnr_id": "hades-anima-suite",
-        "ver": "e938e61f365f62fb026cd7686d59027cb8419256",
-        "aux_id": "Devildonia/HaDeS-Anima-Suite",
-        "ue_properties": {
-          "widget_ue_connectable": {},
-          "input_ue_unconnectable": {},
-          "version": "7.8"
-        }
-      },
-      "widgets_values": [
-        true,
-        "Character + Style Fusion (A identity, B style)",
-        1,
-        "None",
-        false,
-        1,
-        "None",
-        false,
-        1,
-        "None",
-        false,
-        1,
-        "None",
-        false,
-        1,
-        true
-      ],
-      "widgets_values_named": {
-        "enable_all": true,
-        "preset": "Character + Style Fusion (A identity, B style)",
-        "aggressiveness": 1,
-        "lora_1": "None",
-        "on_1": false,
-        "strength_1": 1,
-        "lora_2": "None",
-        "on_2": false,
-        "strength_2": 1,
-        "lora_3": "None",
-        "on_3": false,
-        "strength_3": 1,
-        "lora_4": "None",
-        "on_4": false,
-        "strength_4": 1,
-        "protect_llm_adapter": true
-      },
-      "color": "#1b2028",
-      "bgcolor": "#12151a"
-    },
-    {
       "id": 127,
       "type": "HaDeSAnimaKSampler",
       "pos": [
-        5905.504615511662,
-        1936.5185437768191
+        1650,
+        0
       ],
       "size": [
         440,
-        478
+        498
       ],
       "flags": {
         "pinned": true
       },
-      "order": 17,
+      "order": 13,
       "mode": 0,
+      "showAdvanced": null,
       "inputs": [
         {
-          "localized_name": "model",
           "name": "model",
           "type": "MODEL",
-          "link": 245
+          "link": 282
         },
         {
-          "localized_name": "positive",
           "name": "positive",
           "type": "CONDITIONING",
           "link": 211
         },
         {
-          "localized_name": "negative",
           "name": "negative",
           "type": "CONDITIONING",
           "link": 212
         },
         {
-          "localized_name": "latent_image",
           "name": "latent_image",
           "type": "LATENT",
           "link": 210
         },
         {
-          "localized_name": "vae",
           "name": "vae",
           "shape": 7,
           "type": "VAE",
           "link": null
         },
         {
-          "localized_name": "variant_profile",
+          "name": "turbo",
+          "shape": 7,
+          "type": "HADES_ANIMA_TURBO",
+          "link": null
+        },
+        {
           "name": "variant_profile",
           "type": "COMBO",
           "widget": {
@@ -909,16 +637,14 @@
           "link": null
         },
         {
-          "localized_name": "seed",
           "name": "seed",
           "type": "INT",
           "widget": {
             "name": "seed"
           },
-          "link": 254
+          "link": 287
         },
         {
-          "localized_name": "steps",
           "name": "steps",
           "type": "INT",
           "widget": {
@@ -927,7 +653,6 @@
           "link": null
         },
         {
-          "localized_name": "cfg",
           "name": "cfg",
           "type": "FLOAT",
           "widget": {
@@ -936,7 +661,6 @@
           "link": null
         },
         {
-          "localized_name": "sampler_name",
           "name": "sampler_name",
           "type": "COMBO",
           "widget": {
@@ -945,7 +669,6 @@
           "link": null
         },
         {
-          "localized_name": "scheduler",
           "name": "scheduler",
           "type": "COMBO",
           "widget": {
@@ -954,7 +677,6 @@
           "link": null
         },
         {
-          "localized_name": "denoise",
           "name": "denoise",
           "type": "FLOAT",
           "widget": {
@@ -963,7 +685,6 @@
           "link": null
         },
         {
-          "localized_name": "flow_shift",
           "name": "flow_shift",
           "type": "FLOAT",
           "widget": {
@@ -974,23 +695,23 @@
       ],
       "outputs": [
         {
-          "localized_name": "latent",
           "name": "latent",
           "type": "LATENT",
+          "slot_index": null,
           "links": [
             174
           ]
         },
         {
-          "localized_name": "image",
           "name": "image",
           "type": "IMAGE",
+          "slot_index": null,
           "links": null
         },
         {
-          "localized_name": "info",
           "name": "info",
           "type": "STRING",
+          "slot_index": null,
           "links": null
         }
       ],
@@ -1034,52 +755,53 @@
       "id": 128,
       "type": "HaDeSAnimaKSampler",
       "pos": [
-        5905.573187470638,
-        2436.420322201366
+        1650,
+        700
       ],
       "size": [
         440,
-        478
+        498
       ],
       "flags": {
         "pinned": true
       },
-      "order": 18,
+      "order": 14,
       "mode": 0,
+      "showAdvanced": null,
       "inputs": [
         {
-          "localized_name": "model",
           "name": "model",
           "type": "MODEL",
-          "link": 247
+          "link": 270
         },
         {
-          "localized_name": "positive",
           "name": "positive",
           "type": "CONDITIONING",
           "link": 215
         },
         {
-          "localized_name": "negative",
           "name": "negative",
           "type": "CONDITIONING",
           "link": 216
         },
         {
-          "localized_name": "latent_image",
           "name": "latent_image",
           "type": "LATENT",
           "link": 217
         },
         {
-          "localized_name": "vae",
           "name": "vae",
           "shape": 7,
           "type": "VAE",
           "link": null
         },
         {
-          "localized_name": "variant_profile",
+          "name": "turbo",
+          "shape": 7,
+          "type": "HADES_ANIMA_TURBO",
+          "link": null
+        },
+        {
           "name": "variant_profile",
           "type": "COMBO",
           "widget": {
@@ -1088,16 +810,14 @@
           "link": null
         },
         {
-          "localized_name": "seed",
           "name": "seed",
           "type": "INT",
           "widget": {
             "name": "seed"
           },
-          "link": 252
+          "link": 285
         },
         {
-          "localized_name": "steps",
           "name": "steps",
           "type": "INT",
           "widget": {
@@ -1106,7 +826,6 @@
           "link": null
         },
         {
-          "localized_name": "cfg",
           "name": "cfg",
           "type": "FLOAT",
           "widget": {
@@ -1115,7 +834,6 @@
           "link": null
         },
         {
-          "localized_name": "sampler_name",
           "name": "sampler_name",
           "type": "COMBO",
           "widget": {
@@ -1124,7 +842,6 @@
           "link": null
         },
         {
-          "localized_name": "scheduler",
           "name": "scheduler",
           "type": "COMBO",
           "widget": {
@@ -1133,7 +850,6 @@
           "link": null
         },
         {
-          "localized_name": "denoise",
           "name": "denoise",
           "type": "FLOAT",
           "widget": {
@@ -1142,7 +858,6 @@
           "link": null
         },
         {
-          "localized_name": "flow_shift",
           "name": "flow_shift",
           "type": "FLOAT",
           "widget": {
@@ -1153,23 +868,23 @@
       ],
       "outputs": [
         {
-          "localized_name": "latent",
           "name": "latent",
           "type": "LATENT",
+          "slot_index": null,
           "links": [
             180
           ]
         },
         {
-          "localized_name": "image",
           "name": "image",
           "type": "IMAGE",
+          "slot_index": null,
           "links": []
         },
         {
-          "localized_name": "info",
           "name": "info",
           "type": "STRING",
+          "slot_index": null,
           "links": []
         }
       ],
@@ -1213,52 +928,53 @@
       "id": 129,
       "type": "HaDeSAnimaKSampler",
       "pos": [
-        5905.954068895723,
-        2935.904265995667
+        1650,
+        1400
       ],
       "size": [
         440,
-        478
+        498
       ],
       "flags": {
         "pinned": true
       },
-      "order": 19,
+      "order": 15,
       "mode": 0,
+      "showAdvanced": null,
       "inputs": [
         {
-          "localized_name": "model",
           "name": "model",
           "type": "MODEL",
           "link": 250
         },
         {
-          "localized_name": "positive",
           "name": "positive",
           "type": "CONDITIONING",
           "link": 220
         },
         {
-          "localized_name": "negative",
           "name": "negative",
           "type": "CONDITIONING",
           "link": 221
         },
         {
-          "localized_name": "latent_image",
           "name": "latent_image",
           "type": "LATENT",
           "link": 222
         },
         {
-          "localized_name": "vae",
           "name": "vae",
           "shape": 7,
           "type": "VAE",
           "link": null
         },
         {
-          "localized_name": "variant_profile",
+          "name": "turbo",
+          "shape": 7,
+          "type": "HADES_ANIMA_TURBO",
+          "link": null
+        },
+        {
           "name": "variant_profile",
           "type": "COMBO",
           "widget": {
@@ -1267,16 +983,14 @@
           "link": null
         },
         {
-          "localized_name": "seed",
           "name": "seed",
           "type": "INT",
           "widget": {
             "name": "seed"
           },
-          "link": 253
+          "link": 286
         },
         {
-          "localized_name": "steps",
           "name": "steps",
           "type": "INT",
           "widget": {
@@ -1285,7 +999,6 @@
           "link": null
         },
         {
-          "localized_name": "cfg",
           "name": "cfg",
           "type": "FLOAT",
           "widget": {
@@ -1294,7 +1007,6 @@
           "link": null
         },
         {
-          "localized_name": "sampler_name",
           "name": "sampler_name",
           "type": "COMBO",
           "widget": {
@@ -1303,7 +1015,6 @@
           "link": null
         },
         {
-          "localized_name": "scheduler",
           "name": "scheduler",
           "type": "COMBO",
           "widget": {
@@ -1312,7 +1023,6 @@
           "link": null
         },
         {
-          "localized_name": "denoise",
           "name": "denoise",
           "type": "FLOAT",
           "widget": {
@@ -1321,7 +1031,6 @@
           "link": null
         },
         {
-          "localized_name": "flow_shift",
           "name": "flow_shift",
           "type": "FLOAT",
           "widget": {
@@ -1332,23 +1041,23 @@
       ],
       "outputs": [
         {
-          "localized_name": "latent",
           "name": "latent",
           "type": "LATENT",
+          "slot_index": null,
           "links": [
             181
           ]
         },
         {
-          "localized_name": "image",
           "name": "image",
           "type": "IMAGE",
+          "slot_index": null,
           "links": []
         },
         {
-          "localized_name": "info",
           "name": "info",
           "type": "STRING",
+          "slot_index": null,
           "links": []
         }
       ],
@@ -1392,52 +1101,53 @@
       "id": 130,
       "type": "HaDeSAnimaKSampler",
       "pos": [
-        5906.985696157568,
-        3434.7247547122533
+        1650,
+        2100
       ],
       "size": [
         440,
-        478
+        498
       ],
       "flags": {
         "pinned": true
       },
-      "order": 20,
+      "order": 16,
       "mode": 0,
+      "showAdvanced": null,
       "inputs": [
         {
-          "localized_name": "model",
           "name": "model",
           "type": "MODEL",
           "link": 237
         },
         {
-          "localized_name": "positive",
           "name": "positive",
           "type": "CONDITIONING",
           "link": 238
         },
         {
-          "localized_name": "negative",
           "name": "negative",
           "type": "CONDITIONING",
           "link": 239
         },
         {
-          "localized_name": "latent_image",
           "name": "latent_image",
           "type": "LATENT",
           "link": 240
         },
         {
-          "localized_name": "vae",
           "name": "vae",
           "shape": 7,
           "type": "VAE",
           "link": null
         },
         {
-          "localized_name": "variant_profile",
+          "name": "turbo",
+          "shape": 7,
+          "type": "HADES_ANIMA_TURBO",
+          "link": null
+        },
+        {
           "name": "variant_profile",
           "type": "COMBO",
           "widget": {
@@ -1446,16 +1156,14 @@
           "link": null
         },
         {
-          "localized_name": "seed",
           "name": "seed",
           "type": "INT",
           "widget": {
             "name": "seed"
           },
-          "link": 255
+          "link": 288
         },
         {
-          "localized_name": "steps",
           "name": "steps",
           "type": "INT",
           "widget": {
@@ -1464,7 +1172,6 @@
           "link": null
         },
         {
-          "localized_name": "cfg",
           "name": "cfg",
           "type": "FLOAT",
           "widget": {
@@ -1473,7 +1180,6 @@
           "link": null
         },
         {
-          "localized_name": "sampler_name",
           "name": "sampler_name",
           "type": "COMBO",
           "widget": {
@@ -1482,7 +1188,6 @@
           "link": null
         },
         {
-          "localized_name": "scheduler",
           "name": "scheduler",
           "type": "COMBO",
           "widget": {
@@ -1491,7 +1196,6 @@
           "link": null
         },
         {
-          "localized_name": "denoise",
           "name": "denoise",
           "type": "FLOAT",
           "widget": {
@@ -1500,7 +1204,6 @@
           "link": null
         },
         {
-          "localized_name": "flow_shift",
           "name": "flow_shift",
           "type": "FLOAT",
           "widget": {
@@ -1511,23 +1214,23 @@
       ],
       "outputs": [
         {
-          "localized_name": "latent",
           "name": "latent",
           "type": "LATENT",
+          "slot_index": null,
           "links": [
             184
           ]
         },
         {
-          "localized_name": "image",
           "name": "image",
           "type": "IMAGE",
+          "slot_index": null,
           "links": []
         },
         {
-          "localized_name": "info",
           "name": "info",
           "type": "STRING",
+          "slot_index": null,
           "links": []
         }
       ],
@@ -1571,33 +1274,31 @@
       "id": 131,
       "type": "HaDeSAnimaVAEDecode",
       "pos": [
-        6475.340550972379,
-        1934.290780765838
+        2170,
+        0
       ],
       "size": [
         420,
-        246
+        238
       ],
       "flags": {
         "pinned": true
       },
-      "order": 22,
+      "order": 18,
       "mode": 0,
+      "showAdvanced": null,
       "inputs": [
         {
-          "localized_name": "samples",
           "name": "samples",
           "type": "LATENT",
           "link": 174
         },
         {
-          "localized_name": "vae",
           "name": "vae",
           "type": "VAE",
-          "link": 209
+          "link": 275
         },
         {
-          "localized_name": "decode_mode",
           "name": "decode_mode",
           "type": "COMBO",
           "widget": {
@@ -1606,7 +1307,6 @@
           "link": null
         },
         {
-          "localized_name": "tile_size_px",
           "name": "tile_size_px",
           "type": "INT",
           "widget": {
@@ -1615,7 +1315,6 @@
           "link": null
         },
         {
-          "localized_name": "tile_overlap_px",
           "name": "tile_overlap_px",
           "type": "INT",
           "widget": {
@@ -1624,7 +1323,6 @@
           "link": null
         },
         {
-          "localized_name": "auto_tile_mp_threshold",
           "name": "auto_tile_mp_threshold",
           "type": "FLOAT",
           "widget": {
@@ -1635,17 +1333,17 @@
       ],
       "outputs": [
         {
-          "localized_name": "image",
           "name": "image",
           "type": "IMAGE",
+          "slot_index": null,
           "links": [
             229
           ]
         },
         {
-          "localized_name": "info",
           "name": "info",
           "type": "STRING",
+          "slot_index": null,
           "links": null
         }
       ],
@@ -1679,33 +1377,31 @@
       "id": 132,
       "type": "HaDeSAnimaVAEDecode",
       "pos": [
-        6475.124261156144,
-        2435.9736309808245
+        2170,
+        700
       ],
       "size": [
         420,
-        246
+        238
       ],
       "flags": {
         "pinned": true
       },
-      "order": 23,
+      "order": 19,
       "mode": 0,
+      "showAdvanced": null,
       "inputs": [
         {
-          "localized_name": "samples",
           "name": "samples",
           "type": "LATENT",
           "link": 180
         },
         {
-          "localized_name": "vae",
           "name": "vae",
           "type": "VAE",
-          "link": 218
+          "link": 276
         },
         {
-          "localized_name": "decode_mode",
           "name": "decode_mode",
           "type": "COMBO",
           "widget": {
@@ -1714,7 +1410,6 @@
           "link": null
         },
         {
-          "localized_name": "tile_size_px",
           "name": "tile_size_px",
           "type": "INT",
           "widget": {
@@ -1723,7 +1418,6 @@
           "link": null
         },
         {
-          "localized_name": "tile_overlap_px",
           "name": "tile_overlap_px",
           "type": "INT",
           "widget": {
@@ -1732,7 +1426,6 @@
           "link": null
         },
         {
-          "localized_name": "auto_tile_mp_threshold",
           "name": "auto_tile_mp_threshold",
           "type": "FLOAT",
           "widget": {
@@ -1743,17 +1436,17 @@
       ],
       "outputs": [
         {
-          "localized_name": "image",
           "name": "image",
           "type": "IMAGE",
+          "slot_index": null,
           "links": [
             227
           ]
         },
         {
-          "localized_name": "info",
           "name": "info",
           "type": "STRING",
+          "slot_index": null,
           "links": []
         }
       ],
@@ -1787,33 +1480,31 @@
       "id": 133,
       "type": "HaDeSAnimaVAEDecode",
       "pos": [
-        6474.198460443682,
-        2935.2069348212367
+        2170,
+        1400
       ],
       "size": [
         420,
-        246
+        238
       ],
       "flags": {
         "pinned": true
       },
-      "order": 24,
+      "order": 20,
       "mode": 0,
+      "showAdvanced": null,
       "inputs": [
         {
-          "localized_name": "samples",
           "name": "samples",
           "type": "LATENT",
           "link": 181
         },
         {
-          "localized_name": "vae",
           "name": "vae",
           "type": "VAE",
-          "link": 223
+          "link": 277
         },
         {
-          "localized_name": "decode_mode",
           "name": "decode_mode",
           "type": "COMBO",
           "widget": {
@@ -1822,7 +1513,6 @@
           "link": null
         },
         {
-          "localized_name": "tile_size_px",
           "name": "tile_size_px",
           "type": "INT",
           "widget": {
@@ -1831,7 +1521,6 @@
           "link": null
         },
         {
-          "localized_name": "tile_overlap_px",
           "name": "tile_overlap_px",
           "type": "INT",
           "widget": {
@@ -1840,7 +1529,6 @@
           "link": null
         },
         {
-          "localized_name": "auto_tile_mp_threshold",
           "name": "auto_tile_mp_threshold",
           "type": "FLOAT",
           "widget": {
@@ -1851,17 +1539,17 @@
       ],
       "outputs": [
         {
-          "localized_name": "image",
           "name": "image",
           "type": "IMAGE",
+          "slot_index": null,
           "links": [
             228
           ]
         },
         {
-          "localized_name": "info",
           "name": "info",
           "type": "STRING",
+          "slot_index": null,
           "links": []
         }
       ],
@@ -1895,33 +1583,31 @@
       "id": 134,
       "type": "HaDeSAnimaVAEDecode",
       "pos": [
-        6473.20581282067,
-        3437.1233274701517
+        2170,
+        2100
       ],
       "size": [
         420,
-        246
+        238
       ],
       "flags": {
         "pinned": true
       },
-      "order": 25,
+      "order": 21,
       "mode": 0,
+      "showAdvanced": null,
       "inputs": [
         {
-          "localized_name": "samples",
           "name": "samples",
           "type": "LATENT",
           "link": 184
         },
         {
-          "localized_name": "vae",
           "name": "vae",
           "type": "VAE",
-          "link": 242
+          "link": 278
         },
         {
-          "localized_name": "decode_mode",
           "name": "decode_mode",
           "type": "COMBO",
           "widget": {
@@ -1930,7 +1616,6 @@
           "link": null
         },
         {
-          "localized_name": "tile_size_px",
           "name": "tile_size_px",
           "type": "INT",
           "widget": {
@@ -1939,7 +1624,6 @@
           "link": null
         },
         {
-          "localized_name": "tile_overlap_px",
           "name": "tile_overlap_px",
           "type": "INT",
           "widget": {
@@ -1948,7 +1632,6 @@
           "link": null
         },
         {
-          "localized_name": "auto_tile_mp_threshold",
           "name": "auto_tile_mp_threshold",
           "type": "FLOAT",
           "widget": {
@@ -1959,17 +1642,17 @@
       ],
       "outputs": [
         {
-          "localized_name": "image",
           "name": "image",
           "type": "IMAGE",
+          "slot_index": null,
           "links": [
             236
           ]
         },
         {
-          "localized_name": "info",
           "name": "info",
           "type": "STRING",
+          "slot_index": null,
           "links": []
         }
       ],
@@ -2000,24 +1683,24 @@
       "bgcolor": "#12151a"
     },
     {
-      "id": 135,
+      "id": 138,
       "type": "HaDeSAnimaModelLoader",
       "pos": [
-        5143.502076512652,
-        2281.1907569829755
+        0,
+        326
       ],
       "size": [
         420,
-        278
+        238
       ],
       "flags": {
         "pinned": true
       },
       "order": 0,
       "mode": 0,
+      "showAdvanced": null,
       "inputs": [
         {
-          "localized_name": "unet_name",
           "name": "unet_name",
           "type": "COMBO",
           "widget": {
@@ -2026,7 +1709,6 @@
           "link": null
         },
         {
-          "localized_name": "weight_dtype",
           "name": "weight_dtype",
           "type": "COMBO",
           "widget": {
@@ -2035,7 +1717,6 @@
           "link": null
         },
         {
-          "localized_name": "flow_shift",
           "name": "flow_shift",
           "type": "FLOAT",
           "widget": {
@@ -2044,7 +1725,6 @@
           "link": null
         },
         {
-          "localized_name": "auto_remap_diffusers",
           "name": "auto_remap_diffusers",
           "type": "BOOLEAN",
           "widget": {
@@ -2053,7 +1733,6 @@
           "link": null
         },
         {
-          "localized_name": "external_llm_adapter",
           "name": "external_llm_adapter",
           "type": "COMBO",
           "widget": {
@@ -2064,119 +1743,9 @@
       ],
       "outputs": [
         {
-          "localized_name": "model",
           "name": "model",
           "type": "MODEL",
-          "links": [
-            246,
-            247,
-            248,
-            258
-          ]
-        },
-        {
-          "localized_name": "info",
-          "name": "info",
-          "type": "STRING",
-          "links": null
-        }
-      ],
-      "properties": {
-        "Node name for S&R": "HaDeSAnimaModelLoader",
-        "cnr_id": "hades-anima-suite",
-        "ver": "8501072d168c817a6cb65f918b4bc397cf8d14b7",
-        "aux_id": "Devildonia/HaDeS-Anima-Suite",
-        "ue_properties": {
-          "widget_ue_connectable": {},
-          "input_ue_unconnectable": {},
-          "version": "7.8"
-        }
-      },
-      "widgets_values": [
-        "anima-base-v1.0.safetensors",
-        "default",
-        3,
-        true,
-        "None"
-      ],
-      "widgets_values_named": {
-        "unet_name": "anima-base-v1.0.safetensors",
-        "weight_dtype": "default",
-        "flow_shift": 3,
-        "auto_remap_diffusers": true,
-        "external_llm_adapter": "None"
-      },
-      "color": "#1b2028",
-      "bgcolor": "#12151a"
-    },
-    {
-      "id": 138,
-      "type": "HaDeSAnimaModelLoader",
-      "pos": [
-        5144.0355165147885,
-        2588.5768540181784
-      ],
-      "size": [
-        420,
-        278
-      ],
-      "flags": {
-        "pinned": true
-      },
-      "order": 1,
-      "mode": 0,
-      "inputs": [
-        {
-          "localized_name": "unet_name",
-          "name": "unet_name",
-          "type": "COMBO",
-          "widget": {
-            "name": "unet_name"
-          },
-          "link": null
-        },
-        {
-          "localized_name": "weight_dtype",
-          "name": "weight_dtype",
-          "type": "COMBO",
-          "widget": {
-            "name": "weight_dtype"
-          },
-          "link": null
-        },
-        {
-          "localized_name": "flow_shift",
-          "name": "flow_shift",
-          "type": "FLOAT",
-          "widget": {
-            "name": "flow_shift"
-          },
-          "link": null
-        },
-        {
-          "localized_name": "auto_remap_diffusers",
-          "name": "auto_remap_diffusers",
-          "type": "BOOLEAN",
-          "widget": {
-            "name": "auto_remap_diffusers"
-          },
-          "link": null
-        },
-        {
-          "localized_name": "external_llm_adapter",
-          "name": "external_llm_adapter",
-          "type": "COMBO",
-          "widget": {
-            "name": "external_llm_adapter"
-          },
-          "link": null
-        }
-      ],
-      "outputs": [
-        {
-          "localized_name": "model",
-          "name": "model",
-          "type": "MODEL",
+          "slot_index": null,
           "links": [
             249,
             250,
@@ -2185,9 +1754,9 @@
           ]
         },
         {
-          "localized_name": "info",
           "name": "info",
           "type": "STRING",
+          "slot_index": null,
           "links": []
         }
       ],
@@ -2220,199 +1789,24 @@
       "bgcolor": "#12151a"
     },
     {
-      "id": 139,
-      "type": "HaDeSAnimaCLIPLoader",
-      "pos": [
-        5144.460323192128,
-        2894.2693279579494
-      ],
-      "size": [
-        420,
-        246
-      ],
-      "flags": {
-        "pinned": true
-      },
-      "order": 2,
-      "mode": 0,
-      "inputs": [
-        {
-          "localized_name": "clip_name",
-          "name": "clip_name",
-          "type": "COMBO",
-          "widget": {
-            "name": "clip_name"
-          },
-          "link": null
-        },
-        {
-          "localized_name": "device_mode",
-          "name": "device_mode",
-          "type": "COMBO",
-          "widget": {
-            "name": "device_mode"
-          },
-          "link": null
-        },
-        {
-          "localized_name": "precision",
-          "name": "precision",
-          "type": "COMBO",
-          "widget": {
-            "name": "precision"
-          },
-          "link": null
-        },
-        {
-          "localized_name": "strict_qwen3_guard",
-          "name": "strict_qwen3_guard",
-          "type": "BOOLEAN",
-          "widget": {
-            "name": "strict_qwen3_guard"
-          },
-          "link": null
-        }
-      ],
-      "outputs": [
-        {
-          "localized_name": "clip",
-          "name": "clip",
-          "type": "CLIP",
-          "links": [
-            206,
-            230
-          ]
-        },
-        {
-          "localized_name": "info",
-          "name": "info",
-          "type": "STRING",
-          "links": null
-        }
-      ],
-      "properties": {
-        "Node name for S&R": "HaDeSAnimaCLIPLoader",
-        "cnr_id": "hades-anima-suite",
-        "ver": "8501072d168c817a6cb65f918b4bc397cf8d14b7",
-        "aux_id": "Devildonia/HaDeS-Anima-Suite",
-        "ue_properties": {
-          "widget_ue_connectable": {},
-          "input_ue_unconnectable": {},
-          "version": "7.8"
-        }
-      },
-      "widgets_values": [
-        "qwen_3_06b_base.safetensors",
-        "default (GPU Dynamic)",
-        "auto",
-        true
-      ],
-      "widgets_values_named": {
-        "clip_name": "qwen_3_06b_base.safetensors",
-        "device_mode": "default (GPU Dynamic)",
-        "precision": "auto",
-        "strict_qwen3_guard": true
-      },
-      "color": "#1b2028",
-      "bgcolor": "#12151a"
-    },
-    {
-      "id": 140,
-      "type": "HaDeSAnimaVAELoader",
-      "pos": [
-        5144.735336111356,
-        3167.283328652947
-      ],
-      "size": [
-        420,
-        182
-      ],
-      "flags": {
-        "pinned": true
-      },
-      "order": 3,
-      "mode": 0,
-      "inputs": [
-        {
-          "localized_name": "vae_name",
-          "name": "vae_name",
-          "type": "COMBO",
-          "widget": {
-            "name": "vae_name"
-          },
-          "link": null
-        },
-        {
-          "localized_name": "vae_precision",
-          "name": "vae_precision",
-          "type": "COMBO",
-          "widget": {
-            "name": "vae_precision"
-          },
-          "link": null
-        }
-      ],
-      "outputs": [
-        {
-          "localized_name": "vae",
-          "name": "vae",
-          "type": "VAE",
-          "links": [
-            209,
-            218,
-            223,
-            242,
-            266
-          ]
-        },
-        {
-          "localized_name": "info",
-          "name": "info",
-          "type": "STRING",
-          "links": null
-        }
-      ],
-      "properties": {
-        "Node name for S&R": "HaDeSAnimaVAELoader",
-        "cnr_id": "hades-anima-suite",
-        "ver": "8501072d168c817a6cb65f918b4bc397cf8d14b7",
-        "aux_id": "Devildonia/HaDeS-Anima-Suite",
-        "ue_properties": {
-          "widget_ue_connectable": {},
-          "input_ue_unconnectable": {},
-          "version": "7.8"
-        }
-      },
-      "widgets_values": [
-        "qwen_image_vae.safetensors",
-        "bfloat16 (Recommended Wan21)"
-      ],
-      "widgets_values_named": {
-        "vae_name": "qwen_image_vae.safetensors",
-        "vae_precision": "bfloat16 (Recommended Wan21)"
-      },
-      "color": "#1b2028",
-      "bgcolor": "#12151a"
-    },
-    {
       "id": 141,
       "type": "HaDeSAnimaCLIPLoader",
       "pos": [
-        5145.368952670925,
-        3377.7193956626616
+        0,
+        674
       ],
       "size": [
         420,
-        246
+        238
       ],
       "flags": {
         "pinned": true
       },
-      "order": 4,
+      "order": 1,
       "mode": 0,
+      "showAdvanced": null,
       "inputs": [
         {
-          "localized_name": "clip_name",
           "name": "clip_name",
           "type": "COMBO",
           "widget": {
@@ -2421,7 +1815,6 @@
           "link": null
         },
         {
-          "localized_name": "device_mode",
           "name": "device_mode",
           "type": "COMBO",
           "widget": {
@@ -2430,7 +1823,6 @@
           "link": null
         },
         {
-          "localized_name": "precision",
           "name": "precision",
           "type": "COMBO",
           "widget": {
@@ -2439,7 +1831,6 @@
           "link": null
         },
         {
-          "localized_name": "strict_qwen3_guard",
           "name": "strict_qwen3_guard",
           "type": "BOOLEAN",
           "widget": {
@@ -2450,17 +1841,17 @@
       ],
       "outputs": [
         {
-          "localized_name": "clip",
           "name": "clip",
           "type": "CLIP",
+          "slot_index": null,
           "links": [
             231
           ]
         },
         {
-          "localized_name": "info",
           "name": "info",
           "type": "STRING",
+          "slot_index": null,
           "links": []
         }
       ],
@@ -2494,42 +1885,45 @@
       "id": 142,
       "type": "HaDeSAnimaPromptStudio",
       "pos": [
-        7916.12638605419,
-        2207.6970784932437
+        1090,
+        0
       ],
       "size": [
         440,
-        566
+        528
       ],
       "flags": {
         "pinned": true
       },
-      "order": 15,
+      "order": 11,
       "mode": 0,
+      "showAdvanced": null,
       "inputs": [
         {
-          "localized_name": "clip",
           "name": "clip",
           "shape": 7,
           "type": "CLIP",
-          "link": 213
+          "link": 284
         },
         {
-          "localized_name": "artist",
           "name": "artist",
           "shape": 7,
           "type": "STRING",
           "link": null
         },
         {
-          "localized_name": "character",
           "name": "character",
           "shape": 7,
           "type": "STRING",
           "link": null
         },
         {
-          "localized_name": "model_variant",
+          "name": "board",
+          "shape": 7,
+          "type": "HADES_PROMPT_BOARD",
+          "link": null
+        },
+        {
           "name": "model_variant",
           "type": "COMBO",
           "widget": {
@@ -2538,7 +1932,6 @@
           "link": null
         },
         {
-          "localized_name": "style_mode",
           "name": "style_mode",
           "type": "COMBO",
           "widget": {
@@ -2547,7 +1940,6 @@
           "link": null
         },
         {
-          "localized_name": "booru_sanitizer",
           "name": "booru_sanitizer",
           "type": "BOOLEAN",
           "widget": {
@@ -2556,7 +1948,6 @@
           "link": null
         },
         {
-          "localized_name": "t5_weight_multiplier",
           "name": "t5_weight_multiplier",
           "type": "FLOAT",
           "widget": {
@@ -2565,7 +1956,6 @@
           "link": null
         },
         {
-          "localized_name": "character_tag",
           "name": "character_tag",
           "type": "STRING",
           "widget": {
@@ -2574,7 +1964,6 @@
           "link": null
         },
         {
-          "localized_name": "artist_tag",
           "name": "artist_tag",
           "type": "STRING",
           "widget": {
@@ -2583,7 +1972,6 @@
           "link": null
         },
         {
-          "localized_name": "positive_prompt",
           "name": "positive_prompt",
           "type": "STRING",
           "widget": {
@@ -2592,7 +1980,6 @@
           "link": null
         },
         {
-          "localized_name": "negative_prompt",
           "name": "negative_prompt",
           "type": "STRING",
           "widget": {
@@ -2601,7 +1988,6 @@
           "link": null
         },
         {
-          "localized_name": "header_mode",
           "name": "header_mode",
           "shape": 7,
           "type": "COMBO",
@@ -2611,7 +1997,6 @@
           "link": null
         },
         {
-          "localized_name": "header_trigger",
           "name": "header_trigger",
           "shape": 7,
           "type": "COMBO",
@@ -2621,7 +2006,6 @@
           "link": null
         },
         {
-          "localized_name": "artwork_title",
           "name": "artwork_title",
           "shape": 7,
           "type": "STRING",
@@ -2633,9 +2017,9 @@
       ],
       "outputs": [
         {
-          "localized_name": "positive",
           "name": "positive",
           "type": "CONDITIONING",
+          "slot_index": null,
           "links": [
             211,
             215,
@@ -2645,9 +2029,9 @@
           ]
         },
         {
-          "localized_name": "negative",
           "name": "negative",
           "type": "CONDITIONING",
+          "slot_index": null,
           "links": [
             212,
             216,
@@ -2657,21 +2041,21 @@
           ]
         },
         {
-          "localized_name": "positive_string",
           "name": "positive_string",
           "type": "STRING",
+          "slot_index": null,
           "links": null
         },
         {
-          "localized_name": "negative_string",
           "name": "negative_string",
           "type": "STRING",
+          "slot_index": null,
           "links": null
         },
         {
-          "localized_name": "info",
           "name": "info",
           "type": "STRING",
+          "slot_index": null,
           "links": null
         }
       ],
@@ -2719,35 +2103,33 @@
       "id": 143,
       "type": "HaDeSAnimaLatentPipelineGuard",
       "pos": [
-        7731.999732598687,
-        2800.7106813866853
+        1090,
+        638
       ],
       "size": [
         430,
-        330
+        406
       ],
       "flags": {
         "pinned": true
       },
-      "order": 5,
+      "order": 2,
       "mode": 0,
+      "showAdvanced": null,
       "inputs": [
         {
-          "localized_name": "model",
           "name": "model",
           "shape": 7,
           "type": "MODEL",
           "link": null
         },
         {
-          "localized_name": "vae",
           "name": "vae",
           "shape": 7,
           "type": "VAE",
           "link": null
         },
         {
-          "localized_name": "resolution_preset",
           "name": "resolution_preset",
           "type": "COMBO",
           "widget": {
@@ -2756,7 +2138,6 @@
           "link": null
         },
         {
-          "localized_name": "custom_width",
           "name": "custom_width",
           "type": "INT",
           "widget": {
@@ -2765,7 +2146,6 @@
           "link": null
         },
         {
-          "localized_name": "custom_height",
           "name": "custom_height",
           "type": "INT",
           "widget": {
@@ -2774,7 +2154,6 @@
           "link": null
         },
         {
-          "localized_name": "batch_size",
           "name": "batch_size",
           "type": "INT",
           "widget": {
@@ -2783,20 +2162,28 @@
           "link": null
         },
         {
-          "localized_name": "prevent_29b_white_bg_bias",
           "name": "prevent_29b_white_bg_bias",
           "type": "BOOLEAN",
           "widget": {
             "name": "prevent_29b_white_bg_bias"
           },
           "link": null
+        },
+        {
+          "name": "seed",
+          "shape": 7,
+          "type": "INT",
+          "widget": {
+            "name": "seed"
+          },
+          "link": null
         }
       ],
       "outputs": [
         {
-          "localized_name": "latent",
           "name": "latent",
           "type": "LATENT",
+          "slot_index": null,
           "links": [
             210,
             217,
@@ -2806,22 +2193,34 @@
           ]
         },
         {
-          "localized_name": "width",
           "name": "width",
           "type": "INT",
+          "slot_index": null,
           "links": null
         },
         {
-          "localized_name": "height",
           "name": "height",
           "type": "INT",
+          "slot_index": null,
           "links": null
         },
         {
-          "localized_name": "info",
           "name": "info",
           "type": "STRING",
+          "slot_index": null,
           "links": null
+        },
+        {
+          "name": "seed",
+          "type": "INT",
+          "slot_index": null,
+          "links": [
+            285,
+            286,
+            287,
+            288,
+            289
+          ]
         }
       ],
       "properties": {
@@ -2840,14 +2239,18 @@
         1152,
         1536,
         1,
-        true
+        true,
+        1,
+        "fixed"
       ],
       "widgets_values_named": {
         "resolution_preset": "Custom (Auto-Snap to 32px Grid)",
         "custom_width": 1152,
         "custom_height": 1536,
         "batch_size": 1,
-        "prevent_29b_white_bg_bias": true
+        "prevent_29b_white_bg_bias": true,
+        "seed": 1,
+        "control_after_generate": "fixed"
       },
       "color": "#1b2028",
       "bgcolor": "#12151a"
@@ -2856,77 +2259,69 @@
       "id": 144,
       "type": "HaDeSAnimaSuiteTelemetry",
       "pos": [
-        7953.569390060411,
-        3230.3616225000046
+        1090,
+        1234
       ],
       "size": [
         440,
-        354
+        174
       ],
       "flags": {
         "collapsed": true
       },
-      "order": 13,
+      "order": 9,
       "mode": 0,
+      "showAdvanced": null,
       "inputs": [
         {
-          "localized_name": "info_1",
           "name": "info_1",
           "shape": 7,
           "type": "STRING",
           "link": 232
         },
         {
-          "localized_name": "info_2",
           "name": "info_2",
           "shape": 7,
           "type": "STRING",
           "link": 233
         },
         {
-          "localized_name": "info_3",
           "name": "info_3",
           "shape": 7,
           "type": "STRING",
           "link": 243
         },
         {
-          "localized_name": "info_4",
           "name": "info_4",
           "shape": 7,
           "type": "STRING",
           "link": 268
         },
         {
-          "localized_name": "info_5",
           "name": "info_5",
           "shape": 7,
           "type": "STRING",
           "link": null
         },
         {
-          "localized_name": "info_6",
           "name": "info_6",
           "shape": 7,
           "type": "STRING",
           "link": null
         },
         {
-          "localized_name": "info_7",
           "name": "info_7",
           "shape": 7,
           "type": "STRING",
           "link": null
         },
         {
-          "localized_name": "info_8",
           "name": "info_8",
           "shape": 7,
           "type": "STRING",
           "link": null
         },
         {
-          "localized_name": "report_format",
           "name": "report_format",
           "type": "COMBO",
           "widget": {
@@ -2935,7 +2330,6 @@
           "link": null
         },
         {
-          "localized_name": "report_title",
           "name": "report_title",
           "type": "STRING",
           "widget": {
@@ -2944,7 +2338,6 @@
           "link": null
         },
         {
-          "localized_name": "user_notes",
           "name": "user_notes",
           "shape": 7,
           "type": "STRING",
@@ -2956,23 +2349,23 @@
       ],
       "outputs": [
         {
-          "localized_name": "report",
           "name": "report",
           "type": "STRING",
+          "slot_index": null,
           "links": [
             256
           ]
         },
         {
-          "localized_name": "json_telemetry",
           "name": "json_telemetry",
           "type": "STRING",
+          "slot_index": null,
           "links": null
         },
         {
-          "localized_name": "diagnostics",
           "name": "diagnostics",
           "type": "STRING",
+          "slot_index": null,
           "links": null
         }
       ],
@@ -3001,80 +2394,22 @@
       "bgcolor": "#d7c8c8"
     },
     {
-      "id": 146,
-      "type": "PrimitiveInt",
-      "pos": [
-        8078.338511360909,
-        2945.8192969126058
-      ],
-      "size": [
-        270,
-        82
-      ],
-      "flags": {},
-      "order": 6,
-      "mode": 0,
-      "inputs": [
-        {
-          "localized_name": "valor",
-          "name": "value",
-          "type": "INT",
-          "widget": {
-            "name": "value"
-          },
-          "link": null
-        }
-      ],
-      "outputs": [
-        {
-          "localized_name": "ENTERO",
-          "name": "INT",
-          "type": "INT",
-          "links": [
-            252,
-            253,
-            254,
-            255,
-            264
-          ]
-        }
-      ],
-      "title": "Seed",
-      "properties": {
-        "Node name for S&R": "PrimitiveInt",
-        "ue_properties": {
-          "widget_ue_connectable": {},
-          "input_ue_unconnectable": {}
-        },
-        "cnr_id": "comfy-core",
-        "ver": "0.39.0"
-      },
-      "widgets_values": [
-        1,
-        "fixed"
-      ],
-      "widgets_values_named": {
-        "value": 1,
-        "fixed": "fixed"
-      }
-    },
-    {
       "id": 147,
       "type": "PreviewAny",
       "pos": [
-        8165.692789757153,
-        3212.949077897651
+        1090,
+        1498
       ],
       "size": [
-        403.96655478636967,
-        261.35479535148306
+        440,
+        420
       ],
       "flags": {},
-      "order": 16,
+      "order": 12,
       "mode": 0,
+      "showAdvanced": null,
       "inputs": [
         {
-          "localized_name": "fuente",
           "name": "source",
           "type": "*",
           "link": 256
@@ -3082,9 +2417,9 @@
       ],
       "outputs": [
         {
-          "localized_name": "CADENA",
           "name": "STRING",
           "type": "STRING",
+          "slot_index": null,
           "links": null
         }
       ],
@@ -3105,25 +2440,36 @@
       "id": 148,
       "type": "HaDeSAnimaModelSaver",
       "pos": [
-        5213.201568446722,
-        3742.268753320004
+        0,
+        1082
       ],
       "size": [
-        390,
-        378
+        420,
+        252
       ],
       "flags": {},
-      "order": 14,
+      "order": 10,
       "mode": 4,
+      "showAdvanced": null,
       "inputs": [
         {
-          "localized_name": "model",
           "name": "model",
           "type": "MODEL",
-          "link": 257
+          "link": 283
         },
         {
-          "localized_name": "filename_prefix",
+          "name": "clip",
+          "shape": 7,
+          "type": "CLIP",
+          "link": null
+        },
+        {
+          "name": "vae",
+          "shape": 7,
+          "type": "VAE",
+          "link": null
+        },
+        {
           "name": "filename_prefix",
           "type": "STRING",
           "widget": {
@@ -3132,7 +2478,6 @@
           "link": null
         },
         {
-          "localized_name": "save_format",
           "name": "save_format",
           "type": "COMBO",
           "widget": {
@@ -3141,7 +2486,6 @@
           "link": null
         },
         {
-          "localized_name": "precision",
           "name": "precision",
           "type": "COMBO",
           "widget": {
@@ -3150,7 +2494,6 @@
           "link": null
         },
         {
-          "localized_name": "llm_adapter_mode",
           "name": "llm_adapter_mode",
           "type": "COMBO",
           "widget": {
@@ -3159,7 +2502,6 @@
           "link": null
         },
         {
-          "localized_name": "include_metadata",
           "name": "include_metadata",
           "type": "BOOLEAN",
           "widget": {
@@ -3168,7 +2510,6 @@
           "link": null
         },
         {
-          "localized_name": "custom_author",
           "name": "custom_author",
           "shape": 7,
           "type": "STRING",
@@ -3178,7 +2519,6 @@
           "link": null
         },
         {
-          "localized_name": "custom_model_title",
           "name": "custom_model_title",
           "shape": 7,
           "type": "STRING",
@@ -3190,21 +2530,21 @@
       ],
       "outputs": [
         {
-          "localized_name": "model",
           "name": "model",
           "type": "MODEL",
+          "slot_index": null,
           "links": null
         },
         {
-          "localized_name": "saved_path",
           "name": "saved_path",
           "type": "STRING",
+          "slot_index": null,
           "links": null
         },
         {
-          "localized_name": "info",
           "name": "info",
           "type": "STRING",
+          "slot_index": null,
           "links": null
         }
       ],
@@ -3243,52 +2583,47 @@
       "id": 149,
       "type": "HaDeSAnimaMultiModelMerger",
       "pos": [
-        7084,
-        3700
+        540,
+        1594
       ],
       "size": [
         430,
-        514
+        506
       ],
       "flags": {},
-      "order": 10,
+      "order": 6,
       "mode": 0,
+      "showAdvanced": null,
       "inputs": [
         {
-          "localized_name": "model_1",
           "name": "model_1",
           "type": "MODEL",
-          "link": 258
+          "link": 272
         },
         {
-          "localized_name": "model_2",
           "name": "model_2",
           "type": "MODEL",
           "link": 259
         },
         {
-          "localized_name": "base_model",
           "name": "base_model",
           "shape": 7,
           "type": "MODEL",
           "link": null
         },
         {
-          "localized_name": "model_3",
           "name": "model_3",
           "shape": 7,
           "type": "MODEL",
           "link": null
         },
         {
-          "localized_name": "model_4",
           "name": "model_4",
           "shape": 7,
           "type": "MODEL",
           "link": null
         },
         {
-          "localized_name": "method",
           "name": "method",
           "type": "COMBO",
           "widget": {
@@ -3297,7 +2632,6 @@
           "link": null
         },
         {
-          "localized_name": "density",
           "name": "density",
           "type": "FLOAT",
           "widget": {
@@ -3306,7 +2640,6 @@
           "link": null
         },
         {
-          "localized_name": "scale",
           "name": "scale",
           "type": "FLOAT",
           "widget": {
@@ -3315,7 +2648,6 @@
           "link": null
         },
         {
-          "localized_name": "seed",
           "name": "seed",
           "type": "INT",
           "widget": {
@@ -3324,7 +2656,6 @@
           "link": null
         },
         {
-          "localized_name": "weight_1",
           "name": "weight_1",
           "type": "FLOAT",
           "widget": {
@@ -3333,7 +2664,6 @@
           "link": null
         },
         {
-          "localized_name": "weight_2",
           "name": "weight_2",
           "type": "FLOAT",
           "widget": {
@@ -3342,7 +2672,6 @@
           "link": null
         },
         {
-          "localized_name": "weight_3",
           "name": "weight_3",
           "shape": 7,
           "type": "FLOAT",
@@ -3352,7 +2681,6 @@
           "link": null
         },
         {
-          "localized_name": "weight_4",
           "name": "weight_4",
           "shape": 7,
           "type": "FLOAT",
@@ -3362,7 +2690,6 @@
           "link": null
         },
         {
-          "localized_name": "protect_llm_adapter",
           "name": "protect_llm_adapter",
           "shape": 7,
           "type": "BOOLEAN",
@@ -3374,17 +2701,17 @@
       ],
       "outputs": [
         {
-          "localized_name": "MODELO",
           "name": "MODEL",
           "type": "MODEL",
+          "slot_index": null,
           "links": [
             260
           ]
         },
         {
-          "localized_name": "info",
           "name": "info",
           "type": "STRING",
+          "slot_index": null,
           "links": [
             268
           ]
@@ -3410,7 +2737,7 @@
         "density": 0.5,
         "scale": 1,
         "seed": 0,
-        "fixed": "fixed",
+        "control_after_generate": "fixed",
         "weight_1": 1,
         "weight_2": 1,
         "weight_3": 1,
@@ -3424,50 +2751,51 @@
       "id": 150,
       "type": "HaDeSAnimaKSampler",
       "pos": [
-        5907,
-        3935
+        1650,
+        2800
       ],
       "size": [
         440,
-        486
+        498
       ],
       "flags": {},
-      "order": 21,
+      "order": 17,
       "mode": 0,
+      "showAdvanced": null,
       "inputs": [
         {
-          "localized_name": "model",
           "name": "model",
           "type": "MODEL",
           "link": 260
         },
         {
-          "localized_name": "positive",
           "name": "positive",
           "type": "CONDITIONING",
           "link": 261
         },
         {
-          "localized_name": "negative",
           "name": "negative",
           "type": "CONDITIONING",
           "link": 262
         },
         {
-          "localized_name": "latent_image",
           "name": "latent_image",
           "type": "LATENT",
           "link": 263
         },
         {
-          "localized_name": "vae",
           "name": "vae",
           "shape": 7,
           "type": "VAE",
           "link": null
         },
         {
-          "localized_name": "variant_profile",
+          "name": "turbo",
+          "shape": 7,
+          "type": "HADES_ANIMA_TURBO",
+          "link": null
+        },
+        {
           "name": "variant_profile",
           "type": "COMBO",
           "widget": {
@@ -3476,16 +2804,14 @@
           "link": null
         },
         {
-          "localized_name": "seed",
           "name": "seed",
           "type": "INT",
           "widget": {
             "name": "seed"
           },
-          "link": 264
+          "link": 289
         },
         {
-          "localized_name": "steps",
           "name": "steps",
           "type": "INT",
           "widget": {
@@ -3494,7 +2820,6 @@
           "link": null
         },
         {
-          "localized_name": "cfg",
           "name": "cfg",
           "type": "FLOAT",
           "widget": {
@@ -3503,7 +2828,6 @@
           "link": null
         },
         {
-          "localized_name": "sampler_name",
           "name": "sampler_name",
           "type": "COMBO",
           "widget": {
@@ -3512,7 +2836,6 @@
           "link": null
         },
         {
-          "localized_name": "scheduler",
           "name": "scheduler",
           "type": "COMBO",
           "widget": {
@@ -3521,7 +2844,6 @@
           "link": null
         },
         {
-          "localized_name": "denoise",
           "name": "denoise",
           "type": "FLOAT",
           "widget": {
@@ -3530,7 +2852,6 @@
           "link": null
         },
         {
-          "localized_name": "flow_shift",
           "name": "flow_shift",
           "type": "FLOAT",
           "widget": {
@@ -3541,23 +2862,23 @@
       ],
       "outputs": [
         {
-          "localized_name": "latent",
           "name": "latent",
           "type": "LATENT",
+          "slot_index": null,
           "links": [
             265
           ]
         },
         {
-          "localized_name": "image",
           "name": "image",
           "type": "IMAGE",
+          "slot_index": null,
           "links": null
         },
         {
-          "localized_name": "info",
           "name": "info",
           "type": "STRING",
+          "slot_index": null,
           "links": null
         }
       ],
@@ -3593,31 +2914,29 @@
       "id": 151,
       "type": "HaDeSAnimaVAEDecode",
       "pos": [
-        6473,
-        3935
+        2170,
+        2800
       ],
       "size": [
         420,
-        246
+        238
       ],
       "flags": {},
-      "order": 26,
+      "order": 22,
       "mode": 0,
+      "showAdvanced": null,
       "inputs": [
         {
-          "localized_name": "samples",
           "name": "samples",
           "type": "LATENT",
           "link": 265
         },
         {
-          "localized_name": "vae",
           "name": "vae",
           "type": "VAE",
-          "link": 266
+          "link": 279
         },
         {
-          "localized_name": "decode_mode",
           "name": "decode_mode",
           "type": "COMBO",
           "widget": {
@@ -3626,7 +2945,6 @@
           "link": null
         },
         {
-          "localized_name": "tile_size_px",
           "name": "tile_size_px",
           "type": "INT",
           "widget": {
@@ -3635,7 +2953,6 @@
           "link": null
         },
         {
-          "localized_name": "tile_overlap_px",
           "name": "tile_overlap_px",
           "type": "INT",
           "widget": {
@@ -3644,7 +2961,6 @@
           "link": null
         },
         {
-          "localized_name": "auto_tile_mp_threshold",
           "name": "auto_tile_mp_threshold",
           "type": "FLOAT",
           "widget": {
@@ -3655,17 +2971,17 @@
       ],
       "outputs": [
         {
-          "localized_name": "image",
           "name": "image",
           "type": "IMAGE",
+          "slot_index": null,
           "links": [
             267
           ]
         },
         {
-          "localized_name": "info",
           "name": "info",
           "type": "STRING",
+          "slot_index": null,
           "links": null
         }
       ],
@@ -3691,19 +3007,19 @@
       "id": 152,
       "type": "PreviewImage",
       "pos": [
-        12815,
-        2151
+        2730,
+        2800
       ],
       "size": [
-        1028.0686073522434,
-        1329.2920552726832
+        460,
+        620
       ],
       "flags": {},
-      "order": 7,
+      "order": 27,
       "mode": 0,
+      "showAdvanced": null,
       "inputs": [
         {
-          "localized_name": "imagenes",
           "name": "images",
           "type": "IMAGE",
           "link": 267
@@ -3711,29 +3027,231 @@
       ],
       "outputs": [
         {
-          "localized_name": "images",
           "name": "images",
           "type": "IMAGE",
+          "slot_index": null,
           "links": null
         }
       ],
-      "title": "SLERP A↔B Preview",
+      "title": "SLERP merge",
       "properties": {
         "Node name for S&R": "PreviewImage"
       },
       "color": "#682b2b",
       "bgcolor": "#541717"
+    },
+    {
+      "id": 153,
+      "type": "HaDeSAnimaLoader",
+      "pos": [
+        0,
+        0
+      ],
+      "size": [
+        420,
+        216
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "showAdvanced": null,
+      "inputs": [
+        {
+          "name": "model_name",
+          "type": "COMBO",
+          "widget": {
+            "name": "model_name"
+          },
+          "link": null
+        },
+        {
+          "name": "clip_name",
+          "type": "COMBO",
+          "widget": {
+            "name": "clip_name"
+          },
+          "link": null
+        },
+        {
+          "name": "vae_name",
+          "type": "COMBO",
+          "widget": {
+            "name": "vae_name"
+          },
+          "link": null
+        },
+        {
+          "name": "weight_dtype",
+          "type": "COMBO",
+          "widget": {
+            "name": "weight_dtype"
+          },
+          "link": null
+        },
+        {
+          "name": "clip_device",
+          "type": "COMBO",
+          "widget": {
+            "name": "clip_device"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "slot_index": null,
+          "links": [
+            269,
+            270,
+            271,
+            272
+          ]
+        },
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "slot_index": null,
+          "links": [
+            274,
+            281
+          ]
+        },
+        {
+          "name": "vae",
+          "type": "VAE",
+          "slot_index": null,
+          "links": [
+            275,
+            276,
+            277,
+            278,
+            279
+          ]
+        },
+        {
+          "name": "info",
+          "type": "STRING",
+          "slot_index": null,
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "HaDeSAnimaLoader"
+      },
+      "widgets_values": [
+        "anima-base-v1.0.safetensors",
+        "qwen_3_06b_base.safetensors",
+        "qwen_image_vae.safetensors",
+        "default",
+        "default (GPU Dynamic)"
+      ],
+      "widgets_values_named": {
+        "model_name": "anima-base-v1.0.safetensors",
+        "clip_name": "qwen_3_06b_base.safetensors",
+        "vae_name": "qwen_image_vae.safetensors",
+        "weight_dtype": "default",
+        "clip_device": "default (GPU Dynamic)"
+      },
+      "color": "#1f2228",
+      "bgcolor": "#17191e"
+    },
+    {
+      "id": 154,
+      "type": "HaDeSAnimaMultiLora",
+      "pos": [
+        540,
+        518
+      ],
+      "size": [
+        420,
+        166
+      ],
+      "flags": {},
+      "order": 8,
+      "mode": 0,
+      "showAdvanced": null,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 280
+        },
+        {
+          "name": "clip",
+          "shape": 7,
+          "type": "CLIP",
+          "link": 281
+        },
+        {
+          "name": "enabled",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "enabled"
+          },
+          "link": null
+        },
+        {
+          "name": "loras",
+          "type": "STRING",
+          "widget": {
+            "name": "loras"
+          },
+          "link": null
+        },
+        {
+          "name": "protect_llm_adapter",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "protect_llm_adapter"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL",
+          "slot_index": null,
+          "links": [
+            282,
+            283
+          ]
+        },
+        {
+          "name": "CLIP",
+          "type": "CLIP",
+          "slot_index": null,
+          "links": [
+            284
+          ]
+        },
+        {
+          "name": "info",
+          "type": "STRING",
+          "slot_index": null,
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "HaDeSAnimaMultiLora"
+      },
+      "widgets_values": [
+        true,
+        "[]",
+        true
+      ],
+      "widgets_values_named": {
+        "enabled": true,
+        "loras": "[]",
+        "protect_llm_adapter": true
+      },
+      "color": "#1f2228",
+      "bgcolor": "#17191e"
     }
   ],
   "links": [
-    [
-      140,
-      115,
-      0,
-      122,
-      0,
-      "MODEL"
-    ],
     [
       174,
       127,
@@ -3767,22 +3285,6 @@
       "LATENT"
     ],
     [
-      206,
-      139,
-      0,
-      122,
-      1,
-      "CLIP"
-    ],
-    [
-      209,
-      140,
-      0,
-      131,
-      1,
-      "VAE"
-    ],
-    [
       210,
       143,
       0,
@@ -3805,14 +3307,6 @@
       127,
       2,
       "CONDITIONING"
-    ],
-    [
-      213,
-      122,
-      1,
-      142,
-      0,
-      "CLIP"
     ],
     [
       215,
@@ -3839,14 +3333,6 @@
       "LATENT"
     ],
     [
-      218,
-      140,
-      0,
-      132,
-      1,
-      "VAE"
-    ],
-    [
       220,
       142,
       0,
@@ -3871,14 +3357,6 @@
       "LATENT"
     ],
     [
-      223,
-      140,
-      0,
-      133,
-      1,
-      "VAE"
-    ],
-    [
       227,
       132,
       0,
@@ -3901,14 +3379,6 @@
       63,
       0,
       "IMAGE"
-    ],
-    [
-      230,
-      139,
-      0,
-      116,
-      0,
-      "CLIP"
     ],
     [
       231,
@@ -3975,52 +3445,12 @@
       "LATENT"
     ],
     [
-      242,
-      140,
-      0,
-      134,
-      1,
-      "VAE"
-    ],
-    [
       243,
       114,
       1,
       144,
       2,
       "STRING"
-    ],
-    [
-      245,
-      122,
-      0,
-      127,
-      0,
-      "MODEL"
-    ],
-    [
-      246,
-      135,
-      0,
-      115,
-      0,
-      "MODEL"
-    ],
-    [
-      247,
-      135,
-      0,
-      128,
-      0,
-      "MODEL"
-    ],
-    [
-      248,
-      135,
-      0,
-      114,
-      0,
-      "MODEL"
     ],
     [
       249,
@@ -4047,60 +3477,12 @@
       "MODEL"
     ],
     [
-      252,
-      146,
-      0,
-      128,
-      6,
-      "INT"
-    ],
-    [
-      253,
-      146,
-      0,
-      129,
-      6,
-      "INT"
-    ],
-    [
-      254,
-      146,
-      0,
-      127,
-      6,
-      "INT"
-    ],
-    [
-      255,
-      146,
-      0,
-      130,
-      6,
-      "INT"
-    ],
-    [
       256,
       144,
       0,
       147,
       0,
       "STRING"
-    ],
-    [
-      257,
-      122,
-      0,
-      148,
-      0,
-      "MODEL"
-    ],
-    [
-      258,
-      135,
-      0,
-      149,
-      0,
-      "MODEL"
     ],
     [
       259,
@@ -4143,28 +3525,12 @@
       "LATENT"
     ],
     [
-      264,
-      146,
-      0,
-      150,
-      6,
-      "INT"
-    ],
-    [
       265,
       150,
       0,
       151,
       0,
       "LATENT"
-    ],
-    [
-      266,
-      140,
-      0,
-      151,
-      1,
-      "VAE"
     ],
     [
       267,
@@ -4181,17 +3547,178 @@
       144,
       3,
       "STRING"
+    ],
+    [
+      269,
+      153,
+      0,
+      115,
+      0,
+      "MODEL"
+    ],
+    [
+      270,
+      153,
+      0,
+      128,
+      0,
+      "MODEL"
+    ],
+    [
+      271,
+      153,
+      0,
+      114,
+      0,
+      "MODEL"
+    ],
+    [
+      272,
+      153,
+      0,
+      149,
+      0,
+      "MODEL"
+    ],
+    [
+      274,
+      153,
+      1,
+      116,
+      0,
+      "CLIP"
+    ],
+    [
+      275,
+      153,
+      2,
+      131,
+      1,
+      "VAE"
+    ],
+    [
+      276,
+      153,
+      2,
+      132,
+      1,
+      "VAE"
+    ],
+    [
+      277,
+      153,
+      2,
+      133,
+      1,
+      "VAE"
+    ],
+    [
+      278,
+      153,
+      2,
+      134,
+      1,
+      "VAE"
+    ],
+    [
+      279,
+      153,
+      2,
+      151,
+      1,
+      "VAE"
+    ],
+    [
+      280,
+      115,
+      0,
+      154,
+      0,
+      "MODEL"
+    ],
+    [
+      281,
+      153,
+      1,
+      154,
+      1,
+      "CLIP"
+    ],
+    [
+      282,
+      154,
+      0,
+      127,
+      0,
+      "MODEL"
+    ],
+    [
+      283,
+      154,
+      0,
+      148,
+      0,
+      "MODEL"
+    ],
+    [
+      284,
+      154,
+      1,
+      142,
+      0,
+      "CLIP"
+    ],
+    [
+      285,
+      143,
+      4,
+      128,
+      7,
+      "INT"
+    ],
+    [
+      286,
+      143,
+      4,
+      129,
+      7,
+      "INT"
+    ],
+    [
+      287,
+      143,
+      4,
+      127,
+      7,
+      "INT"
+    ],
+    [
+      288,
+      143,
+      4,
+      130,
+      7,
+      "INT"
+    ],
+    [
+      289,
+      143,
+      4,
+      150,
+      7,
+      "INT"
     ]
   ],
+  "floatingLinks": null,
   "groups": [
     {
       "id": 1,
       "title": "LoaDeRS",
       "bounding": [
-        5133.502076512652,
-        2211.1907569829755,
-        582.734850326071,
-        1414.5286386796859
+        -20,
+        -80,
+        460,
+        1012
       ],
       "color": "#3f789e",
       "flags": {}
@@ -4200,10 +3727,10 @@
       "id": 2,
       "title": "Merge Module",
       "bounding": [
-        6938.671355128647,
-        2133.8476823406622,
-        777.5598251231486,
-        2107.408389287226
+        520,
+        -80,
+        470,
+        2200
       ],
       "color": "#3f789e",
       "flags": {
@@ -4214,10 +3741,10 @@
       "id": 3,
       "title": "Save Module",
       "bounding": [
-        5193.201568446722,
-        3692.268753320004,
-        430,
-        458
+        -20,
+        1002,
+        460,
+        352
       ],
       "color": "#444",
       "flags": {}
@@ -4226,10 +3753,10 @@
       "id": 4,
       "title": "Control Center",
       "bounding": [
-        7722.688293481099,
-        2137.6970784932437,
-        865.288100597797,
-        993.3522749262565
+        1070,
+        -80,
+        480,
+        1144
       ],
       "color": "#3f789e",
       "flags": {
@@ -4240,10 +3767,10 @@
       "id": 5,
       "title": "Sampling",
       "bounding": [
-        5723.78951099262,
-        1864.290780765838,
-        1210.276683219803,
-        2582.4339739464153
+        1630,
+        -80,
+        980,
+        3398
       ],
       "color": "#3f789e",
       "flags": {}
@@ -4252,10 +3779,10 @@
       "id": 6,
       "title": "Previews",
       "bounding": [
-        8593.855168186523,
-        2025.7657634284526,
-        5265.272752548075,
-        1474.5361132110227
+        2710,
+        -80,
+        500,
+        3520
       ],
       "color": "#3f789e",
       "flags": {
@@ -4266,23 +3793,24 @@
       "id": 7,
       "title": "Merge Telemetry",
       "bounding": [
-        7723.318133862856,
-        3135.2877654251547,
-        865.6826398237927,
-        353.3501064311358
+        1070,
+        1154,
+        480,
+        784
       ],
       "color": "#444",
       "flags": {}
     }
   ],
+  "definitions": null,
   "config": {},
   "extra": {
     "ue_links": [],
     "ds": {
-      "scale": 0.33,
+      "scale": 0.23,
       "offset": [
-        -5100,
-        -1830
+        368,
+        515
       ]
     },
     "links_added_by_ue": [],
@@ -4290,7 +3818,8 @@
     "VHS_latentpreview": false,
     "VHS_latentpreviewrate": 0,
     "VHS_MetadataImage": true,
-    "VHS_KeepIntermediate": true
+    "VHS_KeepIntermediate": true,
+    "reroutes": null
   },
   "extensions": {
     "seed_widgets": {
