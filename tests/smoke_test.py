@@ -119,7 +119,7 @@ class Graph:
 
 def check_registration(object_info, server):
     hades = sorted(k for k in object_info if k.startswith("HaDeSAnima"))
-    assert len(hades) == 28, f"expected 28 HaDeS nodes, got {len(hades)}: {hades}"
+    assert len(hades) == 29, f"expected 29 HaDeS nodes, got {len(hades)}: {hades}"
     assert "IMPORT FAILED" not in server.tail(400), server.tail()
     served = server.get("/extensions")
     missing = [f for f in WEB_FILES if not any(e.endswith(f"/{PACK_NAME}/{f}") for e in served)]
@@ -135,6 +135,7 @@ def check_basic(object_info, server):
     guard = g.add("HaDeSAnimaLatentPipelineGuard")
     g.add("HaDeSAnimaSuiteTelemetry", info_1=g.out(picker, 2), info_2=g.out(shield, 2), info_3=g.out(guard, 3))
     artist_view = g.add("PreviewAny", source=g.out(picker, 0))
+    image_saver = g.add("HaDeSAnimaImageSaver", images=g.out(shield), filename_prefix="hades_smoke/%model%")
     outputs = server.run(g.prompt)
 
     assert len(outputs[picker]["drawn"]) == 1, outputs[picker]
@@ -142,6 +143,7 @@ def check_basic(object_info, server):
     assert artist.startswith("(@ebifurya:1.2), @"), artist
     report = next(o["report"][0] for o in outputs.values() if "report" in o)
     assert "Artist & Character Picker" in report and "Corner Scribble Shield" in report, report[:400]
+    assert outputs[image_saver]["images"][0]["filename"].startswith("image_") and outputs[image_saver]["generation"] == [None], outputs[image_saver]
     print(f"[OK] basic graph: picker -> {artist!r}, shield, latent guard, telemetry")
 
 

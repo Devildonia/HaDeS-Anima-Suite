@@ -119,6 +119,9 @@ def _install_standalone_comfy_stubs():
     sys.modules["comfy.sample"] = comfy.sample
     sys.modules["comfy.samplers"] = comfy.samplers
     sys.modules["comfy.model_sampling"] = comfy.model_sampling
+    comfy.cli_args = types.ModuleType("comfy.cli_args")
+    comfy.cli_args.args = types.SimpleNamespace(disable_metadata=False)
+    sys.modules["comfy.cli_args"] = comfy.cli_args
     sys.modules["comfy.weight_adapter"] = comfy.weight_adapter
     sys.modules["comfy.patcher_extension"] = comfy.patcher_extension
 
@@ -1960,7 +1963,7 @@ def test_25_info_meta_contract():
                 assert keys == set(schema[node_id]), f"{cls.name}/{node_id}: keys {sorted(keys)} != schema {sorted(schema[node_id])}"
                 covered.add(cls.name)
                 seen_ids.add(node_id)
-    missing = node_classes - covered - {"HaDeSAnimaSuiteTelemetry", "HaDeSAnimaSamplerMetadata", "HaDeSAnimaPromptBoard"}
+    missing = node_classes - covered - {"HaDeSAnimaSuiteTelemetry", "HaDeSAnimaSamplerMetadata", "HaDeSAnimaPromptBoard", "HaDeSAnimaImageSaver"}
     assert not missing, f"Nodes without a HADES_META trailer: {sorted(missing)}"
     assert seen_ids == set(schema), f"Schema ids never emitted: {sorted(set(schema) - seen_ids)}"
 
@@ -2660,6 +2663,110 @@ def test_34_merge_math_and_atomic_saves():
     print("[OK] Test 34: TIES ties, zero weights, opposite SLERP, atomic saves and repeated merges verified")
 
 
+def test_39_image_saver():
+    import copy
+    import hashlib
+    import numpy as np
+    from PIL import Image
+    saver = hades.anima_image_saver_nodes
+    fp = saver.folder_paths
+    old = {name: getattr(fp, name, None) for name in ("get_full_path", "get_output_directory", "get_save_image_path")}
+    old_no_metadata = saver.args.disable_metadata
+    with tempfile.TemporaryDirectory() as tmp:
+        for name in ("base.safetensors", "other.safetensors", "style.safetensors", "turbo.safetensors", "off.safetensors"):
+            with open(os.path.join(tmp, name), "w") as f:
+                f.write(name)
+        fp.get_full_path = lambda folder, name: os.path.join(tmp, name) if folder != "checkpoints" and os.path.exists(os.path.join(tmp, name)) else None
+        fp.get_output_directory = lambda: tmp
+        fp.get_save_image_path = lambda prefix, out, w, h: (tmp, os.path.basename(prefix), 1, os.path.dirname(prefix), prefix)
+        saver.args.disable_metadata = False
+        try:
+            def node(cls, **inputs):
+                return {"class_type": cls, "inputs": inputs}
+
+            prompt = {
+                "1": node("HaDeSAnimaLoader", model_name="base.safetensors", clip_name="te.safetensors", vae_name="vae.safetensors"),
+                "2": node("HaDeSAnimaPredictiveMultiLoraLoader", model=["1", 0], clip=["1", 1], enable_all=True, lora_1="style.safetensors", on_1=True,
+                          strength_1=0.8, lora_2="off.safetensors", on_2=False, strength_2=1.0, lora_3="None", on_3=True, strength_3=1.0),
+                "3": node("HaDeSAnimaPromptStudio", clip=["2", 1], positive_prompt="as typed"),
+                "4": node("HaDeSAnimaTurbo", lora_name="turbo.safetensors", strength=1.0, enabled=True),
+                "5": node("HaDeSAnimaKSampler", model=["2", 0], positive=["3", 0], negative=["3", 1], steps=32, cfg=4.5, turbo=["4", 0]),
+                "6": node("HaDeSAnimaCornerScribbleShield", image=["5", 1]),
+                "9": node("HaDeSAnimaImageSaver", images=["6", 0]),
+            }
+
+            # The recording wrapper: same results, two hidden inputs, and only when ComfyUI passes the workflow
+            class Studio:
+                FUNCTION = "run"
+
+                @classmethod
+                def INPUT_TYPES(cls):
+                    return {"required": {"clip": ("CLIP",)}}
+
+                def run(self, clip):
+                    return ("cond", "cond", "as sampled", "bad hands", "info")
+
+            saver.record_outputs(Studio)
+            assert Studio.INPUT_TYPES() == {"required": {"clip": ("CLIP",)}, "hidden": {"hades_prompt": "PROMPT", "hades_node_id": "UNIQUE_ID"}}
+            assert Studio().recorded_run("clip")[2] == "as sampled" and not saver._RECORDS
+            assert Studio().recorded_run(clip="clip", hades_prompt=prompt, hades_node_id="3")[2] == "as sampled" and len(saver._RECORDS) == 1
+
+            def sampled(nid, graph, **meta):
+                values = {"width": 832, "height": 1216, "steps": 4, "cfg": 1.0, "flow_shift": 3.0, "sampler": "euler", "scheduler": "simple",
+                          "seed": 7, "denoise": 1.0, "turbo": "turbo.safetensors", "turbo_strength": 1.0, **meta}
+                saver._RECORDS[saver.node_signature(graph, nid, {})] = [None, None, hades.format_info("x", "ksampler", **values)]
+
+            sampled("5", prompt)
+            save = hades.HaDeSAnimaImageSaver().save_images
+            image = torch.linspace(0, 1, 2 * 8 * 6 * 3).reshape(2, 8, 6, 3)
+            workflow = {"workflow": {"nodes": []}}
+            result = save(image, "Anima/%model%_%seed%", True, True, True, prompt=prompt, extra_pnginfo=workflow, unique_id="9")
+            files = [i["filename"] for i in result["ui"]["images"]]
+            assert files == ["base_7_00001_.png", "base_7_00002_.png"] and result["ui"]["images"][0]["subfolder"] == "Anima"
+            with Image.open(os.path.join(tmp, files[1])) as png:
+                assert set(png.info) == {"parameters", "hades_anima", "prompt", "workflow"} and png.size == (6, 8)
+                text = png.info["parameters"]
+                assert (torch.from_numpy(np.array(png)) == (image[1] * 255).to(torch.uint8)).all()
+            assert text == result["result"][0]
+            sha = {n: hashlib.sha256(f"{n}.safetensors".encode()).hexdigest()[:10] for n in ("base", "style", "turbo")}
+            assert text.split("\n")[:2] == ["as sampled", "Negative prompt: bad hands"], text
+            for part in ("Steps: 4, Sampler: euler, Schedule type: simple, CFG scale: 1, Seed: 7, Size: 832x1216", f"Model hash: {sha['base']}, Model: base", "Shift: 3",
+                         f'Lora hashes: "style: {sha["style"]}, turbo: {sha["turbo"]}"', f'"lora:style": "{sha["style"]}"'):
+                assert part in text, (part, text)
+            assert "off" not in text and "Denoising" not in text
+
+            # What each switch leaves out, and a workflow changed since the run is not answered with old settings
+            save(image[:1], "plain", False, False, True, prompt=prompt, extra_pnginfo=workflow, unique_id="9")
+            with Image.open(os.path.join(tmp, "plain_00001_.png")) as png:
+                assert not png.info
+            edited = copy.deepcopy(prompt)
+            edited["3"]["inputs"]["positive_prompt"] = "edited"
+            assert saver.read_generation(edited, "9") is None
+
+            # A model merged in the workflow has no file to hash; text from core nodes; no sampler at all
+            merged = copy.deepcopy(prompt)
+            merged["7"] = node("UNETLoader", unet_name="other.safetensors")
+            merged["8"] = node("HaDeSAnimaModelBlockMerger", model1=["1", 0], model2=["7", 0])
+            merged["10"] = node("CLIPTextEncode", text="an apple", clip=["1", 1])
+            merged["11"] = node("ConditioningZeroOut", conditioning=["10", 0])
+            merged["2"]["inputs"]["model"] = ["8", 0]
+            merged["5"]["inputs"].update(positive=["10", 0], negative=["11", 0])
+            sampled("5", merged, denoise=0.4, turbo="", turbo_strength=0.0)
+            text = saver.format_parameters(saver.read_generation(merged, "9"), True)
+            assert text.startswith("an apple\nSteps: 4") and "Model: merge: base + other" in text and "Model hash" not in text and "Denoising strength: 0.4" in text, text
+            result = save(image[:1], "%model%_%seed%", True, True, True, prompt={"9": node("HaDeSAnimaImageSaver", images=["1", 0]), "1": node("LoadImage", image="x.png")}, unique_id="9")
+            assert result["result"] == ("",) and result["ui"]["generation"] == [None] and result["ui"]["images"][0]["filename"] == "image_00001_.png"
+
+            now = time.strptime("2026-12-23 09:05:07", "%Y-%m-%d %H:%M:%S")
+            assert saver.expand_filename("%date:yyyy-MM-dd%/%date:hh:mm:ss%_a", None, now) == "2026-12-23/09-05-07_a"
+        finally:
+            for name, value in old.items():
+                setattr(fp, name, value)
+            saver.args.disable_metadata = old_no_metadata
+            saver._RECORDS.clear()
+    print("[OK] Test 39: Anima Image Saver writes the settings really sampled, prompts, model and LoRAs, and what each switch leaves out")
+
+
 if __name__ == "__main__":
     test_1_dynamic_topology_and_diffusers_keys()
     test_2_qr_svd_accuracy_and_speed()
@@ -2699,4 +2806,5 @@ if __name__ == "__main__":
     test_36_all_in_one_loader()
     test_37_all_in_one_saver()
     test_38_turbo_lora()
-    print("\nALL 38 HADES ANIMA SUITE TEST SUITES PASSED!")
+    test_39_image_saver()
+    print("\nALL 39 HADES ANIMA SUITE TEST SUITES PASSED!")

@@ -1638,6 +1638,70 @@ export function setupArtistCharacterPickerUI(node) {
     finalizeHadesNode(node, 420);
 }
 
+export function setupImageSaverUI(node) {
+    applyNodeFrameStyle(node);
+    const findW = (name) => node.widgets?.find((w) => w.name === name);
+    const wFile = findW("filename_prefix");
+    const wMetadata = findW("write_metadata");
+    const wWorkflow = findW("embed_workflow");
+    const wHashes = findW("hashes");
+    [wFile, wMetadata, wWorkflow, wHashes].forEach(hideBackingWidget);
+
+    const TAG_W = 76;
+    let saved; // what the last run wrote; null when no Anima KSampler made the images
+
+    const status = () => {
+        if (!wMetadata.value) return [wWorkflow.value ? "WORKFLOW ONLY" : "IMAGE ONLY, NO DATA INSIDE", HADES_THEME.textSecondary];
+        if (saved === undefined) return ["PROMPT + SETTINGS + MODEL + LORAS", HADES_THEME.emerald];
+        if (saved === null) return ["NO ANIMA KSAMPLER: SETTINGS NOT SAVED", HADES_THEME.amber];
+        const loras = saved.loras ? `  |  ${saved.loras} LORA${saved.loras > 1 ? "S" : ""}` : "";
+        return [`SAVED: ${saved.steps} STEPS  |  CFG ${saved.cfg}  |  ${saved.sampler}${loras}`, HADES_THEME.emerald];
+    };
+
+    node.addCustomWidget(
+        createSpectralBannerWidget(node, {
+            title: "",
+            accentColor: HADES_THEME.emerald,
+            customHeight: 34,
+            drawCustomHUD(ctx, rect) {
+                const [text, color] = status();
+                ctx.font = "600 9px ui-monospace, Consolas, monospace";
+                ctx.textAlign = "left";
+                ctx.textBaseline = "middle";
+                ctx.fillStyle = color;
+                ctx.fillText(text, rect.x + 8, rect.y + rect.h / 2, rect.w - 16);
+            },
+        })
+    );
+    node.addCustomWidget(
+        createStyledTextRowWidget(node, wFile, {
+            tag: "OUTPUT",
+            color: HADES_THEME.cyan,
+            tagWidth: TAG_W,
+            suffix: ".png",
+            promptTitle: "Folder and name inside ComfyUI/output",
+        })
+    );
+    node.addCustomWidget(
+        createStyledToggleWidget(node, wMetadata, { tag: "METADATA", color: HADES_THEME.emerald, tagWidth: TAG_W, label: "Civitai / A1111", onText: "ON", offText: "OFF" })
+    );
+    node.addCustomWidget(
+        createStyledToggleWidget(node, wWorkflow, { tag: "WORKFLOW", color: HADES_THEME.blue, tagWidth: TAG_W, label: "Drop the image to open it", onText: "ON", offText: "OFF" })
+    );
+    node.addCustomWidget(
+        foldWhenAdvanced(node, createStyledToggleWidget(node, wHashes, { tag: "HASHES", color: HADES_THEME.cyan, tagWidth: TAG_W, label: "Link model and LoRAs", onText: "ON", offText: "OFF" }))
+    );
+    node.addCustomWidget(createAdvancedFoldRow(1));
+
+    const origOnExecuted = node.onExecuted;
+    node.onExecuted = function (output) {
+        origOnExecuted?.apply(this, arguments);
+        if (output?.generation) saved = output.generation[0];
+        this.setDirtyCanvas(true, true);
+    };
+    finalizeHadesNode(node, 390);
+}
+
 export const PIPELINE_NODE_DISPATCH = {
     HaDeSAnimaPromptStudio: setupPromptStudioUI,
     HaDeSAnimaPromptBoard: setupPromptBoardUI,
@@ -1646,5 +1710,6 @@ export const PIPELINE_NODE_DISPATCH = {
     HaDeSAnimaLatentPipelineGuard: setupLatentPipelineGuardUI,
     HaDeSAnimaUniversalLoraLoader: setupUniversalLoraLoaderUI,
     HaDeSAnimaCornerScribbleShield: setupCornerScribbleShieldUI,
+    HaDeSAnimaImageSaver: setupImageSaverUI,
     HaDeSAnimaSuiteTelemetry: setupSuiteTelemetryUI,
 };

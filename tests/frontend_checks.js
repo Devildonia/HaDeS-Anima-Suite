@@ -12,7 +12,7 @@ async (mode) => {
     LGraphCanvas.active_canvas = app.canvas;
 
     const types = Object.keys(LiteGraph.registered_node_types).filter((t) => t.startsWith("HaDeSAnima")).sort();
-    if (types.length !== 28) fail(`expected 28 HaDeS node types, got ${types.length}`);
+    if (types.length !== 29) fail(`expected 29 HaDeS node types, got ${types.length}`);
 
     const nodes = [];
     let x = 0;
@@ -277,6 +277,20 @@ async (mode) => {
         cfgRow.mouse({ type: "pointerdown", target: el }, [el.width - 22, 14], sampler);
         cfgRow.mouse({ type: "pointerup", target: el }, [el.width - 22, 14], sampler);
         if (cfg.value <= before) fail(`a click on + does nothing on a ${el.width} px row while another canvas shows it too`);
+    }
+
+    const imageSaver = LiteGraph.createNode("HaDeSAnimaImageSaver");
+    app.graph.add(imageSaver);
+    const saverBanner = () => {
+        const texts = [];
+        const ctx = document.createElement("canvas").getContext("2d");
+        ctx.fillText = (text) => texts.push(text);
+        imageSaver.widgets.find((w) => w.name.startsWith("hades_banner")).draw(ctx, imageSaver, 390, 0);
+        return texts.join("|");
+    };
+    for (const [output, text] of [[undefined, "PROMPT + SETTINGS"], [{ steps: 8, cfg: 3.5, sampler: "euler", seed: 1, loras: 2 }, "8 STEPS  |  CFG 3.5  |  euler  |  2 LORAS"], [null, "NO ANIMA KSAMPLER"]]) {
+        if (output !== undefined) imageSaver.onExecuted({ generation: [output] });
+        if (!saverBanner().includes(text)) fail(`Image Saver banner draws '${saverBanner()}', expected '${text}'`);
     }
 
     app.graph.clear();

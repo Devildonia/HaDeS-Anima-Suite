@@ -2345,6 +2345,10 @@ from .anima_loader_nodes import (
     validate_anima_te_state_dict,
     _inspect_and_validate_anima_vae_sd,
 )
+from .anima_image_saver_nodes import HaDeSAnimaImageSaver, record_outputs
+
+for _recorded in (HaDeSAnimaPromptStudio, HaDeSAnimaKSampler, HaDeSAnimaDualPassKSampler, HaDeSAnimaTriplePassKSampler):
+    record_outputs(_recorded)
 
 # ==============================================================================
 # HADES ANIMA MODEL SAVER - MULTI-FORMAT, NATIVE CONVROT INT8/INT4 & MODELSPEC HEADER
@@ -2708,6 +2712,7 @@ NODE_CLASS_MAPPINGS = {
     "HaDeSAnimaCLIPLoader": HaDeSAnimaCLIPLoader,
     "HaDeSAnimaVAELoader": HaDeSAnimaVAELoader,
     "HaDeSAnimaVAEDecode": HaDeSAnimaVAEDecode,
+    "HaDeSAnimaImageSaver": HaDeSAnimaImageSaver,
     "HaDeSAnimaSuiteTelemetry": HaDeSAnimaSuiteTelemetry,
 }
 
@@ -2739,6 +2744,7 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "HaDeSAnimaCLIPLoader": "Anima Text Encoder Loader",
     "HaDeSAnimaVAELoader": "Anima VAE Loader",
     "HaDeSAnimaVAEDecode": "Anima VAE Decode",
+    "HaDeSAnimaImageSaver": "Anima Image Saver",
     "HaDeSAnimaSuiteTelemetry": "Anima Suite Telemetry",
 }
 

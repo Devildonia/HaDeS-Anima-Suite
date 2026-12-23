@@ -8,6 +8,7 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- **Anima Image Saver** (node 29): saves PNG images with their prompt, settings, model and LoRAs in the A1111 format Civitai reads. The images are the only cable: the settings are read from the Anima nodes that made them, as they really ran.
 - **Anima Latent has a seed and a `seed` output:** connect it to every node with a `seed` input, so one value reproduces the whole image. It starts on `fixed`; saved workflows load as before.
 - **Anima Turbo LoRA** (node 28): few-step LoRAs in a node of their own. Connected to the Anima KSampler's new `turbo` input, it applies the LoRA and samples with the steps, CFG, sampler, scheduler and shift written in the file; the KSampler shows them greyed out. Switched off or bypassed, the KSampler goes back to its own settings.
 - **Anima Loader** (node 27): model, text encoder and VAE in one node. The list shows only the Anima models of `models/diffusion_models` and `models/checkpoints`. When the model file is an all-in-one, the rows it makes unnecessary are turned off, and a workflow with one runs without the separate files. The three separate loaders stay.

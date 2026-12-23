@@ -1,6 +1,6 @@
 # HaDeS Anima Suite v0.4.8
 
-28 ComfyUI nodes for the **Anima** model family (CircleStone Labs / Comfy Org: `MiniTrainDIT` DiT + `Qwen3-0.6B` text encoder + 6-layer `llm_adapter` + 16-channel Wan 2.1 VAE): loaders, block, multi-model (TIES / DARE / Model Stock / SLERP) and LoRA mergers, a LoRA extractor and resizer, per-block LoRA strength, a model saver, prompt and pipeline helpers (including a local artist / character catalog), three samplers with a metadata reader for image savers and a telemetry node, with a shared canvas UI.
+29 ComfyUI nodes for the **Anima** model family (CircleStone Labs / Comfy Org: `MiniTrainDIT` DiT + `Qwen3-0.6B` text encoder + 6-layer `llm_adapter` + 16-channel Wan 2.1 VAE): loaders, block, multi-model (TIES / DARE / Model Stock / SLERP) and LoRA mergers, a LoRA extractor and resizer, per-block LoRA strength, a model saver, prompt and pipeline helpers (including a local artist / character catalog), three samplers with a metadata reader for image savers and a telemetry node, with a shared canvas UI.
 
 Claims about what block groups, presets and schedulers do are measured with [`tools/anima_ablation.py`](tools/anima_ablation.py); results are in [`tools/ABLATION_RESULTS.md`](tools/ABLATION_RESULTS.md). Lettering, LoRA training, forgetting and turbo LoRA tests are in [`tools/RESULTS.md`](https://github.com/Devildonia/HaDeS-Anima-Suite/blob/main/tools/RESULTS.md).
 
@@ -51,7 +51,7 @@ HaDeS Anima Suite v0.4.8
 │   ├── 20. Anima LoRA Extractor
 │   ├── 21. Anima LoRA Block Weight
 │   └── 22. Anima LoRA Resize
-├── HaDeS/Anima Pipeline (8 Nodes)
+├── HaDeS/Anima Pipeline (9 Nodes)
 │   ├── 6. Anima Prompt Studio
 │   ├── 26. Anima Prompt Board
 │   ├── 23. Anima Artist & Character Picker
@@ -59,6 +59,7 @@ HaDeS Anima Suite v0.4.8
 │   ├── 8. Anima Latent
 │   ├── 9. Anima Universal LoRA Remapper
 │   ├── 10. Anima Corner Shield
+│   ├── 29. Anima Image Saver
 │   └── 18. Anima Suite Telemetry
 └── HaDeS/Anima Samplers (5 Nodes)
     ├── 11. Anima KSampler
@@ -255,6 +256,14 @@ No group isolates one attribute: each moves composition, structure, texture and 
   - `Aggressive Corner Fill (Forced)`: skips detection and always fills the corner boxes.
   - `Soft Corner Blur`: feathered local blur of the detected strokes. Softens marks but does not remove them (corner error unchanged).
 
+#### 29. `Anima Image Saver`
+- **Class:** `HaDeSAnimaImageSaver`
+- **Purpose:** saves PNG images with their prompt, negative prompt, steps, sampler, scheduler, CFG, seed, size, shift, model and LoRAs, in the A1111 `parameters` format that Civitai and most image browsers read.
+- **Use:** connect the images; there is nothing else to connect. The node follows the workflow up to the nearest Anima KSampler (single, Dual or Triple-Pass; the last two report pass 1) and writes what it really sampled with, after its profile, turbo LoRA or linked seed. The prompt is the one Prompt Studio wrote, or the text of a core text node.
+- **Name:** `%seed%`, `%model%`, `%steps%`, `%cfg%`, `%sampler%` and `%date:yyyy-MM-dd%` (also `hh`, `mm`, `ss`) can be used in `filename_prefix`, folders included.
+- **What goes in the file:** `write_metadata` writes the settings; `embed_workflow` writes the ComfyUI workflow, which also holds the prompt and file names. With both off the PNG holds no generation data. `hashes` (advanced) adds the SHA256 (AutoV2) of the model and LoRAs, which Civitai links them by; the first save of a session reads each file once, and nothing is looked up online.
+- **Limits:** a model merged in the workflow is named after its sources, without a hash. LoRAs are read from the Suite's nodes and the core loaders. With other samplers the image is saved without settings, and the node says so.
+
 ---
 
 ### Part C — Samplers (`HaDeS/Anima Samplers`)
@@ -338,7 +347,7 @@ The suite draws its own canvas widgets (`web/hades_widgets.js`): a neutral dark 
 
 ![Anima KSampler with the HaDeS widgets (left) and the standard ComfyUI widgets (right)](docs/images/ui_hades_vs_standard.webp)
 
-To use the plain ComfyUI inputs instead, open **Settings → HaDeS Anima Suite → Appearance** and enable `Use standard ComfyUI widgets on HaDeS nodes` (setting id `HaDeS.ClassicUI`). It applies immediately to all 28 nodes; a single node can also be switched from its right-click menu (**HaDeS Suite → Use standard ComfyUI widgets**).
+To use the plain ComfyUI inputs instead, open **Settings → HaDeS Anima Suite → Appearance** and enable `Use standard ComfyUI widgets on HaDeS nodes` (setting id `HaDeS.ClassicUI`). It applies immediately to all 29 nodes; a single node can also be switched from its right-click menu (**HaDeS Suite → Use standard ComfyUI widgets**).
 
 Both the classic LiteGraph canvas and the Vue node renderer (*Nodes 2.0*, `Comfy.VueNodes.Enabled`) are supported, including the classic-widget toggle.
 
@@ -384,10 +393,11 @@ Comfyui-HaDeS-Anima-BlockMerger/
 ├── __init__.py               # 34-band topology, Diffusers remapper, info contract, 5 mergers, Model Saver, LoRA Extractor, LoRA Block Weight, LoRA Resize
 ├── anima_pipeline_nodes.py   # Prompt Studio, Artist & Character Picker, NAG, Latent, LoRA Remapper, Corner Shield, Telemetry
 ├── anima_ksampler_nodes.py   # Single, Dual-Pass and Triple-Pass KSamplers, Sampler Metadata, Anima schedulers
+├── anima_image_saver_nodes.py # Image Saver and the record of what each node sampled
 ├── anima_loader_nodes.py     # Model / text encoder / VAE loaders and VAE Decode
 ├── web/
 │   ├── icon.png
-│   ├── hades_suite.js        # Extension entry point and settings (28 nodes)
+│   ├── hades_suite.js        # Extension entry point and settings (29 nodes)
 │   ├── data/                 # Local Danbooru tag catalog (artists, characters, series) for the picker
 │   ├── hades_widgets.js      # Shared canvas widgets, design tokens, Vue-node adapter
 │   ├── hades_mergers_ui.js   # Merger, LoRA, Saver, Extractor, Block Weight and Resize node UIs
@@ -431,7 +441,7 @@ python tests/smoke_test.py --comfy-dir /path/to/ComfyUI
 
 Add `--models --lora <an Anima LoRA>` to also merge, apply a LoRA, sample, extract a LoRA and save a ConvRot INT8 checkpoint with real Anima models (defaults: `anima-base-v1.0`, `anima-aesthetic-v1.1`, `qwen_3_06b_base`, `qwen_image_vae`; override with `--unet`, `--unet2`, `--clip`, `--vae`). Run it from the ComfyUI environment before a release.
 
-The frontend test opens that server in a headless browser and checks the HaDeS widgets on all 28 nodes, in the classic canvas and in Nodes 2.0: native widgets hidden, links dropped on a row reaching its input, sockets on their rows, the vanilla view complete and the dropdown filter box. It needs `pip install playwright`; CI runs it with Playwright's Chromium, locally `--channel msedge` or `--channel chrome` uses an installed browser:
+The frontend test opens that server in a headless browser and checks the HaDeS widgets on all 29 nodes, in the classic canvas and in Nodes 2.0: native widgets hidden, links dropped on a row reaching its input, sockets on their rows, the vanilla view complete and the dropdown filter box. It needs `pip install playwright`; CI runs it with Playwright's Chromium, locally `--channel msedge` or `--channel chrome` uses an installed browser:
 
 ```bash
 python tests/frontend_test.py --comfy-dir /path/to/ComfyUI --channel msedge
