@@ -634,9 +634,9 @@
     },
     {
       "id": 10,
-      "type": "PreviewImage",
+      "type": "HaDeSAnimaImageSaver",
       "pos": [
-        9434.79866341897,
+        9530,
         2672.0952635037206
       ],
       "size": [
@@ -648,7 +648,6 @@
       "mode": 0,
       "inputs": [
         {
-          "localized_name": "imagenes",
           "name": "images",
           "type": "IMAGE",
           "link": 23
@@ -656,22 +655,24 @@
       ],
       "outputs": [
         {
-          "localized_name": "images",
-          "name": "images",
-          "type": "IMAGE",
+          "name": "parameters",
+          "type": "STRING",
           "links": null
         }
       ],
       "properties": {
-        "cnr_id": "comfy-core",
-        "ver": "0.39.0",
-        "Node name for S&R": "PreviewImage",
-        "ue_properties": {
-          "widget_ue_connectable": {},
-          "input_ue_unconnectable": {},
-          "version": "7.8"
-        }
-      }
+        "cnr_id": "hades-anima-suite",
+        "aux_id": "Devildonia/HaDeS-Anima-Suite",
+        "Node name for S&R": "HaDeSAnimaImageSaver"
+      },
+      "widgets_values": [
+        "Anima/%model%_%seed%",
+        true,
+        true,
+        true
+      ],
+      "color": "#1f2228",
+      "bgcolor": "#17191e"
     },
     {
       "id": 15,
@@ -1446,7 +1447,7 @@
       "outputs": [],
       "properties": {},
       "widgets_values": [
-        "Anima Sampler Metadata reads the settings the KSampler actually used (profile applied) from its info output. Connect its outputs to an image-saver metadata node (e.g. Image Saver Metadata: seed_value, steps, cfg, sampler_name, scheduler_name, denoise). The previews here only show the values.\n\nThe Artist & Character Picker feeds Prompt Studio's artist / character inputs, which replace its inline ARTIST / CHAR fields (shown dimmed). Click a picker row to search; -/+ on each entry sets its prompt weight. AFTER RUN = randomize draws a new random artist each run."
+        "Anima Image Saver already writes the settings of the KSampler in the PNG: it needs no other cable.\n\nAnima Sampler Metadata gives those settings (profile applied) as separate outputs, for the image-saver metadata nodes of other packs (e.g. Image Saver Metadata: seed_value, steps, cfg, sampler_name, scheduler_name, denoise). The previews here only show the values.\n\nThe Artist & Character Picker feeds Prompt Studio's artist / character inputs, which replace its inline ARTIST / CHAR fields (shown dimmed). Click a picker row to search; -/+ on each entry sets its prompt weight. AFTER RUN = randomize draws a new random artist each run."
       ],
       "widgets_values_named": {
         "text": "Anima Sampler Metadata reads the settings the KSampler actually used (profile applied) from its info output. Connect its outputs to an image-saver metadata node (e.g. Image Saver Metadata: seed_value, steps, cfg, sampler_name, scheduler_name, denoise). The previews here only show the values.\n\nThe Artist & Character Picker feeds Prompt Studio's artist / character inputs, which replace its inline ARTIST / CHAR fields (shown dimmed). Click a picker row to search; -/+ on each entry sets its prompt weight. AFTER RUN = randomize draws a new random artist each run."

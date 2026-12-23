@@ -365,9 +365,9 @@
     },
     {
       "id": 10,
-      "type": "PreviewImage",
+      "type": "HaDeSAnimaImageSaver",
       "pos": [
-        9434.79866341897,
+        9530,
         2672.0952635037206
       ],
       "size": [
@@ -386,21 +386,24 @@
       ],
       "outputs": [
         {
-          "name": "images",
-          "type": "IMAGE",
+          "name": "parameters",
+          "type": "STRING",
           "links": null
         }
       ],
       "properties": {
-        "cnr_id": "comfy-core",
-        "ver": "0.39.0",
-        "Node name for S&R": "PreviewImage",
-        "ue_properties": {
-          "widget_ue_connectable": {},
-          "input_ue_unconnectable": {},
-          "version": "7.8"
-        }
-      }
+        "cnr_id": "hades-anima-suite",
+        "aux_id": "Devildonia/HaDeS-Anima-Suite",
+        "Node name for S&R": "HaDeSAnimaImageSaver"
+      },
+      "widgets_values": [
+        "Anima/%model%_%seed%",
+        true,
+        true,
+        true
+      ],
+      "color": "#1f2228",
+      "bgcolor": "#17191e"
     },
     {
       "id": 15,
