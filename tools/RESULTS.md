@@ -1,0 +1,236 @@
+# Lettering, styles and few-step LoRAs on Anima (2026-12-22 / 2026-12-23)
+
+Where Anima writes its text, whether it can learn to write better, what training makes it forget, and which blocks a turbo
+LoRA needs. Failed attempts are included. Block groups, schedulers, `flow_shift` and Corner Shield are in
+[`ABLATION_RESULTS.md`](ABLATION_RESULTS.md).
+
+**Contents:** [Setup](#setup) · [Where the text comes from](#where-the-text-comes-from) · [A 9B text encoder on Anima](#a-9b-text-encoder-on-anima)
+· [Text LoRAs](#text-loras) · [Learning words by repetition](#learning-words-by-repetition) · [What that LoRA forgets](#what-that-lora-forgets)
+· [Style separation](#style-separation) · [Turbo LoRAs: which blocks do the work](#turbo-loras-which-blocks-do-the-work)
+· [What Aesthetic v1.1 changed](#what-aesthetic-v11-changed) · [Smaller checks](#smaller-checks) · [Not measured](#not-measured)
+
+**How far to trust each part**
+
+| Result | Images behind it | Status |
+|---|---|---|
+| Text follows the T5 token ids, not the Qwen encoder | 72 | Clear effect |
+| Blocks 10-16 carry the lettering | 6 texts x 1 seed per block | Screen |
+| Second text LoRA does not generalise | 60 per model, texts fixed before training | Firm for that LoRA |
+| Anima learns words by repetition | 24 per group and checkpoint | Clear effect, one training run |
+| Turbo LoRAs work in blocks 16-27 | 6 prompts x 1 seed, three turbos | Screen; the three agree |
+
+## Setup
+
+- **Hardware:** one RTX 5090 (32 GB), Windows, ComfyUI in process with PyTorch attention.
+- **Files:** `anima-base-v1.0` (SHA256 `bd43b7cffe1ed1153d9c41e7beb2f18cb1273eafbaa3af3edd6a173dc90a006e`), text encoder
+  `qwen_3_06b_base`, VAE `qwen_image_vae`. "HaDeS v3.0" is an unreleased merge, so its results can be compared but not replicated.
+- **Sampling, unless stated:** 768 x 768, euler / normal, 18 steps, CFG 4.5, model shift.
+- **Prompt prefix:** `masterpiece, best quality, score_7, safe, `
+- **Negative:** `worst quality, low quality, score_1, score_2, score_3, artist name, nsfw, explicit`
+- **Reading:** `qwen3.5_9b_int8_convrot` reads each image without seeing the requested text ("Copy it exactly letter by letter, including
+  any misspelling"), greedy. "Exact" ignores case, punctuation and line breaks. The reader sometimes forgives a typo, so
+  small differences mean little.
+- **Similarity:** `difflib` ratio between the text read and the text asked (1 = equal).
+- **Image distance:** mean absolute RGB difference (0-1) after reducing both images to 48 x 48.
+- The scripts are not in this repository yet: they have fixed local paths and assume CUDA.
+
+## Where the text comes from
+
+Anima receives the prompt twice: the Qwen3-0.6B states and the T5 token ids, joined in the `llm_adapter`.
+
+**Swapping one path** (HaDeS v3.0, 8 texts x seeds 11 / 22 / 33). One path gets the prompt with another sign text:
+
+| What gets the other text | Similarity to the asked text |
+|---|---:|
+| Nothing | 0.78 |
+| The Qwen encoder | 0.80 |
+| The T5 ids | 0.24 (0.87 to the other text) |
+
+Anima writes what the T5 ids say. Changing the text encoder alone cannot fix its spelling. Through the T5 ids `ñ`, `í`, `ú`, `¿`,
+Japanese and `{ } < >` become `<unk>`, and line breaks are lost; `é`, `ó` and `ü` survive.
+
+**Skipping one block at a time** (HaDeS v3.0, 6 texts, 1 seed; mean similarity to the asked text, 1.00 with every block):
+
+| Block skipped | Similarity | Scene kept (of 6) |
+|---|---:|---:|
+| 0, 1, 12 | 0.16 | 0 |
+| 10 / 11 | 0.38 / 0.21 | 5 / 5 |
+| 13 / 14 / 15 / 16 | 0.16 / 0.18 / 0.20 / 0.37 | 5 / 5 / 6 / 6 |
+| 17 | 0.63 | 6 |
+| 2 / 8 / 9 / 23 | 0.75 / 0.80 / 0.81 / 0.79 | 6 |
+| 5 / 19 / 27 | 0.86 / 0.87 / 0.84 | 6 / 6 / 5 |
+| 3, 4, 6, 7, 18, 20-22, 24-26 | 0.96-1.00 | 6 |
+
+Without any one of blocks 10-16 the lettering is lost, while the scene mostly holds. Without 0, 1 or 12 the whole image breaks.
+
+## A 9B text encoder on Anima
+
+A linear translator (ridge regression, 386 prompts) from Qwen3.5-9B states to the Qwen3-0.6B states Anima expects:
+
+- **Fit:** R2 0.92 on held-out synthetic prompts, 0.82 on 8 real ones. The images are on par with the original encoder.
+- **Lettering** (HaDeS v3.0): 31 / 72 exact texts against 30 / 72 with the original. A tie, as the section above predicts.
+- **11 hard prompts** (counts, positions, who carries whom): 82 of 114 checks against 92. Worse; it swaps the order of colours.
+
+Not worth its size. The 4B adapter of Anima-3.8B on `anima-base-v1.0` was discarded too: a wrong prompt gave nearly the same image.
+
+## Text LoRAs
+
+Both on HaDeS v3.0, rank 16, `llm_adapter` + blocks 8-17.
+
+**First one** (325 images made by MOSS-Image, 1,200 steps, lr 2e-4). At strength 0.5: 38 / 72 exact against 27 for the model alone; at 1.0:
+19. The strength was chosen on those same texts. It pulls the model toward MOSS's flat, bright look (image distance on scenes
+without text 0.155 at 0.5).
+
+**Second one** (379 signs drawn by HaDeS itself, with the text repainted by a MOSS-Image finetune at denoise 0.7 and checked letter by letter; 96
+scenes without text where the LoRA is penalised for changing the model). At strength 1.0:
+
+| | Model alone | Second LoRA | First LoRA at 0.5 |
+|---|---:|---:|---:|
+| Development texts, exact of 48 | 19 | 32 | 27 |
+| **Final exam, exact of 60** (12 new texts x 5 seeds) | 10 | **12** | 14 |
+| Exam similarity | 0.867 | 0.862 | 0.911 |
+| Image distance without text | 0 | 0.031 | 0.155 |
+| Hard prompts, of 114 checks | 88 | 94 | 92 |
+
+- **It failed its purpose:** better on the development texts, no better on new ones (similarity -0.005, 95% interval -0.040 to 0.027).
+- The style brake worked: scenes without text barely change.
+- The remaining errors are spelling, and repeat across seeds: Jazz > Juzz, Canyon > Cannon, noon > neon.
+- Words that appeared at most twice in the training signs were not learnt (12 / 36 against 11 / 36).
+
+**Training stability.** lr 2e-4 without averaging went from 21 / 48 at 1,200 steps to 3 / 48 at 2,000, with repeated and extra
+text (3.8 extra words per image). Stable recipe, used from here on: AdamW, lr 1e-4 with warm-up and cosine decay, two accumulated batches of 2 (signs and
+scenes without text), LoRA weights averaged (EMA 0.995), gradient clip 0.15. On 72 images the best checkpoint of the stable run was
+step 1,000 (27 exact, against 18 at 500 and 19 at 1,500), picked after seeing the data.
+
+**ComfyUI detail:** the fused RMS norm + rotary embedding used by this model's self-attention (`rms_rope_split_half`) has no
+backward pass. The training script replaces it with plain torch operations (largest relative difference 0.7% in bf16).
+
+## Learning words by repetition
+
+On `anima-base-v1.0`. 12 words, 169 clean signs, 12-16 different signs per word, stable recipe, 1,000 steps in 20 minutes
+(1.19 s per step, 19.3 GB). The signs were drawn by HaDeS v3.0 and repaired as above. Test: "Hello {word}" on an enamel plate and
+"{word} House" on a paper lantern, seeds 31 and 32. Neither phrase nor object is in the training set.
+
+| Exact texts, of 24 | Base | 200 | 500 | 1,000 |
+|---|---:|---:|---:|---:|
+| **Unknown words, trained** (Jazz, Canyon, Plumber, Telescope, Astronaut, Orchestra) | 5 | 13 | 16 | **20** |
+| Unknown words, not trained (Bicycle, Peninsula, Professional, Tomorrow, Arctic, Daughter) | 5 | 11 | 8 | 11 |
+| Known words, trained (Copper, Lagoon, Turtle, Biscuit, Volcano, Grandma) | 22 | 20 | 23 | 23 |
+| Known words, not trained (Waffles, Private, Submarine, Collect, Hidden, Friday) | 22 | 22 | 19 | 17 |
+
+- **Anima learns to write a word it sees often enough.** The second text LoRA failed because it saw each word once or twice.
+- **It learns words more than spelling.** Untrained words gain some at 200 steps and then stop; "Peninsula" is wrong in every image at every step.
+- **Words it knew start to slip** after 500 steps (Hidden > Hidven, Private > Priyate): 22 to 17 of 24.
+- No extra text appears, and four scenes without text move 0.036 at 1,000 steps.
+- Four of the six words reach 4 / 4; Plumber and Orchestra stay at 2 / 4.
+
+At about 14 signs per word this suits a short vocabulary (shop signs, a brand name), not a general spelling fix.
+
+## What that LoRA forgets
+
+The 1,000-step LoRA at strength 1.0 on things that are not in its training signs: 6 characters, 4 media, 11 hard compositions and 10
+styles, two seeds each (124 images). The 9B answers yes / no questions about each image.
+
+| | `anima-base-v1.0` | With the LoRA |
+|---|---:|---:|
+| Characters, checks right of 32 | 30 | 30 |
+| Compositions, of 76 | 55 | 59 |
+| Media, of 8 | 6 | 4 |
+| Difference between styles | 0.179 | 0.176 |
+
+- **Almost nothing outside lettering is lost.** Images move 0.024-0.038 on average and the ten styles stay as far apart as before.
+- The two media checks lost are one pixel-art castle and one pencil sketch. By eye the base had already drawn both weakly (a painted castle, a
+  realistic cat), so this is the reader changing its mind on a near-identical image more than a lost medium.
+- What it does lose is other words, as the table above shows. Forgetting stays close to what is being trained.
+- The no-text half of the training (96 scenes, with 24 style tags, none of them among the ten styles) is meant to protect this; training without it was not tested.
+
+## Style separation
+
+10 style tags (five artist tags, 1990s retro, ukiyo-e, oil painting, flat colour, watercolor) on two scenes, two seeds. The number is the mean image distance between
+images that differ only in the style tag: lower means the styles look more alike.
+
+| Model | Difference between styles |
+|---|---:|
+| `anima-base-v1.0` | 0.180 |
+| HaDeS v1.0 / v2.0 / v3.0 | 0.154 / 0.154 / 0.154 |
+
+All the HaDeS merges lose part of the separation, already in the first one, and the 1990s look is gone in the three. By eye v3.0
+is also more uniform in portraits, which this number does not show. New training therefore starts from `anima-base-v1.0`.
+
+## Turbo LoRAs: which blocks do the work
+
+| Name here | File | Made for | Run at |
+|---|---|---|---|
+| bif | `sorryhyun/anima-turbo-bif`, `anima_turbo.safetensors` (`2d73a742...abe54`) | see its page | 4 steps |
+| einhorn8 | `Einhorn/Anima-Preview2-Turbo-LoRA`, `anima_preview2_turbo_8step.safetensors` (`fdb09f2f...9e887`) | Preview2 | 8 steps |
+| official | `circlestone-labs/Anima`, `anima-turbo-v1.2.safetensors` minus the base (`61399914...2be21`) | full model | 8 steps |
+
+All on `anima-base-v1.0`, euler / simple, CFG 1, 6 prompts (portrait, landscape, night scene, ukiyo-e, 1990s style, a sign), seed 3. Each row keeps only
+part of the turbo.
+
+**By eye**
+
+| Kept | bif | einhorn8 | official |
+|---|---|---|---|
+| Nothing | blurry | blurry | blurry |
+| Blocks 0-15 | blurry | blurry | blurry |
+| **Blocks 16-27** | clean | clean | clean |
+| **Blocks 20-27** | clean | clean | clean |
+| Blocks 24-27 | broken | soft | soft |
+| 16-27 without cross-attention | clean | clean | washed out |
+| The same cut to rank 2 | clean | blurry | not run |
+| The same cut to rank 16 | clean | clean, darker | hazy |
+| All but block 27 | not run | not run | clean |
+
+**Distance to the full turbo's image** (0 = the same image, 1 = as far as no turbo)
+
+| Kept | bif | einhorn8 | official |
+|---|---:|---:|---:|
+| Blocks 0-15 | 0.98 | 0.97 | 0.95 |
+| Blocks 8-27 | 0.54 | 0.19 | 0.58 |
+| Blocks 16-27 | 0.62 | 0.37 | 0.57 |
+| Blocks 20-27 | 0.69 | 0.44 | 0.60 |
+| 16-27 without cross-attention | 0.63 | 0.47 | 0.68 |
+
+- **The step reduction lives in the last blocks**, as MOSS-Image turbos do in layers 24-41 of 42
+  ([HaDeS MOSS Suite results](https://github.com/Devildonia/HaDeS-MOSS-Suite/blob/main/tools/RESULTS.md#few-step-loras)).
+- **Unlike MOSS, the cut does not give the full turbo's image:** composition changes, so the early blocks matter for the layout.
+- Whether cross-attention can be left out, and how low the rank can go, depends on the turbo. Cutting a trained LoRA to a rank is
+  not the same as training at that rank.
+- The sign ("Hidden Lagoon") is right in the full bif and official turbos and wrong in the full einhorn8; the 16-27 cut spells it right in
+  einhorn8 and the official one and wrong in bif. One image each.
+
+**The size of the weight change does not show where the effect is** (change per block, ‖ΔW‖ / ‖W‖):
+
+| Blocks | bif | einhorn8 | official |
+|---|---:|---:|---:|
+| 0 / 1 | 1.6 / 1.2% | 1.9 / 1.8% | 2.8 / 2.3% |
+| 8-15 | 0.6% | 1.2-1.5% | 1.3-1.5% |
+| 20-24 | 0.6-0.7% | 1.5-1.7% | 1.7-2.4% |
+| 25 / 26 / 27 | 0.7 / 0.7 / 0.7% | 1.7 / 1.5 / 2.2% | 2.9 / 3.8 / 12.1% |
+
+The two LoRAs are nearly flat, yet only their late blocks matter. The official turbo peaks at block 27, yet removing that block
+keeps the image clean. The three changes are unrelated (cosine similarity below 0.01), as is a third LoRA, rdbt
+(`anima_preview_rdbt_finetuned_cfg_distilled_v0.19b.safetensors`), which only trains blocks 6-27.
+
+## What Aesthetic v1.1 changed
+
+`anima-aesthetic-v1.1` (`3c186838...0c082`) minus the base: a small, even change of 0.46-0.67% per block, highest in 16-19.
+Cross-attention changes least (0.41%, against 0.61% in self-attention and 0.66% in the MLPs). It is not low rank: rank 16 holds 47% of the change in the MLPs and 39%
+in self-attention (blocks 4, 14, 22, 26). It is unrelated to turbo v1.2 (0.008). What each block does to the image is in
+[`ABLATION_RESULTS.md`](ABLATION_RESULTS.md#block-groups).
+
+## Smaller checks
+
+- **All-in-one file:** model + Qwen3-0.6B + VAE in one 5.63 GB checkpoint loads with ComfyUI's stock checkpoint loader and renders
+  pixel-identical images.
+- **Face detailer:** the MOSS Face Detailer of HaDeS MOSS Suite runs on Anima unmodified; its defaults do not suit it (20 steps, CFG 4.5 were used).
+- **Prompts Anima fails** (HaDeS v3.0): who carries whom (0 / 6), exact counts of cutlery and cups, phrases of four or more words.
+
+## Not measured
+
+- Other seeds, samplers and sizes for the turbo cuts; the official turbo at 12 steps.
+- Training a turbo in blocks 16-27 only. The table above cuts finished turbos.
+- Style separation of the turbos and of Aesthetic v1.1.
+- Feeding the quoted text letter by letter instead of as whole-word T5 tokens.
+- A second training run of the 12-word test, or more words.
