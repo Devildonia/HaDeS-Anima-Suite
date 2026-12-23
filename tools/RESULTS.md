@@ -239,8 +239,11 @@ Qwen3-0.6B only. Models: `anima-base-v1.0`, `Anima-2.9B-preview-v1` (`0b3020d1..
 | Realistic style | 0.32 | 0.23 |
 
 - On the old numbers the turbo renders blurry (sharpness 9.1, against 21.5 moved) and the styles hardly show.
-- Moved, the styles show but weaker than on Anima: the pixel art LoRA keeps its palette and drawing and loses the visible pixels. Higher strengths
-  and copying the LoRA onto the inserted blocks were not tried.
+- Moved, the styles show but weaker than on Anima: the pixel art LoRA keeps its palette and drawing and loses the visible pixels.
+- **Copying the LoRA onto the 24 inserted blocks does not help.** Each inserted block got the LoRA of the block it was copied from, at 0.5 and
+  at 1.0: the images barely change and "same change" moves by 0.03 at most, up or down. The suite leaves those blocks alone.
+- **Strength 1.5 helps some LoRAs:** pixel art goes from 0.41 to 0.79 and its pixels come back; the comic style stays at 0.75 with stronger ink.
+  The realistic and semi-realistic ones get softer and worse (0.24 and 0.23), and the turbo overcooks, so keep it at 1.0.
 
 ## Smaller checks
 
