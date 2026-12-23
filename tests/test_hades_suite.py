@@ -2408,6 +2408,54 @@ def test_33_cross_depth_28_40():
     print("[OK] Test 33: 28 <-> 40 block alignment (mergers, multi-merger, LoRAs, sliders, unknown depths) verified")
 
 
+def test_37_all_in_one_saver():
+    """A connected text encoder / VAE is written inside the file, with the keys the Anima Loader and ComfyUI read."""
+    from safetensors import safe_open
+
+    dummy = DummyModelPatcher({
+        "diffusion_model.blocks.0.self_attn.q_proj.weight": torch.randn(64, 64),
+        "diffusion_model.llm_adapter.blocks.0.mlp.0.weight": torch.randn(32, 32),
+    })
+
+    def state_dict_for_saving(unet_sd, clip_sd=None, vae_sd=None):  # as comfy.model_base.BaseModel does for Anima
+        parts = (("model.diffusion_model.", unet_sd), ("cond_stage_model.", clip_sd), ("first_stage_model.", vae_sd))
+        return {prefix + k: v for prefix, sd in parts for k, v in (sd or {}).items()}
+
+    dummy.model.state_dict_for_saving = state_dict_for_saving
+    clip_key = "qwen3_06b.transformer.model.layers.0.input_layernorm.weight"
+    clip = types.SimpleNamespace(load_model=lambda: None, tokenizer_metadata={}, state_dict_for_saving=lambda: {clip_key: torch.ones(8)})
+    vae = types.SimpleNamespace(get_sd=lambda: {"decoder.middle.0.residual.0.gamma": torch.ones(4, 1, 1, 1), "decoder.head.0.gamma": torch.ones(4, 1, 1, 1)})
+
+    orig_load, orig_path = comfy.model_management.load_models_gpu, hades.folder_paths.get_save_image_path
+    prefixes = []
+    with tempfile.TemporaryDirectory() as tmp:
+        comfy.model_management.load_models_gpu = lambda models, **kw: None
+        hades.folder_paths.get_save_image_path = lambda prefix, _: (prefixes.append(prefix), (tmp, f"m{len(prefixes)}", 1, "", prefix))[1]
+        try:
+            save = hades.HaDeSAnimaModelSaver().save_anima_model
+            _, path, info = save(dummy, "diffusion_models/x", save_format="Diffusers (HuggingFace / Trainer)", clip=clip, vae=vae)["result"]
+            with safe_open(path, framework="pt") as f:
+                model_sd, clip_sd, vae_sd = hades.split_anima_checkpoint({k: f.get_tensor(k) for k in f.keys()})
+                assert f.metadata()["hades/included"] == "clip, vae"
+            assert "model.diffusion_model.blocks.0.self_attn.q_proj.weight" in model_sd, list(model_sd)
+            assert list(clip_sd) == ["model.layers.0.input_layernorm.weight"] and len(vae_sd) == 2
+            assert clip_sd["model.layers.0.input_layernorm.weight"].dtype == torch.bfloat16
+            assert hades.parse_info_meta(info)["included"] == ["clip", "vae"]
+            _, path, info = save(dummy, "diffusion_models/x")["result"]
+            with safe_open(path, framework="pt") as f:
+                assert "blocks.0.self_attn.q_proj.weight" in f.keys(), "a model alone keeps its bare keys"
+            assert prefixes == ["checkpoints/x", "diffusion_models/x"], prefixes
+            clip.state_dict_for_saving = lambda: {"clip_l.transformer.x.weight": torch.ones(8)}
+            try:
+                save(dummy, "x", clip=clip)
+                raise AssertionError("a text encoder that is not Anima's must be rejected")
+            except ValueError as e:
+                assert "not Anima's" in str(e)
+        finally:
+            comfy.model_management.load_models_gpu, hades.folder_paths.get_save_image_path = orig_load, orig_path
+    print("[OK] Test 37: Anima Model Saver writes all-in-one files (keys, folder, dtype, metadata) and rejects other text encoders")
+
+
 def test_36_all_in_one_loader():
     """The Anima Loader reads what a file holds from its header, and splits an all-in-one file into its three parts."""
     import json
@@ -2551,4 +2599,5 @@ if __name__ == "__main__":
     test_34_merge_math_and_atomic_saves()
     test_35_prompt_board()
     test_36_all_in_one_loader()
-    print("\nALL 36 HADES ANIMA SUITE TEST SUITES PASSED!")
+    test_37_all_in_one_saver()
+    print("\nALL 37 HADES ANIMA SUITE TEST SUITES PASSED!")

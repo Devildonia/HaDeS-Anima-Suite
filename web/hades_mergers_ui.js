@@ -13,6 +13,8 @@ import {
     createStyledTextRowWidget,
     createStyledToggleWidget,
     createSlotRowWidget,
+    createAdvancedFoldRow,
+    foldWhenAdvanced,
     finalizeHadesNode,
 } from "./hades_widgets.js";
 
@@ -1047,6 +1049,15 @@ export function setupCLIPBlockMergerUI(node) {
     finalizeHadesNode(node, 430);
 }
 
+// Saver precision: label, measured size in GB of anima-base-v1.0 (28 blocks), text of the option
+const SAVER_SIZES = [
+    ["BF16", 3.89, "bfloat16"],
+    ["FP8", 2.11, "fp8"],
+    ["INT8", 2.26, "convrot_int8"],
+    ["INT4", 1.43, "convrot_int4"],
+    ["FP32", 7.78, "float32"],
+];
+
 export function setupModelSaverUI(node) {
     applyNodeFrameStyle(node);
     const findW = (name) => node.widgets?.find((w) => w.name === name);
@@ -1062,18 +1073,19 @@ export function setupModelSaverUI(node) {
     [wFile, wFormat, wPrecision, wAdapter, wMetadata, wAuthor, wTitle].forEach(hideBackingWidget);
 
     const TAG_W = 76;
+    const includedParts = () => ["clip", "vae"].filter((name) => node.inputs?.find((i) => i.name === name)?.link != null);
 
     // Spectral Banner Widget with HUD and Quick Action Presets
     node.addCustomWidget(
         createSpectralBannerWidget(node, {
             title: "",
             accentColor: HADES_THEME.emerald,
-            customHeight: 68,
+            customHeight: 52,
             actions: [
                 {
                     label: "BF16 Master",
                     isActive: () => wPrecision?.value === "bfloat16 (Original Master)",
-                    tooltip: `<strong>Master Precision (BF16)</strong><br>Saves in full unquantized bfloat16 master format with complete numeric fidelity (~4.8 GB).`,
+                    tooltip: `<strong>Master Precision (BF16)</strong><br>Saves in full unquantized bfloat16 master format with complete numeric fidelity (~3.9 GB).`,
                     onClick: () => {
                         setWidgetValue(wPrecision, "bfloat16 (Original Master)", node);
                     },
@@ -1104,87 +1116,21 @@ export function setupModelSaverUI(node) {
                 },
             ],
             drawCustomHUD(ctx, rect) {
-                const isDiffusers = String(wFormat?.value || "").includes("Diffusers");
                 const prec = String(wPrecision?.value || "bfloat16");
-                const isFp8 = prec.includes("fp8");
-                const hasMeta = wMetadata ? Boolean(wMetadata.value) : true;
-                const adapterMode = String(wAdapter?.value || "Embed");
+                const parts = includedParts();
+                const [label, modelSize] = SAVER_SIZES.find(([, , key]) => prec.includes(key)) ?? SAVER_SIZES[0];
+                const scale = prec.includes("float32") ? 2 : 1;
+                const size = modelSize + scale * ((parts.includes("clip") ? 1.11 : 0) + (parts.includes("vae") ? 0.24 : 0));
 
-                const isNarrow = rect.w < 350;
-                const maxRowW = Math.max(60, rect.w - 16);
-
-                ctx.font = isNarrow ? "600 8.5px ui-monospace, Consolas, monospace" : "600 9px ui-monospace, Consolas, monospace";
+                ctx.font = "600 9px ui-monospace, Consolas, monospace";
                 ctx.textBaseline = "middle";
-
-                const badgeY = rect.y + 11;
-
-                // --- Row 1: Format & Precision ---
-                let fmtText = isDiffusers
-                    ? (isNarrow ? "DIFFUSERS (HF)" : "FORMAT: DIFFUSERS (HF)")
-                    : (isNarrow ? "COMFY NATIVE" : "FORMAT: COMFY NATIVE (DIT)");
-
-                let precLabel = "BF16 (~4.8GB)";
-                let precColor = HADES_THEME.cyan;
-                if (prec.includes("convrot_int8")) {
-                    precLabel = isNarrow ? "CR-INT8 (~2.3GB)" : "CONVROT INT8 (~2.3GB)";
-                    precColor = HADES_THEME.emerald;
-                } else if (prec.includes("convrot_int4")) {
-                    precLabel = isNarrow ? "CR-INT4 (~1.4GB)" : "CONVROT INT4 (~1.4GB)";
-                    precColor = HADES_THEME.amber;
-                } else if (prec.includes("float32")) {
-                    precLabel = "FP32 (~9.6GB)";
-                    precColor = HADES_THEME.amber;
-                } else if (isFp8) {
-                    precLabel = isNarrow ? "FP8 (~2.6GB)" : "FP8 E4M3 (~2.6GB)";
-                    precColor = HADES_THEME.blue;
-                } else if (isNarrow) {
-                    precLabel = "BF16 (~4.8GB)";
-                }
-
-                // Prevent Row 1 horizontal overlap on very small widths
-                if (ctx.measureText(fmtText).width + ctx.measureText(precLabel).width > maxRowW) {
-                    fmtText = isDiffusers ? "DIFFUSERS" : "COMFY DIT";
-                    precLabel = prec.includes("convrot_int8") ? "INT8" : (prec.includes("convrot_int4") ? "INT4" : (prec.includes("float32") ? "FP32" : (isFp8 ? "FP8" : "BF16")));
-                }
-                if (ctx.measureText(fmtText).width + ctx.measureText(precLabel).width > maxRowW) {
-                    fmtText = isDiffusers ? "DIFF" : "DIT";
-                }
-
                 ctx.textAlign = "left";
-                ctx.fillStyle = isDiffusers ? HADES_THEME.purple : HADES_THEME.emerald;
-                ctx.fillText(fmtText, rect.x + 8, badgeY);
-
+                ctx.fillStyle = parts.length ? HADES_THEME.emerald : HADES_THEME.textSecondary;
+                const names = ["MODEL", ...(parts.includes("clip") ? ["TEXT ENCODER"] : []), ...(parts.includes("vae") ? ["VAE"] : [])];
+                ctx.fillText(names.length > 1 ? names.join(" + ") : "MODEL ONLY", rect.x + 8, rect.y + rect.h / 2);
                 ctx.textAlign = "right";
-                ctx.fillStyle = precColor;
-                ctx.fillText(precLabel, rect.x + rect.w - 8, badgeY);
-
-                // --- Row 2: Bridge Status & Metadata ---
-                const subY = rect.y + 25;
-
-                let bridgeStr = "BRIDGE: EMBEDDED";
-                if (adapterMode.includes("Strip")) {
-                    bridgeStr = isNarrow ? "BRIDGE: STRIP" : "BRIDGE: STRIPPED (PURE DIT)";
-                } else if (adapterMode.includes("Separate")) {
-                    bridgeStr = isNarrow ? "BRIDGE: EXPORT" : "BRIDGE: EXPORT SEPARATE";
-                }
-
-                let metaStr = hasMeta
-                    ? (isNarrow ? "META: ACTIVE" : "METADATA: MODELSPEC ACTIVE")
-                    : (isNarrow ? "META: OFF" : "METADATA: BARE TENSORS (OFF)");
-
-                // Prevent Row 2 horizontal overlap on very small widths
-                if (ctx.measureText(bridgeStr).width + ctx.measureText(metaStr).width > maxRowW) {
-                    bridgeStr = adapterMode.includes("Strip") ? "STRIP" : (adapterMode.includes("Separate") ? "EXPORT" : "EMBED");
-                    metaStr = hasMeta ? "META: ON" : "META: OFF";
-                }
-
-                ctx.textAlign = "left";
-                ctx.fillStyle = HADES_THEME.textMuted;
-                ctx.fillText(bridgeStr, rect.x + 8, subY);
-
-                ctx.textAlign = "right";
-                ctx.fillStyle = hasMeta ? HADES_THEME.cyan : HADES_THEME.textMuted;
-                ctx.fillText(metaStr, rect.x + rect.w - 8, subY);
+                ctx.fillStyle = HADES_THEME.cyan;
+                ctx.fillText(`${label} ~${size.toFixed(1)} GB`, rect.x + rect.w - 8, rect.y + rect.h / 2);
             },
         })
     );
@@ -1207,6 +1153,8 @@ export function setupModelSaverUI(node) {
         node.addCustomWidget(
             createStyledComboWidget(node, wFormat, {
                 tag: "FORMAT",
+                isDisabled: () => includedParts().length > 0,
+                disabledText: "ComfyUI checkpoint (all-in-one)",
                 tagColor: HADES_THEME.purple,
                 tagWidth: TAG_W,
                 label: "",
@@ -1222,26 +1170,26 @@ export function setupModelSaverUI(node) {
                 tagColor: HADES_THEME.emerald,
                 tagWidth: TAG_W,
                 label: "",
-                tooltip: `<strong>Precision & Quantization Engine</strong><br>• <strong>bfloat16:</strong> Full master fidelity (~4.8 GB).<br>• <strong>fp8_e4m3fn:</strong> ComfyUI native float8 on linear weights (~2.6 GB).<br>• <strong>convrot_int8:</strong> Native ComfyUI ConvRot INT8 on DiT block linears (~2.3 GB).<br>• <strong>convrot_int4:</strong> Native ComfyUI ConvRot W4A4 (~1.4 GB, lossier).<br>• <strong>float32:</strong> Uncompressed.`,
+                tooltip: `<strong>Precision & Quantization Engine</strong><br>• <strong>bfloat16:</strong> Full master fidelity (~3.9 GB).<br>• <strong>fp8_e4m3fn:</strong> ComfyUI native float8 on linear weights (~2.1 GB).<br>• <strong>convrot_int8:</strong> Native ComfyUI ConvRot INT8 on DiT block linears (~2.3 GB).<br>• <strong>convrot_int4:</strong> Native ComfyUI ConvRot W4A4 (~1.4 GB, lossier).<br>• <strong>float32:</strong> Uncompressed.`,
             })
         );
     }
 
     if (wAdapter) {
         node.addCustomWidget(
-            createStyledComboWidget(node, wAdapter, {
+            foldWhenAdvanced(node, createStyledComboWidget(node, wAdapter, {
                 tag: "BRIDGE",
                 tagColor: HADES_THEME.blue,
                 tagWidth: TAG_W,
                 label: "",
                 tooltip: `<strong>AnimaTextConditioner (llm_adapter) Handling</strong><br>• <strong>Embed:</strong> Keeps full 6-layer bridge in the checkpoint.<br>• <strong>Strip:</strong> Drops bridge weights for pure DiT.<br>• <strong>Export Separately:</strong> Saves companion _adapter.safetensors.`,
-            })
+            }))
         );
     }
 
     if (wMetadata) {
         node.addCustomWidget(
-            createStyledToggleWidget(node, wMetadata, {
+            foldWhenAdvanced(node, createStyledToggleWidget(node, wMetadata, {
                 tag: "METADATA",
                 color: HADES_THEME.cyan,
                 tagWidth: TAG_W,
@@ -1249,36 +1197,43 @@ export function setupModelSaverUI(node) {
                 onText: "ACTIVE",
                 offText: "DISABLED",
                 tooltip: `<strong>Safetensors Metadata Injection</strong><br>When active, injects modelspec.architecture ("anima/mini_train_dit"), topology (28L/40L/52L), and author details into the JSON header. Turn OFF for bare unlabelled tensors.`,
-            })
+            }))
         );
     }
 
     if (wAuthor) {
         node.addCustomWidget(
-            createStyledTextRowWidget(node, wAuthor, {
+            foldWhenAdvanced(node, createStyledTextRowWidget(node, wAuthor, {
                 tag: "AUTHOR",
                 color: HADES_THEME.purple,
                 tagWidth: TAG_W,
                 promptTitle: "Enter Author / Creator Name",
                 emptyPlaceholder: "HaDeS",
                 tooltip: `<strong>Model Author / Creator</strong><br>Embedded into modelspec.author in the safetensors header.`,
-            })
+            }))
         );
     }
 
     if (wTitle) {
         node.addCustomWidget(
-            createStyledTextRowWidget(node, wTitle, {
+            foldWhenAdvanced(node, createStyledTextRowWidget(node, wTitle, {
                 tag: "TITLE",
                 color: HADES_THEME.amber,
                 tagWidth: TAG_W,
                 promptTitle: "Enter Custom Model Display Title",
                 emptyPlaceholder: "Leave empty to use filename",
                 tooltip: `<strong>Model Display Title</strong><br>Embedded into modelspec.title in the safetensors header.`,
-            })
+            }))
         );
     }
 
+    node.addCustomWidget(createAdvancedFoldRow(4));
+
+    const origOnConnectionsChange = node.onConnectionsChange;
+    node.onConnectionsChange = function () {
+        origOnConnectionsChange?.apply(this, arguments);
+        this.setDirtyCanvas(true, true);
+    };
     finalizeHadesNode(node, 390);
 }
 

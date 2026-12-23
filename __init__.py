@@ -42,7 +42,7 @@ HADES_META_SCHEMA = {
     "lora_resize": ("saved_path", "rank", "layers", "energy_kept", "size_mb"),
     "artist_picker": ("artists", "character", "series", "random_artists"),
     "clip_merger": ("n_layers", "modified_tensors"),
-    "model_saver": ("saved_path", "format", "precision", "topology"),
+    "model_saver": ("saved_path", "format", "precision", "topology", "included"),
     "prompt_studio": ("variant", "tag_count", "stripped_tags"),
     "nag": ("active", "scale", "alpha", "tau", "start", "end"),
     "latent": ("width", "height", "batch", "seed"),
@@ -2422,6 +2422,12 @@ _CONVROT_PRECISIONS = {
 }
 
 
+def _part_to_cpu(tensor, dtype):
+    """A text encoder / VAE tensor for an all-in-one file: patches baked in, quantized layers and integers as they are."""
+    keep = isinstance(tensor, comfy.model_patcher.LazyCastingParamPiece) or not torch.is_floating_point(tensor)
+    return tensor.to("cpu").contiguous() if keep else tensor.to("cpu").to(dtype).contiguous()
+
+
 class HaDeSAnimaModelSaver:
     """
     Node 19: HaDeS Anima Model Saver (Multi-Format, Native ConvRot INT8/INT4 & ModelSpec Header).
@@ -2462,22 +2468,28 @@ class HaDeSAnimaModelSaver:
                     "Strip (Pure DiT)",
                     "Export Adapter Separately",
                 ], {
+                    "advanced": True,
                     "tooltip": "Handling of Anima's 6-layer text conditioner bridge. Embed in Checkpoint creates standard standalone file; Strip removes it; Export Separately writes a companion _adapter.safetensors."
                 }),
                 "include_metadata": ("BOOLEAN", {
+                    "advanced": True,
                     "default": True,
                     "tooltip": "Inject ModelSpec architecture, topology, and merge recipe into safetensors header. Turn OFF to output completely bare safetensors."
                 }),
             },
             "optional": {
                 "custom_author": ("STRING", {
+                    "advanced": True,
                     "default": "HaDeS",
                     "tooltip": "Optional author or creator name embedded in safetensors metadata."
                 }),
                 "custom_model_title": ("STRING", {
+                    "advanced": True,
                     "default": "",
                     "tooltip": "Optional model display title embedded in safetensors metadata."
                 }),
+                "clip": ("CLIP", {"tooltip": "Optional. Connected, the text encoder is saved inside the file (all-in-one)."}),
+                "vae": ("VAE", {"tooltip": "Optional. Connected, the VAE is saved inside the file (all-in-one)."}),
             }
         }
 
@@ -2497,7 +2509,15 @@ class HaDeSAnimaModelSaver:
         include_metadata: bool = True,
         custom_author: str = "HaDeS",
         custom_model_title: str = "",
+        clip=None,
+        vae=None,
     ):
+        included = [part for part, value in (("clip", clip), ("vae", vae)) if value is not None]
+        if included:
+            # An all-in-one file is a ComfyUI checkpoint: that key layout, and the folder the checkpoint loaders read
+            save_format = "Native ComfyUI (MiniTrainDIT)"
+            filename_prefix = re.sub(r"^diffusion_models(?=[\\/])", "checkpoints", filename_prefix)
+
         output_dir = folder_paths.get_output_directory()
         full_output_folder, filename, counter, subfolder, filename_prefix_ = folder_paths.get_save_image_path(
             filename_prefix, output_dir
@@ -2507,7 +2527,17 @@ class HaDeSAnimaModelSaver:
 
         # Same path as comfy.sd.save_checkpoint: with dynamic VRAM the merge/LoRA patches are applied at cast
         # time and never live in the raw state_dict, so weights must go through the lazy patching casters.
-        comfy.model_management.load_models_gpu([model])
+        comfy.model_management.load_models_gpu([model] if clip is None else [model, clip.load_model()])
+        store_dtype = torch.float32 if "float32" in precision else torch.bfloat16
+        clip_sd, vae_sd = None, None
+        if clip is not None:
+            clip_sd = {k: _part_to_cpu(v, store_dtype) for k, v in clip.state_dict_for_saving().items()}
+            if not any(k.startswith("qwen3_06b.transformer.") for k in clip_sd):
+                raise ValueError("HaDeS Anima Model Saver: the connected text encoder is not Anima's (qwen_3_06b_base.safetensors).")
+        if vae is not None:
+            vae_sd = {k: _part_to_cpu(v, store_dtype) for k, v in vae.get_sd().items()}
+            _inspect_and_validate_anima_vae_sd(vae_sd, "the connected VAE")
+
         lazy_sd = model.model_state_dict_for_saving(model.model.diffusion_model, "diffusion_model.")
 
         sd = {}
@@ -2603,9 +2633,14 @@ class HaDeSAnimaModelSaver:
                 "hades/precision": precision,
                 "hades/format": save_format,
                 "hades/llm_adapter_mode": llm_adapter_mode,
+                "hades/included": ", ".join(included) or "model only",
                 "hades/timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
             }
 
+        if included:
+            final_sd = model.model.state_dict_for_saving(final_sd, clip_sd, vae_sd)
+            if clip is not None:
+                metadata.update(clip.tokenizer_metadata)
         write_atomic(out_filepath, lambda tmp: comfy.utils.save_torch_file(final_sd, tmp, metadata=metadata))
 
         if adapter_path and adapter_sd:
@@ -2628,8 +2663,9 @@ class HaDeSAnimaModelSaver:
         info_out = format_info(
             f"HaDeS Anima Model Saver | File: {os.path.basename(out_filepath)} | "
             f"Format: {save_format} | Precision: {precision} | Size: {size_display} | "
-            f"Topo: {topology_str} | {adapter_msg} | Meta: {meta_status}",
-            "model_saver", saved_path=out_filepath, format=save_format, precision=precision, topology=topology_str,
+            f"Topo: {topology_str} | {adapter_msg} | Meta: {meta_status} | "
+            f"Included: {', '.join(['model', *included])}",
+            "model_saver", saved_path=out_filepath, format=save_format, precision=precision, topology=topology_str, included=included,
         )
 
         return {

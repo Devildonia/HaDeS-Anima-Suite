@@ -181,6 +181,20 @@ async (mode) => {
     }
     spec.included = saved;
 
+    // Anima Model Saver: a connected text encoder or VAE makes the file an all-in-one, whose layout is fixed
+    const saver = LiteGraph.createNode("HaDeSAnimaModelSaver");
+    app.graph.add(saver);
+    const formatRow = () => {
+        const texts = [];
+        const ctx = document.createElement("canvas").getContext("2d");
+        ctx.fillText = (text) => texts.push(text);
+        saver.widgets.find((w) => w.name === "hades_combo_save_format").draw(ctx, saver, 420, 0);
+        return texts.join("|");
+    };
+    if (formatRow().includes("all-in-one")) fail("Model Saver: the format row is off with nothing connected");
+    loader.connect(1, saver, "clip");
+    if (!formatRow().includes("all-in-one")) fail(`Model Saver: with a text encoder the format row draws '${formatRow()}'`);
+
     // Advanced rows: folded until asked for
     const advanced = studio.widgets.filter((w) => w.options?.advanced && !w._isHadesBacking);
     if (advanced.length !== 4) fail(`Prompt Studio has ${advanced.length} advanced rows, not 4`);

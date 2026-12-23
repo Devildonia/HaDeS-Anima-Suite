@@ -156,7 +156,9 @@ No group isolates one attribute: each moves composition, structure, texture and 
   - `save_format`: `Native ComfyUI (MiniTrainDIT)` or `Diffusers (HuggingFace / Trainer)`.
   - `precision`: `bfloat16 (Original Master)`, `fp8_e4m3fn (ComfyUI Native FP8)`, `convrot_int8 (Hadamard Rotated INT8)`, `convrot_int4 (Hadamard Rotated INT4)`, `float32 (Uncompressed)`. ConvRot uses ComfyUI's own `comfy.quant_ops` layouts (`int8_tensorwise` + convrot, `convrot_w4a4`) on the DiT block linears, with per-layer `comfy_quant` configs.
   - `llm_adapter_mode`: `Embed in Checkpoint (Full)`, `Strip (Pure DiT)`, `Export Adapter Separately` (bare `llm_adapter` keys, as `external_llm_adapter` expects).
-  - `include_metadata`, `custom_author`, `custom_model_title`: SAI ModelSpec metadata.
+  - `include_metadata`, `custom_author`, `custom_model_title`: SAI ModelSpec metadata. These three and `llm_adapter_mode` are folded as advanced.
+  - `clip`, `vae` (optional): connected, they are saved inside the file.
+- **All-in-one files:** with `clip` or `vae` connected the file is a ComfyUI checkpoint, whatever `save_format` says, and a `diffusion_models/` prefix becomes `checkpoints/`. ComfyUI reads `output/checkpoints`, so press `R` and pick it in `Anima Loader` or `Load Checkpoint`. The text encoder and VAE are stored as `bfloat16` (`float32` if chosen); the precision applies to the model. `anima-base-v1.0` with both: 5.2 GB in `bfloat16`, 3.6 GB in INT8, 2.8 GB in INT4. At `bfloat16` and INT8, the all-in-one file renders the same image, pixel for pixel, as the same model with separate files.
 - **Outputs:** `model` (pass-through), `saved_path`, `info`.
 
 #### 20. `Anima LoRA Extractor`
