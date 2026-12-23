@@ -1118,6 +1118,7 @@ export function createStyledComboWidget(node, backingWidget, config = {}) {
         // stored value -> shown text; the backing widget keeps the stored value so workflows stay compatible
         displayNames = null,
         isDisabled = null,
+        disabledText = "",
         tooltip = config.tooltip || backingWidget?.tooltip || backingWidget?.options?.tooltip || "",
     } = config;
 
@@ -1154,7 +1155,8 @@ export function createStyledComboWidget(node, backingWidget, config = {}) {
             ctx.textBaseline = "middle";
 
             const rawVal = backingWidget?.value ?? "";
-            const valText = cleanFileNames ? formatCleanLabel(rawVal) : String(displayNames?.[rawVal] ?? rawVal);
+            const note = isDisabled?.() ? disabledText : "";
+            const valText = note || (cleanFileNames ? formatCleanLabel(rawVal) : String(displayNames?.[rawVal] ?? rawVal));
 
             const textStartX = x + tagW + 10;
             const textMaxW = w - tagW - 26;
@@ -1164,7 +1166,7 @@ export function createStyledComboWidget(node, backingWidget, config = {}) {
             ctx.rect(textStartX, rowY, textMaxW, h);
             ctx.clip();
 
-            ctx.font = HADES_FONT.text;
+            ctx.font = note ? `italic ${HADES_FONT.text}` : HADES_FONT.text;
             ctx.textAlign = "left";
             if (label) {
                 ctx.fillStyle = HADES_THEME.textSecondary;

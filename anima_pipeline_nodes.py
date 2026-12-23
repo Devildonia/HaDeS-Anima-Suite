@@ -1346,7 +1346,7 @@ class HaDeSAnimaCornerScribbleShield:
 # ==============================================================================
 # HADES_META node id -> report bucket
 _META_BUCKETS = {
-    "model_loader": "ARCHITECTURE", "clip_loader": "ARCHITECTURE", "vae_loader": "ARCHITECTURE",
+    "loader": "ARCHITECTURE", "model_loader": "ARCHITECTURE", "clip_loader": "ARCHITECTURE", "vae_loader": "ARCHITECTURE",
     "model_block_merger": "ARCHITECTURE", "predictive_model_merger": "ARCHITECTURE", "multi_model_merger": "ARCHITECTURE", "clip_merger": "ARCHITECTURE",
     "model_saver": "ARCHITECTURE", "lora_extractor": "ARCHITECTURE", "lora_resize": "ARCHITECTURE",
     "multi_lora": "CONDITIONING", "lora_block_weight": "CONDITIONING", "artist_picker": "CONDITIONING", "lora_remapper": "CONDITIONING", "lora_merger": "CONDITIONING", "prompt_studio": "CONDITIONING",
@@ -1539,8 +1539,9 @@ class HaDeSAnimaSuiteTelemetry:
             if meta is None:
                 continue
             kind = meta.get("node")
-            if kind == "model_loader":
+            if kind in ("model_loader", "loader"):
                 model_shift = meta["flow_shift"]
+                vae_channels = meta.get("latent_channels", vae_channels)
             elif kind in ("ksampler", "ksampler_dual", "ksampler_triple"):
                 sampler_shift = meta["flow_shift"]
                 sampler_cfg = meta["cfg"]

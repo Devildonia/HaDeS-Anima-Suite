@@ -1,12 +1,15 @@
+import functools
+import json
 import os
 import logging
+import struct
 import torch
 import folder_paths
 import comfy.sd
 import comfy.utils
 import comfy.model_management
 
-from . import detect_anima_topology, format_info
+from . import detect_anima_topology, format_info, parse_info_meta, strip_info_meta
 logger = logging.getLogger("HaDeSAnimaSuite")
 
 from .anima_ksampler_nodes import (
@@ -124,6 +127,58 @@ def inject_external_llm_adapter_sd(base_sd: dict, adapter_sd: dict) -> tuple[dic
             merged[k] = tensor
             injected += 1
     return merged, injected
+
+
+# Where a checkpoint keeps the text encoder and the VAE: as ComfyUI saves an Anima one, and with the prefixes of newer models
+_CHECKPOINT_CLIP_PREFIXES = ("cond_stage_model.qwen3_06b.transformer.", "text_encoders.qwen3_06b.transformer.")
+_CHECKPOINT_VAE_PREFIXES = ("first_stage_model.", "vae.")
+
+
+def split_anima_checkpoint(sd: dict) -> tuple[dict, dict, dict]:
+    """(model, text encoder, VAE) state dicts of an all-in-one file, the last two without prefix; empty when the file has none."""
+    model_sd, clip_sd, vae_sd = {}, {}, {}
+    for k, tensor in sd.items():
+        for part, prefixes in ((clip_sd, _CHECKPOINT_CLIP_PREFIXES), (vae_sd, _CHECKPOINT_VAE_PREFIXES)):
+            prefix = next((p for p in prefixes if k.startswith(p)), None)
+            if prefix:
+                part[k[len(prefix):]] = tensor
+                break
+        else:
+            if not k.startswith(("cond_stage_model.", "text_encoders.")):
+                model_sd[k] = tensor
+    return model_sd, clip_sd, vae_sd
+
+
+@functools.lru_cache(maxsize=None)
+def _anima_file_parts(path: str, mtime: float, size: int):
+    """What a .safetensors file holds, read from its header: None if it is not an Anima model, else ["clip", "vae"] or the ones it has."""
+    try:
+        keys = json.loads(comfy.utils.safetensors_header(path) or b"{}").keys()
+    except (OSError, ValueError, struct.error):
+        return None
+    has_blocks = any("t_embedding_norm." in k or "transformer_blocks." in k for k in keys)
+    if not has_blocks or not any("llm_adapter." in k or "text_conditioner." in k for k in keys):
+        return None
+    return [part for part, prefixes in (("clip", _CHECKPOINT_CLIP_PREFIXES), ("vae", _CHECKPOINT_VAE_PREFIXES))
+            if any(k.startswith(prefixes) for k in keys)]
+
+
+CHECKPOINTS_LABEL = "checkpoints/"
+
+
+def list_anima_models() -> dict:
+    """Anima models of models/diffusion_models and, marked "checkpoints/", of models/checkpoints -> the parts they include."""
+    found = {}
+    for folder, label in (("diffusion_models", ""), ("checkpoints", CHECKPOINTS_LABEL)):
+        for name in folder_paths.get_filename_list(folder):
+            path = folder_paths.get_full_path(folder, name)
+            if path is None or not name.lower().endswith((".safetensors", ".sft")):
+                continue
+            stat = os.stat(path)
+            parts = _anima_file_parts(path, stat.st_mtime, stat.st_size)
+            if parts is not None:
+                found[label + name] = parts
+    return found
 
 
 def validate_anima_te_state_dict(sd: dict, clip_name: str = "") -> tuple[str, int, int]:
@@ -267,6 +322,11 @@ class HaDeSAnimaModelLoader:
         auto_remap_diffusers: bool = True,
         external_llm_adapter: str = "None",
     ):
+        unet_path = folder_paths.get_full_path_or_raise("diffusion_models", unet_name)
+        sd, metadata = comfy.utils.load_torch_file(unet_path, return_metadata=True)
+        return self.build(sd, metadata, unet_path, unet_name, weight_dtype, flow_shift, auto_remap_diffusers, external_llm_adapter)
+
+    def build(self, sd, metadata, unet_path, unet_name, weight_dtype, flow_shift, auto_remap_diffusers, external_llm_adapter="None"):
         model_options = {}
         if weight_dtype == "bfloat16":
             model_options["dtype"] = torch.bfloat16
@@ -279,9 +339,6 @@ class HaDeSAnimaModelLoader:
             model_options["fp8_optimizations"] = True
         elif weight_dtype == "fp8_e5m2" and hasattr(torch, "float8_e5m2"):
             model_options["dtype"] = torch.float8_e5m2
-
-        unet_path = folder_paths.get_full_path_or_raise("diffusion_models", unet_name)
-        sd, metadata = comfy.utils.load_torch_file(unet_path, return_metadata=True)
 
         remapped_count = 0
         if auto_remap_diffusers:
@@ -390,7 +447,9 @@ class HaDeSAnimaCLIPLoader:
     ):
         clip_path = folder_paths.get_full_path_or_raise("text_encoders", clip_name)
         sd, metadata = comfy.utils.load_torch_file(clip_path, safe_load=True, return_metadata=True)
+        return self.build(sd, metadata, clip_path, clip_name, device_mode, precision, strict_qwen3_guard)
 
+    def build(self, sd, metadata, clip_path, clip_name, device_mode, precision, strict_qwen3_guard, in_checkpoint=False):
         arch_label = "Unchecked (Guard Disabled)"
         hidden_dim = 1024
         n_layers = 28
@@ -421,7 +480,9 @@ class HaDeSAnimaCLIPLoader:
             clip_type=clip_type,
             model_options=model_options,
         )
-        if hasattr(clip, "patcher") and hasattr(comfy.sd, "load_clip_model_patcher"):
+        if in_checkpoint:
+            clip.patcher.cached_patcher_init = (comfy.sd.load_checkpoint_clip_patcher, (clip_path, emb_dir, {}, model_options))
+        elif hasattr(clip, "patcher") and hasattr(comfy.sd, "load_clip_model_patcher"):
             clip.patcher.cached_patcher_init = (
                 comfy.sd.load_clip_model_patcher,
                 ([clip_path], emb_dir, clip_type, model_options),
@@ -439,6 +500,7 @@ class HaDeSAnimaCLIPLoader:
 
 def _reload_anima_vae_patcher(vae_path: str, metadata=None, target_dtype=None):
     sd, loaded_meta = comfy.utils.load_torch_file(vae_path, return_metadata=True)
+    sd = split_anima_checkpoint(sd)[2] or sd
     vae = comfy.sd.VAE(sd=sd, metadata=metadata if metadata is not None else loaded_meta, dtype=target_dtype)
     vae.throw_exception_if_invalid()
     return vae.patcher
@@ -480,7 +542,9 @@ class HaDeSAnimaVAELoader:
     def load_anima_vae(self, vae_name: str, vae_precision: str = "bfloat16 (Recommended Wan21)"):
         vae_path = folder_paths.get_full_path_or_raise("vae", vae_name)
         sd, metadata = comfy.utils.load_torch_file(vae_path, return_metadata=True)
+        return self.build(sd, metadata, vae_path, vae_name, vae_precision)
 
+    def build(self, sd, metadata, vae_path, vae_name, vae_precision):
         diag = _inspect_and_validate_anima_vae_sd(sd, vae_name=vae_name)
 
         target_dtype = None
@@ -509,6 +573,84 @@ class HaDeSAnimaVAELoader:
         )
         logger.debug(info)
         return (vae, info)
+
+
+# ==============================================================================
+# NODE 27: HaDeS Anima Loader (model + text encoder + VAE)
+# ==============================================================================
+class HaDeSAnimaLoader:
+    @classmethod
+    def INPUT_TYPES(cls):
+        models = list_anima_models()
+        clips = _prioritize_filenames(folder_paths.get_filename_list("text_encoders"), ("qwen_3_06b_base",))
+        vaes = _prioritize_filenames(folder_paths.get_filename_list("vae"), ("qwen_image_vae",))
+        return {
+            "required": {
+                # "included" tells the interface which rows an all-in-one file makes unnecessary
+                "model_name": (list(models) or ["None"], {"included": {name: parts for name, parts in models.items() if parts},
+                                                          "tooltip": "Anima models found in models/diffusion_models and models/checkpoints."}),
+                "clip_name": (clips, {"tooltip": "Qwen3-0.6B text encoder. Not used when the model file includes one."}),
+                "vae_name": (vaes, {"tooltip": "Qwen-Image VAE. Not used when the model file includes one."}),
+                "weight_dtype": (HaDeSAnimaModelLoader.WEIGHT_DTYPES, {"advanced": True, "default": "default", "tooltip": "Precision of the model weights. default keeps the file's."}),
+                "flow_shift": ("FLOAT", {"advanced": True, "default": 3.0, "min": 0.5, "max": 10.0, "step": 0.05, "tooltip": "Anima's own value is 3. The Anima KSamplers set their own shift."}),
+                "clip_device": (HaDeSAnimaCLIPLoader.DEVICE_MODES, {"advanced": True, "default": HaDeSAnimaCLIPLoader.DEVICE_MODES[0], "tooltip": "Where the text encoder runs. cpu saves VRAM and is slower."}),
+            }
+        }
+
+    RETURN_TYPES = ("MODEL", "CLIP", "VAE", "STRING")
+    RETURN_NAMES = ("model", "clip", "vae", "info")
+    FUNCTION = "load"
+    CATEGORY = "HaDeS/Anima Loaders"
+    DESCRIPTION = "Loads an Anima model, its text encoder and its VAE. An all-in-one file needs no other: what it includes is taken from it."
+
+    @classmethod
+    def VALIDATE_INPUTS(cls, clip_name, vae_name):
+        # An all-in-one workflow must run without the separate files it was saved with; load() asks for them when they are needed
+        return True
+
+    def load(self, model_name, clip_name, vae_name, weight_dtype, flow_shift, clip_device):
+        if model_name == "None":
+            raise ValueError("[HaDeS Anima Loader] No Anima model found in models/diffusion_models or models/checkpoints.")
+        folder, name = "diffusion_models", model_name
+        if model_name.startswith(CHECKPOINTS_LABEL):
+            folder, name = "checkpoints", model_name[len(CHECKPOINTS_LABEL):]
+        path = folder_paths.get_full_path_or_raise(folder, name)
+        sd, metadata = comfy.utils.load_torch_file(path, return_metadata=True)
+
+        model_sd, clip_sd, vae_sd = split_anima_checkpoint(sd)
+        if clip_sd and "_quantization_metadata" in (metadata or {}):
+            # Layer names there carry each part's prefix, so they are applied before the parts lose it
+            model_sd, clip_sd, vae_sd = split_anima_checkpoint(comfy.utils.convert_old_quants(sd, "", metadata=metadata)[0])
+
+        is_diffusers = any("transformer_blocks." in k for k in model_sd)
+        model, model_info = HaDeSAnimaModelLoader().build(model_sd, metadata, path, name, weight_dtype, flow_shift, is_diffusers)
+
+        clip_loader = HaDeSAnimaCLIPLoader()
+        if clip_sd:
+            clip, clip_info = clip_loader.build(clip_sd, {}, path, name, clip_device, "auto", True, in_checkpoint=True)
+        else:
+            self._check_file("text_encoders", clip_name, "text encoder", "qwen_3_06b_base.safetensors")
+            clip, clip_info = clip_loader.load_anima_clip(clip_name, clip_device)
+
+        vae_loader = HaDeSAnimaVAELoader()
+        if vae_sd:
+            vae, vae_info = vae_loader.build(vae_sd, {}, path, name, vae_loader.VAE_PRECISIONS[0])
+        else:
+            self._check_file("vae", vae_name, "VAE", "qwen_image_vae.safetensors")
+            vae, vae_info = vae_loader.load_anima_vae(vae_name)
+
+        included = [part for part, part_sd in (("clip", clip_sd), ("vae", vae_sd)) if part_sd]
+        meta = parse_info_meta(model_info)
+        info = "\n".join(strip_info_meta(text) for text in (model_info, clip_info, vae_info))
+        return (model, clip, vae, format_info(
+            info, "loader", flow_shift=meta["flow_shift"], n_dit=meta["n_dit"], n_adapter=meta["n_adapter"], has_adapter=meta["has_adapter"],
+            latent_channels=parse_info_meta(vae_info)["latent_channels"], included=included,
+        ))
+
+    @staticmethod
+    def _check_file(folder, name, part, expected):
+        if folder_paths.get_full_path(folder, name) is None:
+            raise ValueError(f"[HaDeS Anima Loader] This model file has no {part}, and '{name}' is not in models/{folder}. Select '{expected}'.")
 
 
 # ==============================================================================

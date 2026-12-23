@@ -54,6 +54,7 @@ HADES_META_SCHEMA = {
     "model_loader": ("flow_shift", "n_dit", "n_adapter", "has_adapter"),
     "clip_loader": ("arch", "hidden_dim", "n_layers"),
     "vae_loader": ("latent_channels", "spatial_compression"),
+    "loader": ("flow_shift", "n_dit", "n_adapter", "has_adapter", "latent_channels", "included"),
     "vae_decode": ("width", "height", "strategy"),
 }
 
@@ -2334,6 +2335,8 @@ from .anima_loader_nodes import (
     HaDeSAnimaCLIPLoader,
     HaDeSAnimaVAELoader,
     HaDeSAnimaVAEDecode,
+    HaDeSAnimaLoader,
+    split_anima_checkpoint,
     remap_anima_diffusers_model_sd,
     inject_external_llm_adapter_sd,
     validate_anima_te_state_dict,
@@ -2660,6 +2663,7 @@ NODE_CLASS_MAPPINGS = {
     "HaDeSAnimaDualPassKSampler": HaDeSAnimaDualPassKSampler,
     "HaDeSAnimaTriplePassKSampler": HaDeSAnimaTriplePassKSampler,
     "HaDeSAnimaSamplerMetadata": HaDeSAnimaSamplerMetadata,
+    "HaDeSAnimaLoader": HaDeSAnimaLoader,
     "HaDeSAnimaModelLoader": HaDeSAnimaModelLoader,
     "HaDeSAnimaCLIPLoader": HaDeSAnimaCLIPLoader,
     "HaDeSAnimaVAELoader": HaDeSAnimaVAELoader,
@@ -2689,6 +2693,7 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "HaDeSAnimaDualPassKSampler": "Anima Dual-Pass KSampler",
     "HaDeSAnimaTriplePassKSampler": "Anima Triple-Pass KSampler",
     "HaDeSAnimaSamplerMetadata": "Anima Sampler Metadata",
+    "HaDeSAnimaLoader": "Anima Loader",
     "HaDeSAnimaModelLoader": "Anima Diffusion Model Loader",
     "HaDeSAnimaCLIPLoader": "Anima Text Encoder Loader",
     "HaDeSAnimaVAELoader": "Anima VAE Loader",

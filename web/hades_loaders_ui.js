@@ -8,6 +8,8 @@ import {
     createSpectralSliderWidget,
     createStyledComboWidget,
     createStyledToggleWidget,
+    createAdvancedFoldRow,
+    foldWhenAdvanced,
     finalizeHadesNode,
 } from "./hades_widgets.js";
 
@@ -664,7 +666,43 @@ export function setupAnimaVAEDecodeUI(node) {
     finalizeHadesNode(node, 420);
 }
 
+export function setupAnimaLoaderUI(node) {
+    applyNodeFrameStyle(node);
+    const names = ["model_name", "clip_name", "vae_name", "weight_dtype", "flow_shift", "clip_device"];
+    const [wModel, wClip, wVae, wDtype, wShift, wDevice] = names.map((name) => node.widgets.find((w) => w.name === name));
+    [wModel, wClip, wVae, wDtype, wShift, wDevice].forEach(hideBackingWidget);
+
+    // The registered definition, not the node's: ComfyUI's refresh (R) registers a new one
+    const includes = (part) => {
+        const options = LiteGraph.registered_node_types[node.type]?.nodeData?.input?.required?.model_name?.[1];
+        return Boolean(options?.included?.[wModel.value]?.includes(part));
+    };
+    const fileRow = (widget, tag, part) =>
+        createStyledComboWidget(node, widget, {
+            tag,
+            tagWidth: TAG_W,
+            cleanFileNames: true,
+            isDisabled: part ? () => includes(part) : null,
+            disabledText: "included in the model file",
+        });
+    node.addCustomWidget(fileRow(wModel, "MODEL"));
+    node.addCustomWidget(fileRow(wClip, "TEXT ENC", "clip"));
+    node.addCustomWidget(fileRow(wVae, "VAE", "vae"));
+
+    const advanced = [
+        createStyledComboWidget(node, wDtype, { tag: "DTYPE", tagWidth: TAG_W }),
+        createSpectralSliderWidget(node, wShift, {
+            tag: "SHIFT", tagWidth: TAG_W, label: "", min: 0.5, max: 10.0, visMin: 1.0, visMax: 10.0, step: 0.05, defaultVal: 3.0,
+        }),
+        createStyledComboWidget(node, wDevice, { tag: "TE DEVICE", tagWidth: TAG_W }),
+    ];
+    advanced.forEach((row) => node.addCustomWidget(foldWhenAdvanced(node, row)));
+    node.addCustomWidget(createAdvancedFoldRow(advanced.length));
+    finalizeHadesNode(node, 420);
+}
+
 export const LOADER_NODE_DISPATCH = {
+    HaDeSAnimaLoader: setupAnimaLoaderUI,
     HaDeSAnimaModelLoader: setupAnimaModelLoaderUI,
     HaDeSAnimaCLIPLoader: setupAnimaCLIPLoaderUI,
     HaDeSAnimaVAELoader: setupAnimaVAELoaderUI,

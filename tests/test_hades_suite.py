@@ -2408,6 +2408,65 @@ def test_33_cross_depth_28_40():
     print("[OK] Test 33: 28 <-> 40 block alignment (mergers, multi-merger, LoRAs, sliders, unknown depths) verified")
 
 
+def test_36_all_in_one_loader():
+    """The Anima Loader reads what a file holds from its header, and splits an all-in-one file into its three parts."""
+    import json
+    import struct
+    import folder_paths
+
+    loaders = hades.anima_loader_nodes
+    model = ["blocks.0.self_attn.q_proj.weight", "t_embedding_norm.weight", "llm_adapter.blocks.0.mlp.0.weight"]
+    clip, vae = "qwen3_06b.transformer.model.layers.0.input_layernorm.weight", "decoder.conv1.weight"
+    files = {
+        "plain.safetensors": (["net." + k for k in model], []),
+        "saved_by_comfyui.safetensors": (["model.diffusion_model." + k for k in model] + ["cond_stage_model." + clip, "cond_stage_model.qwen3_06b.logit_scale", "first_stage_model." + vae], ["clip", "vae"]),
+        "new_prefixes.safetensors": (model + ["text_encoders." + clip, "vae." + vae], ["clip", "vae"]),
+        "no_vae.safetensors": (model + ["text_encoders." + clip], ["clip"]),
+        "sdxl.safetensors": (["model.diffusion_model.input_blocks.0.0.weight", "first_stage_model." + vae], None),
+        "adapter.safetensors": (["llm_adapter.blocks.0.mlp.0.weight"], None),
+    }
+
+    def read_header(path, max_size=0):
+        with open(path, "rb") as f:
+            return f.read(struct.unpack("<Q", f.read(8))[0])
+
+    originals = [(folder_paths, n, getattr(folder_paths, n, None)) for n in ("get_filename_list", "get_full_path")]
+    originals.append((loaders.comfy.utils, "safetensors_header", getattr(loaders.comfy.utils, "safetensors_header", None)))
+    with tempfile.TemporaryDirectory() as tmp:
+        for name, (keys, _) in files.items():
+            header = json.dumps({k: {"dtype": "F32", "shape": [0], "data_offsets": [0, 0]} for k in keys}).encode()
+            with open(os.path.join(tmp, name), "wb") as f:
+                f.write(struct.pack("<Q", len(header)) + header)
+        with open(os.path.join(tmp, "broken.safetensors"), "wb") as f:
+            f.write(b"123")
+        folder_paths.get_filename_list = lambda folder: [*files, "broken.safetensors", "old.ckpt"] if folder == "checkpoints" else ["plain.safetensors"]
+        folder_paths.get_full_path = lambda _, name: os.path.join(tmp, name) if os.path.exists(os.path.join(tmp, name)) else None
+        loaders.comfy.utils.safetensors_header = read_header
+        try:
+            found = loaders.list_anima_models()
+            expected = {"plain.safetensors": [], **{"checkpoints/" + n: parts for n, (_, parts) in files.items() if parts is not None}}
+            assert found == expected, found
+            choices, options = hades.HaDeSAnimaLoader.INPUT_TYPES()["required"]["model_name"]
+            assert choices == list(expected) and set(options["included"]) == {n for n, parts in expected.items() if parts}
+            try:
+                hades.HaDeSAnimaLoader._check_file("vae", "gone.safetensors", "VAE", "qwen_image_vae.safetensors")
+                raise AssertionError("a missing VAE file must stop the loader")
+            except ValueError as e:
+                assert "qwen_image_vae" in str(e)
+        finally:
+            for owner, name, value in originals:
+                if value is None:
+                    delattr(owner, name)
+                else:
+                    setattr(owner, name, value)
+
+    for name in ("saved_by_comfyui.safetensors", "new_prefixes.safetensors"):
+        model_sd, clip_sd, vae_sd = hades.split_anima_checkpoint(dict.fromkeys(files[name][0], 0))
+        assert len(model_sd) == 3 and list(clip_sd) == ["model.layers.0.input_layernorm.weight"] and list(vae_sd) == [vae], name
+    assert hades.HaDeSAnimaLoader.VALIDATE_INPUTS(clip_name="gone", vae_name="gone") is True
+    print("[OK] Test 36: Anima Loader lists only Anima files, finds what each includes and splits all-in-one files")
+
+
 def test_35_prompt_board():
     """The board's four texts give the same prompt as the Studio's own fields, and replace them when linked."""
     pipe = hades.anima_pipeline_nodes
@@ -2491,4 +2550,5 @@ if __name__ == "__main__":
     test_33_cross_depth_28_40()
     test_34_merge_math_and_atomic_saves()
     test_35_prompt_board()
-    print("\nALL 35 HADES ANIMA SUITE TEST SUITES PASSED!")
+    test_36_all_in_one_loader()
+    print("\nALL 36 HADES ANIMA SUITE TEST SUITES PASSED!")

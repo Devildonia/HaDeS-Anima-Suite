@@ -12,7 +12,7 @@ async (mode) => {
     LGraphCanvas.active_canvas = app.canvas;
 
     const types = Object.keys(LiteGraph.registered_node_types).filter((t) => t.startsWith("HaDeSAnima")).sort();
-    if (types.length !== 26) fail(`expected 26 HaDeS node types, got ${types.length}`);
+    if (types.length !== 27) fail(`expected 27 HaDeS node types, got ${types.length}`);
 
     const nodes = [];
     let x = 0;
@@ -158,6 +158,28 @@ async (mode) => {
     copy.configure({ ...board.serialize(), id: copy.id });
     const loadedBox = copy.widgets.find((w) => w.name === "negative");
     if (!negative.hidden || !loadedBox.hidden || loadedBox.value !== "blurry") fail("a folded Prompt Board box does not load folded with its text");
+
+    // Anima Loader: a model file that includes the text encoder and / or the VAE turns those rows off
+    const loader = LiteGraph.createNode("HaDeSAnimaLoader");
+    app.graph.add(loader);
+    const spec = LiteGraph.registered_node_types.HaDeSAnimaLoader.nodeData.input.required.model_name[1];
+    const saved = spec.included;
+    spec.included = { "aio.safetensors": ["clip", "vae"], "no_vae.safetensors": ["clip"] };
+    const modelWidget = loader.widgets.find((w) => w.name === "model_name");
+    const drawnText = (name) => {
+        const texts = [];
+        const ctx = document.createElement("canvas").getContext("2d");
+        ctx.fillText = (text) => texts.push(text);
+        loader.widgets.find((w) => w.name === `hades_combo_${name}`).draw(ctx, loader, 420, 0);
+        return texts.join("|");
+    };
+    for (const [file, off] of [["aio.safetensors", ["clip_name", "vae_name"]], ["no_vae.safetensors", ["clip_name"]], ["model.safetensors", []]]) {
+        modelWidget.value = file;
+        for (const name of ["model_name", "clip_name", "vae_name"]) {
+            if (drawnText(name).includes("included in the model") !== off.includes(name)) fail(`Anima Loader with ${file}: row ${name} draws '${drawnText(name)}'`);
+        }
+    }
+    spec.included = saved;
 
     // Advanced rows: folded until asked for
     const advanced = studio.widgets.filter((w) => w.options?.advanced && !w._isHadesBacking);
