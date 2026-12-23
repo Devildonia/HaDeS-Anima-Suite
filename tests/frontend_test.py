@@ -46,6 +46,8 @@ def main():
                 failures += mode_failures
                 print(f"[{'OK' if not mode_failures else 'FAIL'}] {mode}: 25 nodes checked")
             browser.close()
+        # The template browser asks for an optional .jpg thumbnail per example workflow; a missing one is not a pack error
+        browser_errors = [e for e in browser_errors if not ("/workflow_templates/" in e and e.endswith(".jpg"))]
         failures += [e for e in browser_errors if "hades" in e.lower() or PACK_NAME.lower() in e.lower()]
     except Exception:
         print(f"--- ComfyUI log ---\n{server.tail()}", file=sys.stderr)
