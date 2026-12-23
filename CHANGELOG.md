@@ -25,7 +25,7 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 - **A row with a linked input stays visible:** recent ComfyUI frontends left it blank. It is now dimmed and says the value comes from the linked input.
 
 ### Changed
-- **Anima Predictive Multi-LoRA is deprecated:** Anima Multi-LoRA replaces it. It leaves the node search; workflows that use it load and render as before.
+- **Anima Predictive Multi-LoRA and Anima LoRA Block Weight are deprecated:** Anima Multi-LoRA replaces both. They leave the node search; workflows that use them load and render as before.
 - **The shift is set in the KSampler only:** the Diffusion Model Loader no longer shows its own, which counted only when the KSampler's was 0. Workflows saved with a value other than 3 keep it and show the row.
 - **Telemetry** no longer warns about a shift divergence when the loader has Anima's default 3, as with a turbo LoRA at another shift.
 - **Anima Model Saver:** the banner says what goes inside the file and its real size (it announced 4.8 GB for a 3.9 GB file); the adapter, metadata, author and title settings are folded as advanced inputs.

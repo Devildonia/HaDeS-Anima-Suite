@@ -1468,6 +1468,7 @@ def add_lora_by_group(model, patches, strength, weights, other_layers):
 
 
 class HaDeSAnimaLoraBlockWeight:
+    DEPRECATED = True  # replaced by Anima Multi-LoRA; kept for saved workflows
     # canonical 34-band index ranges (40L / 52L models are mapped proportionally)
     GROUPS = {
         "blocks_00_04": range(0, 5),

@@ -24,7 +24,7 @@ Claims about what block groups, presets and schedulers do are measured with [`to
    - **Artist & Character Picker:** searchable local catalog of Danbooru tags (83k artists, 57k characters, 12k series), output in Anima prompt form.
 5. **Telemetry.** Reads the `info` outputs of the other nodes and checks flow-shift consistency, CFG = 1 without NAG, the 16 px resolution grid, the 16-channel VAE and adapter protection. Outputs a Markdown report, JSON and a one-line summary.
 6. **LoRA Extractor.** Turns a finetune or merge into a LoRA against its base (SVD of the weight difference). Rank 32 of `anima_pixelart_from_hades_v1.0` against `anima-base-v1.0` is 132 MB instead of 4 GB and renders close to the full model.
-7. **LoRA Block Weight.** Applies one LoRA with a separate strength per DiT depth group. Where a LoRA acts differs per LoRA, so there are no fixed style / identity presets; `tools/anima_ablation.py --mode lora` measures a given LoRA.
+7. **Multi-LoRA with block weights.** Any number of LoRAs in one node, each with an optional strength per DiT depth group. Where a LoRA acts differs per LoRA, so there are no fixed style / identity presets; `tools/anima_ablation.py --mode lora` measures a given LoRA.
 8. **LoRA Resize.** Lowers a LoRA's rank (fixed, or per layer by an energy target). Measured: keeping about 90% of the energy or more stays visually close to the source.
 9. **Model Saver.** Saves merged / LoRA-patched models with the patches baked in, in native ComfyUI or Diffusers layout, as `bfloat16`, `fp8_e4m3fn`, ComfyUI-native ConvRot `INT8` / `W4A4`, or `float32`. Native files load in the stock `Load Diffusion Model` node.
 
@@ -50,7 +50,7 @@ HaDeS Anima Suite v0.4.8
 │   ├── 5. Anima CLIP Block Merger
 │   ├── 19. Anima Model Saver
 │   ├── 20. Anima LoRA Extractor
-│   ├── 21. Anima LoRA Block Weight
+│   ├── 21. Anima LoRA Block Weight (deprecated)
 │   └── 22. Anima LoRA Resize
 ├── HaDeS/Anima Pipeline (9 Nodes)
 │   ├── 6. Anima Prompt Studio
@@ -179,6 +179,7 @@ No group isolates one attribute: each moves composition, structure, texture and 
 
 #### 21. `Anima LoRA Block Weight`
 - **Class:** `HaDeSAnimaLoraBlockWeight`
+- **Deprecated:** replaced by the block weights of `Anima Multi-LoRA` (30), which give the same image; only a CLIP strength different from the model's is not there. It no longer appears in the node search; saved workflows load and render as before.
 - **Purpose:** Applies one LoRA with a multiplier per DiT depth group (`blocks_00_04` … `blocks_24_27`, canonical 28-block index; on 2.9B an inserted block follows the block it was copied from; 52L models are mapped proportionally) and `other_layers` for the embedders, final layer and unprotected `llm_adapter`. Keys are remapped like the other LoRA nodes.
 - **Inputs:** `model`, `lora_name`, `strength_model`, the six group multipliers and `other_layers` (`-2..3`, default `1.0`); optional `clip`, `strength_clip`, `protect_llm_adapter` (default `True`).
 - **Measured:** one style LoRA acted mostly in blocks 05–19, another in 00–04 (with most of its color change in 20–23); blocks 24–27 carried the least change for both. Fixed "style only" / "identity only" presets would be wrong for one of them, so the node has none; use `tools/anima_ablation.py --mode lora --lora <name>` to see where a LoRA acts.

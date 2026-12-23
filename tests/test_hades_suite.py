@@ -2697,7 +2697,7 @@ def test_40_multi_lora():
             assert "not valid JSON" in str(e)
     finally:
         mod.load_anima_lora_patches, mod.read_turbo_lora = old
-    assert hades.HaDeSAnimaPredictiveMultiLoraLoader.DEPRECATED
+    assert hades.HaDeSAnimaPredictiveMultiLoraLoader.DEPRECATED and hades.HaDeSAnimaLoraBlockWeight.DEPRECATED
     print("[OK] Test 40: Multi-LoRA rows, block weights, switches and list errors verified")
 
 
