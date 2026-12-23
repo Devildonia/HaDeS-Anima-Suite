@@ -14,3 +14,7 @@ venv/
 Thumbs.db
 .DS_Store
 *.zip
+
+# Lab scripts: outputs and local tag list
+tools/lab/out/
+tools/lab/artist_tags.json

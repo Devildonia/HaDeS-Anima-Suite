@@ -32,7 +32,7 @@ LoRA needs. Failed attempts are included. Block groups, schedulers, `flow_shift`
   small differences mean little.
 - **Similarity:** `difflib` ratio between the text read and the text asked (1 = equal).
 - **Image distance:** mean absolute RGB difference (0-1) after reducing both images to 48 x 48.
-- The scripts are not in this repository yet: they have fixed local paths and assume CUDA.
+- **Scripts:** [`tools/lab`](lab/README.md), with what each one measures.
 
 ## Where the text comes from
 

@@ -22,7 +22,7 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 - **On 2.9B, block sliders follow the real block positions** instead of a proportional estimate; three original blocks move by one index.
 
 ### Documentation
-- **New `tools/RESULTS.md`:** where Anima's lettering comes from (T5 token ids, blocks 10-16), two text LoRAs and why the second failed, learning words by repetition and what it forgets, style separation of the HaDeS merges, and which blocks four-step and eight-step turbo LoRAs need (16-27). It includes the failed attempts, the sample sizes and what was not measured.
+- **New `tools/RESULTS.md`:** where Anima's lettering comes from (T5 token ids, blocks 10-16), two text LoRAs and why the second failed, learning words by repetition and what it forgets, style separation of the HaDeS merges, and which blocks four-step and eight-step turbo LoRAs need (16-27). It includes the failed attempts, the sample sizes and what was not measured. The scripts are in `tools/lab`.
 
 ## [0.4.7] - 2026-11-03
 
