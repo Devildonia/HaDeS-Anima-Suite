@@ -7,6 +7,8 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-23
+
 ### Added
 - **Anima Multi-LoRA** (node 30): as many LoRAs as you want, each with its switch, strength and, folded, a strength per block group. LoRAs are picked from a searchable list, and a strength of 1.0 is applied as 1.0.
 - **Anima Image Saver** (node 29): saves PNG images with their prompt, settings, model and LoRAs in the A1111 format Civitai reads. The images are the only cable: the settings are read from the Anima nodes that made them, as they really ran. The generation examples now save with it.

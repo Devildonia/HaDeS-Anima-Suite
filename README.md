@@ -1,4 +1,4 @@
-# HaDeS Anima Suite v0.4.8
+# HaDeS Anima Suite v0.5.0
 
 30 ComfyUI nodes for the **Anima** model family (CircleStone Labs / Comfy Org: `MiniTrainDIT` DiT + `Qwen3-0.6B` text encoder + 6-layer `llm_adapter` + 16-channel Wan 2.1 VAE): loaders, block, multi-model (TIES / DARE / Model Stock / SLERP) and LoRA mergers, a LoRA extractor and resizer, per-block LoRA strength, a model saver, prompt and pipeline helpers (including a local artist / character catalog), three samplers with a metadata reader for image savers and a telemetry node, with a shared canvas UI.
 
@@ -33,7 +33,7 @@ Claims about what block groups, presets and schedulers do are measured with [`to
 ## Nodes
 
 ```
-HaDeS Anima Suite v0.4.8
+HaDeS Anima Suite v0.5.0
 ├── HaDeS/Anima Loaders (5 Nodes)
 │   ├── 27. Anima Loader
 │   ├── 14. Anima Diffusion Model Loader
