@@ -1539,8 +1539,9 @@ class HaDeSAnimaSuiteTelemetry:
             if meta is None:
                 continue
             kind = meta.get("node")
-            if kind in ("model_loader", "loader"):
+            if kind == "model_loader" and abs(meta["flow_shift"] - 3.0) > 1e-4:  # 3 is Anima's own value, not a choice to compare
                 model_shift = meta["flow_shift"]
+            elif kind == "loader":
                 vae_channels = meta.get("latent_channels", vae_channels)
             elif kind in ("ksampler", "ksampler_dual", "ksampler_triple"):
                 sampler_shift = meta["flow_shift"]
@@ -1709,7 +1710,7 @@ class HaDeSAnimaSuiteTelemetry:
                 f"• Health: {status_text} ({len(checks)} passed, {warn_count} warn, {err_count} err)",
             ]
             if model_shift or sampler_shift:
-                sum_lines.append(f"• Shift: Model={model_shift} | Sampler={sampler_shift}")
+                sum_lines.append("• Shift: " + " | ".join(f"{name}={value}" for name, value in (("Model", model_shift), ("Sampler", sampler_shift)) if value))
             if sampler_cfg:
                 nag_str = f"NAG Active (s={nag_scale})" if nag_active else "NAG Off"
                 sum_lines.append(f"• Sampling: CFG={sampler_cfg} | {nag_str}")

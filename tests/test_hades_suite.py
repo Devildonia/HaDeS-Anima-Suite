@@ -1963,15 +1963,15 @@ def test_25_info_meta_contract():
     assert seen_ids == set(schema), f"Schema ids never emitted: {sorted(set(schema) - seen_ids)}"
 
     # 2. Round trip: the trailer is the last line, valid JSON, and invisible in the human text
-    info = hades.format_info("Human readable | Flow Shift: 9.99", "model_loader", flow_shift=3.0, n_dit=28, n_adapter=6, has_adapter=True)
+    info = hades.format_info("Human readable | Flow Shift: 9.99", "model_loader", flow_shift=2.0, n_dit=28, n_adapter=6, has_adapter=True)
     meta = hades.parse_info_meta(info)
-    assert meta == {"node": "model_loader", "flow_shift": 3.0, "n_dit": 28, "n_adapter": 6, "has_adapter": True}
+    assert meta == {"node": "model_loader", "flow_shift": 2.0, "n_dit": 28, "n_adapter": 6, "has_adapter": True}
     assert hades.anima_pipeline_nodes.strip_info_meta(info) == "Human readable | Flow Shift: 9.99"
     assert hades.parse_info_meta("legacy text without trailer") is None
     assert hades.parse_info_meta("x\nHADES_META {broken") is None
 
     # 3. Telemetry reads values from the trailer, not from the prose: the text above says 9.99,
-    #    the trailers say 3.0 vs 4.5, and the divergence must be reported with the trailer values.
+    #    the trailers say 2.0 vs 4.5, and the divergence must be reported with the trailer values.
     ks = hades.format_info("free text without keywords", "ksampler", width=1000, height=1024, steps=20, cfg=1.0,
                            flow_shift=4.5, sampler="euler", scheduler="normal")
     nag = hades.format_info("free text", "nag", active=True, scale=3.0, alpha=0.35, tau=2.5, start=0.0, end=0.65)
@@ -1983,14 +1983,19 @@ def test_25_info_meta_contract():
     )["result"]
     data = json.loads(res[1])
     t = data["extracted_telemetry"]
-    assert t["model_shift"] == 3.0 and t["sampler_shift"] == 4.5 and t["sampler_cfg"] == 1.0
+    assert t["model_shift"] == 2.0 and t["sampler_shift"] == 4.5 and t["sampler_cfg"] == 1.0
     assert t["nag_active"] is True and t["nag_scale"] == 3.0
     assert t["resolution"] == "1000x1024px" and t["llm_adapter_safe"] is False
     assert t["corner_status"] == "BR (HF=0.050)"
     messages = [i["message"] for i in data["diagnostics"]["issues"]]
-    assert any("Model Loader configured Shift=3.00" in m and "Shift=4.50" in m for m in messages)
+    assert any("Model Loader configured Shift=2.00" in m and "Shift=4.50" in m for m in messages)
     assert any("not on Anima's 16px grid" in m for m in messages)
     assert not any("HADES_META" in item for items in data["streams_by_category"].values() for item in items)
+
+    # A loader left at Anima's own 3 is no choice to compare: a turbo LoRA's shift in the KSampler must not warn
+    default_loader = hades.format_info("x", "model_loader", flow_shift=3.0, n_dit=28, n_adapter=6, has_adapter=True)
+    data_turbo = json.loads(hades.HaDeSAnimaSuiteTelemetry().audit_telemetry("JSON Raw Data", "turbo", info_1=default_loader, info_2=ks)["result"][1])
+    assert not any("Flow Shift Divergence" in i["message"] for i in data_turbo["diagnostics"]["issues"])
 
     # 16px is Anima's real grid (8x VAE x 2x2 patches): 1008 is 16- but not 32-aligned and must not warn
     ks16 = hades.format_info("free text", "ksampler", width=1008, height=1008, steps=20, cfg=4.5,

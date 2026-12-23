@@ -54,7 +54,7 @@ HADES_META_SCHEMA = {
     "model_loader": ("flow_shift", "n_dit", "n_adapter", "has_adapter"),
     "clip_loader": ("arch", "hidden_dim", "n_layers"),
     "vae_loader": ("latent_channels", "spatial_compression"),
-    "loader": ("flow_shift", "n_dit", "n_adapter", "has_adapter", "latent_channels", "included"),
+    "loader": ("n_dit", "n_adapter", "has_adapter", "latent_channels", "included"),
     "vae_decode": ("width", "height", "strategy"),
 }
 

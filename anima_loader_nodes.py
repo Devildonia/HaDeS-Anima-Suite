@@ -303,7 +303,7 @@ class HaDeSAnimaModelLoader:
             "required": {
                 "unet_name": (ordered_models,),
                 "weight_dtype": (cls.WEIGHT_DTYPES, {"default": "default"}),
-                "flow_shift": ("FLOAT", {"default": 3.0, "min": 0.5, "max": 10.0, "step": 0.05}),
+                "flow_shift": ("FLOAT", {"default": 3.0, "min": 0.5, "max": 10.0, "step": 0.05, "tooltip": "Kept for saved workflows. Leave it at 3 and set the shift in the KSampler."}),
                 "auto_remap_diffusers": ("BOOLEAN", {"default": True}),
                 "external_llm_adapter": (adapter_choices, {"default": "None"}),
             }
@@ -324,9 +324,9 @@ class HaDeSAnimaModelLoader:
     ):
         unet_path = folder_paths.get_full_path_or_raise("diffusion_models", unet_name)
         sd, metadata = comfy.utils.load_torch_file(unet_path, return_metadata=True)
-        return self.build(sd, metadata, unet_path, unet_name, weight_dtype, flow_shift, auto_remap_diffusers, external_llm_adapter)
+        return self.build(sd, metadata, unet_path, unet_name, weight_dtype, auto_remap_diffusers, external_llm_adapter, flow_shift)
 
-    def build(self, sd, metadata, unet_path, unet_name, weight_dtype, flow_shift, auto_remap_diffusers, external_llm_adapter="None"):
+    def build(self, sd, metadata, unet_path, unet_name, weight_dtype, auto_remap_diffusers, external_llm_adapter="None", flow_shift=3.0):
         model_options = {}
         if weight_dtype == "bfloat16":
             model_options["dtype"] = torch.bfloat16
@@ -592,7 +592,6 @@ class HaDeSAnimaLoader:
                 "clip_name": (clips, {"tooltip": "Qwen3-0.6B text encoder. Not used when the model file includes one."}),
                 "vae_name": (vaes, {"tooltip": "Qwen-Image VAE. Not used when the model file includes one."}),
                 "weight_dtype": (HaDeSAnimaModelLoader.WEIGHT_DTYPES, {"advanced": True, "default": "default", "tooltip": "Precision of the model weights. default keeps the file's."}),
-                "flow_shift": ("FLOAT", {"advanced": True, "default": 3.0, "min": 0.5, "max": 10.0, "step": 0.05, "tooltip": "Anima's own value is 3. The Anima KSamplers set their own shift."}),
                 "clip_device": (HaDeSAnimaCLIPLoader.DEVICE_MODES, {"advanced": True, "default": HaDeSAnimaCLIPLoader.DEVICE_MODES[0], "tooltip": "Where the text encoder runs. cpu saves VRAM and is slower."}),
             }
         }
@@ -608,7 +607,7 @@ class HaDeSAnimaLoader:
         # An all-in-one workflow must run without the separate files it was saved with; load() asks for them when they are needed
         return True
 
-    def load(self, model_name, clip_name, vae_name, weight_dtype, flow_shift, clip_device):
+    def load(self, model_name, clip_name, vae_name, weight_dtype, clip_device):
         if model_name == "None":
             raise ValueError("[HaDeS Anima Loader] No Anima model found in models/diffusion_models or models/checkpoints.")
         folder, name = "diffusion_models", model_name
@@ -623,7 +622,7 @@ class HaDeSAnimaLoader:
             model_sd, clip_sd, vae_sd = split_anima_checkpoint(comfy.utils.convert_old_quants(sd, "", metadata=metadata)[0])
 
         is_diffusers = any("transformer_blocks." in k for k in model_sd)
-        model, model_info = HaDeSAnimaModelLoader().build(model_sd, metadata, path, name, weight_dtype, flow_shift, is_diffusers)
+        model, model_info = HaDeSAnimaModelLoader().build(model_sd, metadata, path, name, weight_dtype, is_diffusers)
 
         clip_loader = HaDeSAnimaCLIPLoader()
         if clip_sd:
@@ -643,7 +642,7 @@ class HaDeSAnimaLoader:
         meta = parse_info_meta(model_info)
         info = "\n".join(strip_info_meta(text) for text in (model_info, clip_info, vae_info))
         return (model, clip, vae, format_info(
-            info, "loader", flow_shift=meta["flow_shift"], n_dit=meta["n_dit"], n_adapter=meta["n_adapter"], has_adapter=meta["has_adapter"],
+            info, "loader", n_dit=meta["n_dit"], n_adapter=meta["n_adapter"], has_adapter=meta["has_adapter"],
             latent_channels=parse_info_meta(vae_info)["latent_channels"], included=included,
         ))
 

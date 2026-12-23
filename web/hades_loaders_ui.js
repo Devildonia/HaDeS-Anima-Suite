@@ -65,8 +65,8 @@ export function setupAnimaModelLoaderUI(node) {
             customHeight: 52,
             actions: [
                 {
-                    label: "Reset 3.0",
-                    tooltip: `<strong>Reset Model Parameters</strong><br>Restores default Flow Shift (3.00), Weight Precision (default), and enables 24-Rule Auto-Remap.`,
+                    label: "Reset",
+                    tooltip: `<strong>Reset Model Parameters</strong><br>Restores the default precision and flow shift, and turns the Diffusers conversion on.`,
                     onClick: (n) => {
                         setWidgetValue(wShift, 3.0, n);
                         setWidgetValue(wDtype, "default", n);
@@ -97,7 +97,6 @@ export function setupAnimaModelLoaderUI(node) {
                 let cx = rect.x + 6;
                 const cy = rect.y + (rect.h - 16) * 0.5;
                 const dtypeVal = String(wDtype?.value || "default").toUpperCase();
-                const shiftVal = Number(wShift?.value ?? 3.0).toFixed(2);
                 cx += drawPill(
                     ctx,
                     cx,
@@ -105,15 +104,6 @@ export function setupAnimaModelLoaderUI(node) {
                     isNarrow ? dtypeVal : `DTYPE: ${dtypeVal}`,
                     HADES_THEME.cyan,
                     `<strong>Active Weight Precision</strong><br>Current precision format for the loaded DiT weights in VRAM.`,
-                    pillBounds
-                );
-                cx += drawPill(
-                    ctx,
-                    cx,
-                    cy,
-                    isNarrow ? `S: ${shiftVal}` : `SHIFT: ${shiftVal} (m=1.0)`,
-                    HADES_THEME.blue,
-                    `<strong>Active Flow Shift</strong><br>Time-step density warping multiplier (calibrated native = 3.00).`,
                     pillBounds
                 );
                 cx += drawPill(
@@ -178,7 +168,7 @@ export function setupAnimaModelLoaderUI(node) {
                   visMax: 10.0,
                   step: 0.05,
                   defaultVal: 3.0,
-                  tooltip: `<strong>Rectified Flow Shift (multiplier=1.0)</strong><br>Time-step density warping for Anima's continuous flow formulation.<br><span style="color:#8fb4f0">• Default: 3.00</span> calibrated baseline for optimal contrast and anatomy.`,
+                  tooltip: `<strong>Flow Shift</strong><br>Shown because this workflow was saved with a value other than 3. It counts when the KSampler's shift is 0.`,
               })
           )
         : null;
@@ -224,6 +214,14 @@ export function setupAnimaModelLoaderUI(node) {
         wAdapter,
     ].filter(Boolean);
 
+    // The shift belongs to the KSampler: the row shows only in a workflow saved with a value of its own, or with a link
+    let hasOwnShift = false;
+    node._hadesSyncView = () => {
+        const isLinked = node.inputs?.some((i) => i.widget?.name === "flow_shift" && i.link != null);
+        shiftWidget.hidden = !wShift.hidden || !(hasOwnShift || isLinked);
+    };
+    node._hadesSyncView();
+
     migrateOutputSlot(node, "model_info", "info");
 
     const origConfigure = node.configure;
@@ -237,6 +235,8 @@ export function setupAnimaModelLoaderUI(node) {
     node.onConfigure = function () {
         if (origOnConfigure) origOnConfigure.apply(this, arguments);
         migrateOutputSlot(this, "model_info", "info");
+        hasOwnShift = Math.abs(Number(wShift.value) - 3) > 1e-4;
+        this._hadesSyncView();
         this.setDirtyCanvas?.(true, true);
     };
 
@@ -668,9 +668,9 @@ export function setupAnimaVAEDecodeUI(node) {
 
 export function setupAnimaLoaderUI(node) {
     applyNodeFrameStyle(node);
-    const names = ["model_name", "clip_name", "vae_name", "weight_dtype", "flow_shift", "clip_device"];
-    const [wModel, wClip, wVae, wDtype, wShift, wDevice] = names.map((name) => node.widgets.find((w) => w.name === name));
-    [wModel, wClip, wVae, wDtype, wShift, wDevice].forEach(hideBackingWidget);
+    const names = ["model_name", "clip_name", "vae_name", "weight_dtype", "clip_device"];
+    const [wModel, wClip, wVae, wDtype, wDevice] = names.map((name) => node.widgets.find((w) => w.name === name));
+    [wModel, wClip, wVae, wDtype, wDevice].forEach(hideBackingWidget);
 
     // The registered definition, not the node's: ComfyUI's refresh (R) registers a new one
     const includes = (part) => {
@@ -691,9 +691,6 @@ export function setupAnimaLoaderUI(node) {
 
     const advanced = [
         createStyledComboWidget(node, wDtype, { tag: "DTYPE", tagWidth: TAG_W }),
-        createSpectralSliderWidget(node, wShift, {
-            tag: "SHIFT", tagWidth: TAG_W, label: "", min: 0.5, max: 10.0, visMin: 1.0, visMax: 10.0, step: 0.05, defaultVal: 3.0,
-        }),
         createStyledComboWidget(node, wDevice, { tag: "TE DEVICE", tagWidth: TAG_W }),
     ];
     advanced.forEach((row) => node.addCustomWidget(foldWhenAdvanced(node, row)));

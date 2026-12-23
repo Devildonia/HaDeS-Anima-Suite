@@ -260,7 +260,7 @@ No group isolates one attribute: each moves composition, structure, texture and 
 
 #### 11. `Anima KSampler`
 - **Class:** `HaDeSAnimaKSampler`
-- **Purpose:** Single-pass sampler for Anima's rectified flow. Flow shift `0` inherits the shift already set on the model (from the loader); other values override it with `multiplier = 1.0` (Anima's own setting; `ModelSamplingSD3` defaults to `1000`).
+- **Purpose:** Single-pass sampler for Anima's rectified flow. Flow shift `0` inherits the shift already set on the model (3, unless a node before changed it); other values override it with `multiplier = 1.0` (Anima's own setting; `ModelSamplingSD3` defaults to `1000`).
 - **Features:**
   - **Extra schedulers:** `anima_beta57` (Beta α = 0.50, β = 0.70; more steps at low noise — measured, it converges slower than stock `beta`) and `anima_lightning_tdm` (the documented 4-step schedule, sigmas `1.0 → 0.9 → 0.75 → 0.5 → 0` at shift 3; other step counts use an improvised spacing; not tested on a TDM model).
   - **Variant profiles:** `Anima Base / Raehoshi`, `Anima Aesthetic Crisp`, `Anima Aesthetic Painterly (beta57)`, `Anima Turbo`, `Anima Lightning TDM`, `Anima 2.9B / 3.8B`.
@@ -293,11 +293,11 @@ No group isolates one attribute: each moves composition, structure, texture and 
 - **Purpose:** Loads the model, the text encoder and the VAE in one node, with the same checks as the three separate loaders below.
 - **Model list:** only the Anima `.safetensors` files of `models/diffusion_models` and `models/checkpoints` (shown as `checkpoints/...`), recognized by their header.
 - **All-in-one files:** a text encoder or VAE inside the model file is used, and its row is turned off. A workflow saved with an all-in-one file runs on a computer without the separate files.
-- **Advanced:** `weight_dtype`, `flow_shift` and `clip_device`. For an external `llm_adapter`, the text encoder's precision or the VAE's, use the separate loaders.
+- **Advanced:** `weight_dtype` and `clip_device`. The shift is set in the KSampler. For an external `llm_adapter`, the text encoder's precision or the VAE's, use the separate loaders.
 
 #### 14. `Anima Diffusion Model Loader`
 - **Class:** `HaDeSAnimaModelLoader`
-- **Purpose:** Loads Anima checkpoints in native ComfyUI or Diffusers layout (`transformer_blocks.*`, `patch_embed.proj.*`, `time_embed.t_embedder.*`, `text_conditioner.*`, converted in memory), optionally injects an external `llm_adapter` (e.g. `Anima-3.8B-expanded_adapter.safetensors`), detects `28L / 40L / 52L` topology, and sets the flow shift (`multiplier = 1.0`).
+- **Purpose:** Loads Anima checkpoints in native ComfyUI or Diffusers layout (`transformer_blocks.*`, `patch_embed.proj.*`, `time_embed.t_embedder.*`, `text_conditioner.*`, converted in memory), optionally injects an external `llm_adapter` (e.g. `Anima-3.8B-expanded_adapter.safetensors`), detects `28L / 40L / 52L` topology. `flow_shift` stays for saved workflows: its row shows only when the workflow has a value other than 3, and it counts when the KSampler's shift is `0`.
 
 #### 15. `Anima Text Encoder Loader`
 - **Class:** `HaDeSAnimaCLIPLoader`

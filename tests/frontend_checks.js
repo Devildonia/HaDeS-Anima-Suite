@@ -181,6 +181,20 @@ async (mode) => {
     }
     spec.included = saved;
 
+    // Diffusion Model Loader: the shift row shows only in a workflow saved with a value of its own
+    const oldLoader = LiteGraph.createNode("HaDeSAnimaModelLoader");
+    app.graph.add(oldLoader);
+    const shiftRow = oldLoader.widgets.find((w) => w.name === "hades_slider_flow_shift");
+    const loaderData = oldLoader.serialize();
+    delete loaderData.widgets_values_named;
+    const shiftIndex = loaderData.widgets_values.indexOf(3);
+    for (const [value, hidden] of [[3, true], [5, false]]) {
+        loaderData.widgets_values[shiftIndex] = value;
+        oldLoader.configure(loaderData);
+        const kept = oldLoader.widgets.find((w) => w.name === "flow_shift").value;
+        if (kept !== value || shiftRow.hidden !== hidden) fail(`Model Loader saved with shift ${value}: keeps ${kept}, row hidden ${shiftRow.hidden}`);
+    }
+
     // Anima Model Saver: a connected text encoder or VAE makes the file an all-in-one, whose layout is fixed
     const saver = LiteGraph.createNode("HaDeSAnimaModelSaver");
     app.graph.add(saver);
