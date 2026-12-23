@@ -1,6 +1,6 @@
 # HaDeS Anima Suite v0.4.8
 
-25 ComfyUI nodes for the **Anima** model family (CircleStone Labs / Comfy Org: `MiniTrainDIT` DiT + `Qwen3-0.6B` text encoder + 6-layer `llm_adapter` + 16-channel Wan 2.1 VAE): loaders, block, multi-model (TIES / DARE / Model Stock / SLERP) and LoRA mergers, a LoRA extractor and resizer, per-block LoRA strength, a model saver, prompt and pipeline helpers (including a local artist / character catalog), three samplers with a metadata reader for image savers and a telemetry node, with a shared canvas UI.
+26 ComfyUI nodes for the **Anima** model family (CircleStone Labs / Comfy Org: `MiniTrainDIT` DiT + `Qwen3-0.6B` text encoder + 6-layer `llm_adapter` + 16-channel Wan 2.1 VAE): loaders, block, multi-model (TIES / DARE / Model Stock / SLERP) and LoRA mergers, a LoRA extractor and resizer, per-block LoRA strength, a model saver, prompt and pipeline helpers (including a local artist / character catalog), three samplers with a metadata reader for image savers and a telemetry node, with a shared canvas UI.
 
 Claims about what block groups, presets and schedulers do are measured with [`tools/anima_ablation.py`](tools/anima_ablation.py); results are in [`tools/ABLATION_RESULTS.md`](tools/ABLATION_RESULTS.md). Lettering, LoRA training, forgetting and turbo LoRA tests are in [`tools/RESULTS.md`](https://github.com/Devildonia/HaDeS-Anima-Suite/blob/main/tools/RESULTS.md).
 
@@ -16,6 +16,7 @@ Claims about what block groups, presets and schedulers do are measured with [`to
 3. **Diffusers / Kohya / OneTrainer / Musubi key remapping.** ComfyUI does not translate Diffusers-format Anima LoRAs (`transformer_blocks.X.attn1.to_q`, `ff.net.0.proj`, `text_conditioner`, …). A 24-rule converter maps them to native `MiniTrainDIT` keys, so Diffusers and Kohya LoRAs can be loaded or merged together.
 4. **Pipeline helpers.**
    - **Prompt Studio:** strips `score_*` (and optionally `masterpiece`) tags for Anima-Aesthetic, normalizes Booru tags while keeping kaomojis and whitelisted tokens, builds the `ye-pop` / `deviantart` header, and scales the `T5XXL` emphasis weights.
+   - **Prompt Board:** large text boxes for the Prompt Studio's positive, negative, character and artist, sent through one cable.
    - **NAG:** Normalized Attention Guidance on cross-attention, for negative prompts at `CFG = 1.0` (Turbo / Lightning).
    - **Latent:** 16-channel latents with VAE validation (blocks the 64-channel Qwen-Image 2.1 VAE), 11 aspect presets, sizes snapped to 32 px.
    - **Corner Shield:** detects and heals or masks scribble-like marks in image corners.
@@ -48,8 +49,9 @@ HaDeS Anima Suite v0.4.8
 │   ├── 20. Anima LoRA Extractor
 │   ├── 21. Anima LoRA Block Weight
 │   └── 22. Anima LoRA Resize
-├── HaDeS/Anima Pipeline (7 Nodes)
+├── HaDeS/Anima Pipeline (8 Nodes)
 │   ├── 6. Anima Prompt Studio
+│   ├── 26. Anima Prompt Board
 │   ├── 23. Anima Artist & Character Picker
 │   ├── 7. Anima Attention Guidance (NAG)
 │   ├── 8. Anima Latent
@@ -204,6 +206,13 @@ No group isolates one attribute: each moves composition, structure, texture and 
   - **Style header:** in `Flat Vector / Graphic` mode, writes the non-anime header: one trigger (`ye-pop` or `deviantart`) on line 1, optional `artwork_title` on line 2, prompt on line 3. `header_mode = "Dual Legacy"` keeps the old two-trigger header; prompts that already start with a trigger are kept verbatim.
   - **Artist / character inputs:** a linked `artist` / `character` socket replaces the matching inline field (shown dimmed), even when the linked value is empty. Names are normalized to Anima form (`@artist`, spaces, literal parentheses escaped). Unescaped, `@hammer (sunset beach)` turns `(sunset beach)` into a weighted concept that leaks into the image ([results](tools/ABLATION_RESULTS.md#catalog-tags-and-parenthesis-escaping)).
   - **`t5_weight_multiplier`:** ComfyUI's Anima tokenizer (`comfy/text_encoders/anima.py`) forces the Qwen3 token weights to `1.0` and passes `(tag:weight)` through the `T5XXL` tokenizer to the `llm_adapter`; this slider scales those emphasis weights.
+  - **Advanced rows:** `t5_weight_multiplier` and the three header settings are folded behind `SHOW 4 ADVANCED` (`Show advanced inputs` in Nodes 2.0). Folded values still apply.
+
+#### 26. `Anima Prompt Board`
+- **Class:** `HaDeSAnimaPromptBoard`
+- **Purpose:** Optional large text boxes for long prompts. One cable, `board`, carries the positive, negative, character and artist texts to the Prompt Studio.
+- **Use:** connect `board` to the Prompt Studio's `board` input. The four texts then replace the Studio's own fields and its `artist` / `character` inputs, even when a box is empty, and the Studio hides those rows. `character` and `artist` take commas or one entry per line; the Picker can be linked to them.
+- **UI:** click a box's title to fold it; a folded box shows the start of its text and is still used. Extra height goes to the positive prompt first.
 
 #### 23. `Anima Artist & Character Picker`
 - **Class:** `HaDeSAnimaArtistCharacterPicker`
@@ -310,7 +319,7 @@ The suite draws its own canvas widgets (`web/hades_widgets.js`): a neutral dark 
 
 ![Anima KSampler with the HaDeS widgets (left) and the standard ComfyUI widgets (right)](docs/images/ui_hades_vs_standard.webp)
 
-To use the plain ComfyUI inputs instead, open **Settings → HaDeS Anima Suite → Appearance** and enable `Use standard ComfyUI widgets on HaDeS nodes` (setting id `HaDeS.ClassicUI`). It applies immediately to all 25 nodes; a single node can also be switched from its right-click menu (**HaDeS Suite → Use standard ComfyUI widgets**).
+To use the plain ComfyUI inputs instead, open **Settings → HaDeS Anima Suite → Appearance** and enable `Use standard ComfyUI widgets on HaDeS nodes` (setting id `HaDeS.ClassicUI`). It applies immediately to all 26 nodes; a single node can also be switched from its right-click menu (**HaDeS Suite → Use standard ComfyUI widgets**).
 
 Both the classic LiteGraph canvas and the Vue node renderer (*Nodes 2.0*, `Comfy.VueNodes.Enabled`) are supported, including the classic-widget toggle.
 
@@ -359,7 +368,7 @@ Comfyui-HaDeS-Anima-BlockMerger/
 ├── anima_loader_nodes.py     # Model / text encoder / VAE loaders and VAE Decode
 ├── web/
 │   ├── icon.png
-│   ├── hades_suite.js        # Extension entry point and settings (25 nodes)
+│   ├── hades_suite.js        # Extension entry point and settings (26 nodes)
 │   ├── data/                 # Local Danbooru tag catalog (artists, characters, series) for the picker
 │   ├── hades_widgets.js      # Shared canvas widgets, design tokens, Vue-node adapter
 │   ├── hades_mergers_ui.js   # Merger, LoRA, Saver, Extractor, Block Weight and Resize node UIs
@@ -403,7 +412,7 @@ python tests/smoke_test.py --comfy-dir /path/to/ComfyUI
 
 Add `--models --lora <an Anima LoRA>` to also merge, apply a LoRA, sample, extract a LoRA and save a ConvRot INT8 checkpoint with real Anima models (defaults: `anima-base-v1.0`, `anima-aesthetic-v1.1`, `qwen_3_06b_base`, `qwen_image_vae`; override with `--unet`, `--unet2`, `--clip`, `--vae`). Run it from the ComfyUI environment before a release.
 
-The frontend test opens that server in a headless browser and checks the HaDeS widgets on all 25 nodes, in the classic canvas and in Nodes 2.0: native widgets hidden, links dropped on a row reaching its input, sockets on their rows, the vanilla view complete and the dropdown filter box. It needs `pip install playwright`; CI runs it with Playwright's Chromium, locally `--channel msedge` or `--channel chrome` uses an installed browser:
+The frontend test opens that server in a headless browser and checks the HaDeS widgets on all 26 nodes, in the classic canvas and in Nodes 2.0: native widgets hidden, links dropped on a row reaching its input, sockets on their rows, the vanilla view complete and the dropdown filter box. It needs `pip install playwright`; CI runs it with Playwright's Chromium, locally `--channel msedge` or `--channel chrome` uses an installed browser:
 
 ```bash
 python tests/frontend_test.py --comfy-dir /path/to/ComfyUI --channel msedge

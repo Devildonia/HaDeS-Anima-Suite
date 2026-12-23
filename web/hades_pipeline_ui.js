@@ -9,6 +9,11 @@ import {
     createSpectralSliderWidget,
     createStyledTextRowWidget,
     createStyledToggleWidget,
+    createTextBoxRow,
+    createAdvancedFoldRow,
+    foldWhenAdvanced,
+    resizeAround,
+    isNodeClassicUI,
     finalizeHadesNode,
 } from "./hades_widgets.js";
 import { app } from "../../scripts/app.js";
@@ -50,6 +55,63 @@ function migratePromptStudioInputs(node) {
 
     migrateSlot("artist_in", "artist");
     migrateSlot("character_in", "character");
+}
+
+const isInputLinked = (node, name) => node.inputs?.find((i) => i.name === name)?.link != null;
+
+// Text boxes under a title row each. A folded or linked box is hidden; the vanilla view always shows them.
+// `isReplaced`: the texts come from somewhere else, so only the rows that hold a cable stay.
+function installTextBoxes(node, boxes, isReplaced = () => false, inlineRows = []) {
+    const update = () => resizeAround(node, () => node._hadesSyncView());
+    const rows = boxes.map(({ box, minHeight, ...look }) => {
+        if (minHeight) box.options.getMinHeight = () => minHeight;
+        const row = node.addCustomWidget(createTextBoxRow(node, box, { ...look, onToggle: update }));
+        row._linkedText = () => (isReplaced() ? "replaced by the Prompt Board" : null);
+        return row;
+    });
+    const boxWidgets = boxes.map((b) => b.box);
+    node.widgets = node.widgets
+        .filter((w) => !rows.includes(w) && !boxWidgets.includes(w))
+        .concat(rows.flatMap((row, i) => [row, boxWidgets[i]]));
+
+    node._hadesSyncView = () => {
+        const isVanilla = isNodeClassicUI(node);
+        rows.forEach((row, i) => {
+            const isLinked = isInputLinked(node, boxWidgets[i].name);
+            boxWidgets[i].hidden = !isVanilla && (row.isFolded() || isLinked || isReplaced());
+            row.hidden = isVanilla || (isReplaced() && !isLinked);
+        });
+        for (const { row, socket } of inlineRows) row.hidden = isVanilla || (isReplaced() && !isInputLinked(node, socket));
+    };
+
+    const origOnConnectionsChange = node.onConnectionsChange;
+    node.onConnectionsChange = function () {
+        origOnConnectionsChange?.apply(this, arguments);
+        update();
+    };
+    const origOnConfigure = node.onConfigure;
+    node.onConfigure = function () {
+        origOnConfigure?.apply(this, arguments);
+        this._hadesSyncView();
+        // Workflows saved before the boxes could hide keep their empty space otherwise
+        if (boxWidgets.every((box) => box.hidden)) this.size[1] = this.computeSize()[1] + 8;
+    };
+}
+
+export function setupPromptBoardUI(node) {
+    applyNodeFrameStyle(node);
+    const box = (name) => node.widgets.find((w) => w.name === name);
+    installTextBoxes(node, [
+        { box: box("positive"), tag: "POSITIVE", color: HADES_THEME.ok, minHeight: 130 },
+        { box: box("negative"), tag: "NEGATIVE", color: HADES_THEME.danger, minHeight: 70 },
+        { box: box("character"), tag: "CHARACTER", color: HADES_THEME.accent },
+        { box: box("artist"), tag: "ARTIST", color: HADES_THEME.warn },
+    ]);
+    // Extra height goes to the positive prompt first
+    const isPositiveOpen = () => !box("positive").hidden;
+    box("negative").options.getMaxHeight = () => (isPositiveOpen() ? 110 : undefined);
+    for (const name of ["character", "artist"]) box(name).options.getMaxHeight = () => (isPositiveOpen() ? 70 : undefined);
+    finalizeHadesNode(node, 440);
 }
 
 export function setupPromptStudioUI(node) {
@@ -110,7 +172,9 @@ export function setupPromptStudioUI(node) {
                 const isAesthetic = String(wVariant?.value || "").includes("Aesthetic");
                 const isVector = String(wStyle?.value || "").includes("Flat Vector");
                 const t5Scale = Number(wT5Mult?.value ?? 1.0);
-                const posText = String(wPos?.value || "");
+                const board = node.inputs?.findIndex((i) => i.name === "board");
+                const source = isInputLinked(node, "board") ? node.getInputNode(board)?.widgets?.find((w) => w.name === "positive") : wPos;
+                const posText = String(source?.value || "");
                 const hasSlop = /score_\d|masterpiece|best quality/i.test(posText);
 
                 ctx.font = "600 9px ui-monospace, Consolas, monospace";
@@ -191,8 +255,8 @@ export function setupPromptStudioUI(node) {
         })
     );
 
-    const t5Widget = node.addCustomWidget(
-        createSpectralSliderWidget(node, wT5Mult, {
+    node.addCustomWidget(
+        foldWhenAdvanced(node, createSpectralSliderWidget(node, wT5Mult, {
             tag: "T5 WGT",
             rangeTag: "T5 MULT",
             tagWidth: TAG_W,
@@ -205,16 +269,11 @@ export function setupPromptStudioUI(node) {
             step: 0.05,
             defaultVal: 1.0,
             tooltip: `<strong>T5 Query Emphasis Multiplier</strong><br>Scales token-level attention weight scaling exiting the llm_adapter bridge.<br><span style="color:#8fb4f0">• 1.00:</span> Standard balanced emphasis.<br><span style="color:#8fb4f0">• > 1.00:</span> Amplifies tag weights for stronger visual feature compliance.`,
-        })
+        }))
     );
 
     // A linked artist / character socket replaces its inline row (see process_prompt)
-    const isSocketLinked = (name) => node.inputs?.find((i) => i.name === name)?.link != null;
-    const origOnConnectionsChange = node.onConnectionsChange;
-    node.onConnectionsChange = function () {
-        origOnConnectionsChange?.apply(this, arguments);
-        this.setDirtyCanvas(true, true);
-    };
+    const hasBoard = () => isInputLinked(node, "board");
 
     const charWidget = wChar
         ? node.addCustomWidget(
@@ -224,8 +283,8 @@ export function setupPromptStudioUI(node) {
                   tagWidth: TAG_W,
                   promptTitle: "Enter Character Tag(s) (e.g. frieren, sousou no frieren)",
                   emptyPlaceholder: "Optional: character, series",
-                  isDisabled: () => isSocketLinked("character"),
-                  disabledText: "From the linked character input",
+                  isDisabled: () => isInputLinked(node, "character"),
+                  disabledText: () => (hasBoard() ? "Replaced by the Prompt Board" : "From the linked character input"),
                   tooltip: `<strong>Character & Series Tags</strong><br>Enter character names and franchises (e.g. frieren, sousou no frieren). Automatically formatted into canonical character position.`,
               })
           )
@@ -239,8 +298,8 @@ export function setupPromptStudioUI(node) {
                   tagWidth: TAG_W,
                   promptTitle: "Enter Artist Tag(s) (e.g. @zocehuy, (@zocehuy:1.2), wlop)",
                   emptyPlaceholder: "Optional: @artist tags",
-                  isDisabled: () => isSocketLinked("artist"),
-                  disabledText: "From the linked artist input",
+                  isDisabled: () => isInputLinked(node, "artist"),
+                  disabledText: () => (hasBoard() ? "Replaced by the Prompt Board" : "From the linked artist input"),
                   tooltip: `<strong>Artist & Style Tags</strong><br>Enter artist handles with optional weights (e.g. @zocehuy, (@zocehuy:1.2)). Automatically prefixed with '@' and placed in canonical artist position.`,
               })
           )
@@ -251,39 +310,47 @@ export function setupPromptStudioUI(node) {
     [wHeaderMode, wHeaderTrig, wArtTitle].forEach(hideBackingWidget);
     if (wHeaderMode) {
         node.addCustomWidget(
-            createStyledComboWidget(node, wHeaderMode, {
+            foldWhenAdvanced(node, createStyledComboWidget(node, wHeaderMode, {
                 tag: "HEADER",
                 tagWidth: TAG_W,
                 tooltip: `<strong>Dataset header format</strong><br>Used by the Flat Vector style. Canonical: trigger on line 1, optional title on line 2, prompt on line 3. Dual Legacy: ye-pop + deviantart.`,
-            })
+            }))
         );
     }
     if (wHeaderTrig) {
         node.addCustomWidget(
-            createStyledComboWidget(node, wHeaderTrig, {
+            foldWhenAdvanced(node, createStyledComboWidget(node, wHeaderTrig, {
                 tag: "TRIGGER",
                 tagWidth: TAG_W,
                 tooltip: `<strong>Dataset trigger</strong><br>Line 1 of the canonical header (ye-pop or deviantart).`,
-            })
+            }))
         );
     }
     if (wArtTitle) {
         node.addCustomWidget(
-            createStyledTextRowWidget(node, wArtTitle, {
+            foldWhenAdvanced(node, createStyledTextRowWidget(node, wArtTitle, {
                 tag: "TITLE",
                 tagWidth: TAG_W,
                 promptTitle: "Artwork title / alt-text (header line 2)",
                 emptyPlaceholder: "Optional artwork title (header line 2)",
                 tooltip: `<strong>Artwork title</strong><br>Optional line 2 of the canonical header. Leave empty to omit it.`,
-            })
+            }))
         );
     }
 
-    // Keep multiline prompt textboxes at the bottom of the node
-    if (Array.isArray(node.widgets) && (wPos || wNeg)) {
-        const tail = [wPos, wNeg].filter(Boolean);
-        node.widgets = node.widgets.filter((w) => !tail.includes(w)).concat(tail);
-    }
+    node.addCustomWidget(createAdvancedFoldRow(4));
+    installTextBoxes(
+        node,
+        [
+            { box: wPos, tag: "POSITIVE", color: HADES_THEME.ok },
+            { box: wNeg, tag: "NEGATIVE", color: HADES_THEME.danger },
+        ],
+        hasBoard,
+        [
+            { row: charWidget, socket: "character" },
+            { row: artistWidget, socket: "artist" },
+        ]
+    );
 
     const origConfigure = node.configure;
     node.configure = function (info) {
@@ -1573,6 +1640,7 @@ export function setupArtistCharacterPickerUI(node) {
 
 export const PIPELINE_NODE_DISPATCH = {
     HaDeSAnimaPromptStudio: setupPromptStudioUI,
+    HaDeSAnimaPromptBoard: setupPromptBoardUI,
     HaDeSAnimaArtistCharacterPicker: setupArtistCharacterPickerUI,
     HaDeSAnimaAttentionGuidance: setupAttentionGuidanceUI,
     HaDeSAnimaLatentPipelineGuard: setupLatentPipelineGuardUI,

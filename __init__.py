@@ -2311,6 +2311,7 @@ class HaDeSAnimaCLIPBlockMerger:
 from .anima_pipeline_nodes import (
     HaDeSAnimaPromptStudio,
     HaDeSAnimaArtistCharacterPicker,
+    HaDeSAnimaPromptBoard,
     HaDeSAnimaAttentionGuidance,
     HaDeSAnimaLatentPipelineGuard,
     HaDeSAnimaUniversalLoraLoader,
@@ -2649,6 +2650,7 @@ NODE_CLASS_MAPPINGS = {
     "HaDeSAnimaLoraBlockWeight": HaDeSAnimaLoraBlockWeight,
     "HaDeSAnimaLoraResize": HaDeSAnimaLoraResize,
     "HaDeSAnimaPromptStudio": HaDeSAnimaPromptStudio,
+    "HaDeSAnimaPromptBoard": HaDeSAnimaPromptBoard,
     "HaDeSAnimaArtistCharacterPicker": HaDeSAnimaArtistCharacterPicker,
     "HaDeSAnimaAttentionGuidance": HaDeSAnimaAttentionGuidance,
     "HaDeSAnimaLatentPipelineGuard": HaDeSAnimaLatentPipelineGuard,
@@ -2677,6 +2679,7 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "HaDeSAnimaLoraBlockWeight": "Anima LoRA Block Weight",
     "HaDeSAnimaLoraResize": "Anima LoRA Resize",
     "HaDeSAnimaPromptStudio": "Anima Prompt Studio",
+    "HaDeSAnimaPromptBoard": "Anima Prompt Board",
     "HaDeSAnimaArtistCharacterPicker": "Anima Artist & Character Picker",
     "HaDeSAnimaAttentionGuidance": "Anima Attention Guidance (NAG)",
     "HaDeSAnimaLatentPipelineGuard": "Anima Latent",

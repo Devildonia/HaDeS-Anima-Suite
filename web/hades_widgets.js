@@ -161,7 +161,7 @@ function drawLinkedRows(widget) {
         ctx.fillStyle = HADES_THEME.textSecondary;
         ctx.textAlign = "left";
         ctx.textBaseline = "middle";
-        ctx.fillText("from the linked input", x + tagW + 10, y + 2 + h / 2 + 0.5);
+        ctx.fillText(this._linkedText?.() ?? "from the linked input", x + tagW + 10, y + 2 + h / 2 + 0.5);
         ctx.restore();
     };
 }
@@ -439,6 +439,8 @@ export function setNodeClassicUI(node, enableClassic, skipResize = false, isUser
         }
     }
 
+    node._hadesSyncView?.();
+
     // 3. Node frame styling
     if (isClassic) {
         node.color = node._defaultHadesColor || undefined;
@@ -492,6 +494,114 @@ export function hideBackingWidget(widget) {
     widget.hidden = true;
     widget.computeSize = () => [0, -4];
     widget.draw = () => {};
+}
+
+// Inputs marked advanced in Python: Nodes 2.0 folds them behind the node's own "Show advanced inputs" button, the classic canvas
+// behind a SHOW ADVANCED row. Both use node.showAdvanced (saved with the workflow); ComfyUI's "always show advanced" setting wins.
+const alwaysShowAdvanced = () => app.extensionManager?.setting?.get?.("Comfy.Node.AlwaysShowAdvancedWidgets") === true;
+
+export function foldWhenAdvanced(node, row) {
+    const isFolded = () => !node.showAdvanced && !alwaysShowAdvanced();
+    row.options = { ...row.options, advanced: true };
+    const { computeSize, draw, mouse } = row;
+    row.computeSize = function (width) {
+        return isFolded() ? [0, -4] : computeSize.call(this, width);
+    };
+    row.draw = function (...args) {
+        if (!isFolded()) draw.apply(this, args);
+    };
+    row.mouse = function (...args) {
+        return isFolded() ? false : mouse.apply(this, args);
+    };
+    return row;
+}
+
+export function createAdvancedFoldRow(count) {
+    const isNative = () => LiteGraph.vueNodesMode || alwaysShowAdvanced();
+    return {
+        name: "hades_advanced_fold",
+        type: "custom",
+        value: "",
+        options: { serialize: false },
+        serialize: false,
+        computeSize: (width) => (isNative() ? [0, -4] : [width, 22]),
+        draw(ctx, node, width, y) {
+            if (isNative()) return;
+            ctx.save();
+            drawRowSurface(ctx, 12, y + 2, width - 24, 18);
+            ctx.font = HADES_FONT.label;
+            ctx.fillStyle = HADES_THEME.textMuted;
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(`${node.showAdvanced ? "▾ HIDE" : "▸ SHOW"} ${count} ADVANCED`, width / 2, y + 11.5);
+            ctx.restore();
+        },
+        mouse(event, pos, node) {
+            if (isNative() || (event.type !== "pointerdown" && event.type !== "mousedown")) return false;
+            resizeAround(node, () => {
+                node.showAdvanced = !node.showAdvanced;
+            });
+            return true;
+        },
+    };
+}
+
+// Apply a change that shows or hides rows: the node grows or shrinks by exactly that much, so boxes the user enlarged keep their size.
+// Without an open text box nothing can fill spare height, so the node fits its rows.
+export function resizeAround(node, change) {
+    const before = node.computeSize()[1];
+    change();
+    const after = node.computeSize()[1];
+    const hasOpenBox = node.widgets.some((w) => w.element && !w.hidden);
+    const height = hasOpenBox ? Math.max(after, node.size[1] + after - before) : after + 8;
+    if (height !== node.size[1]) node.setSize([node.size[0], height]);
+    if (node.graph) node.graph._version = (node.graph._version || 0) + 1;
+    node.setDirtyCanvas(true, true);
+}
+
+// Title row of a multiline text box: a click folds the box, and the folded row previews its text.
+export function createTextBoxRow(node, box, { tag, color, onToggle }) {
+    const isFolded = () => (node.properties?.folded_boxes || []).includes(box.name);
+    return {
+        name: `hades_box_${box.name}`,
+        _hadesBackingWidget: box,
+        _hadesTag: tag,
+        type: "custom",
+        value: "",
+        options: { serialize: false },
+        serialize: false,
+        isFolded,
+        computeSize: (width) => [width, 28],
+        draw(ctx, n, width, y) {
+            const x = 12, w = width - 24, h = 24, rowY = y + 2;
+            const folded = isFolded();
+            ctx.save();
+            drawRowSurface(ctx, x, rowY, w, h);
+            drawRowLabel(ctx, x, rowY, h, 84, tag, color);
+            ctx.textBaseline = "middle";
+            ctx.font = HADES_FONT.text;
+            ctx.fillStyle = HADES_THEME.textMuted;
+            ctx.textAlign = "right";
+            ctx.fillText(folded ? "▸" : "▾", x + w - 9, rowY + h / 2 + 0.5);
+            if (folded) {
+                ctx.beginPath();
+                ctx.rect(x + 88, rowY, w - 112, h);
+                ctx.clip();
+                const text = String(box.value || "").replace(/\s+/g, " ").trim();
+                if (text) ctx.fillStyle = HADES_THEME.textSecondary;
+                ctx.textAlign = "left";
+                ctx.fillText(text || "empty", x + 88, rowY + h / 2 + 0.5);
+            }
+            ctx.restore();
+        },
+        mouse(event) {
+            if (event.type !== "pointerdown" && event.type !== "mousedown") return false;
+            const closed = node.properties.folded_boxes || [];
+            node.properties.folded_boxes = isFolded() ? closed.filter((name) => name !== box.name) : [...closed, box.name];
+            onToggle();
+            return true;
+        },
+    };
 }
 
 const HADES_ICON_IMG = new Image();
@@ -676,7 +786,7 @@ export function applyNodeFrameStyle(node) {
             let moved = false;
             for (const w of this.widgets || []) {
                 const backing = w._hadesBackingWidget;
-                if (!backing || w.y == null || backing.y === w.y + 4) continue;
+                if (!backing?.hidden || w.hidden || w.y == null || backing.y === w.y + 4) continue;
                 backing.y = w.y + 4;
                 moved = true;
             }
@@ -1382,7 +1492,7 @@ export function createStyledTextRowWidget(node, backingWidget, config = {}) {
         onEdit = null,
         displayValue = null,
         isDisabled = null,
-        disabledText = "",
+        disabledText = () => "",
         tooltip = config.tooltip || backingWidget?.tooltip || backingWidget?.options?.tooltip || "",
     } = config;
 
@@ -1437,7 +1547,7 @@ export function createStyledTextRowWidget(node, backingWidget, config = {}) {
             ctx.beginPath();
             ctx.rect(x + tagW + 8, rowY, w - tagW - sfxW - 14, h);
             ctx.clip();
-            const shown = disabled ? disabledText : displayVal;
+            const shown = disabled ? disabledText() : displayVal;
             ctx.font = shown && !disabled ? HADES_FONT.text : `italic ${HADES_FONT.text}`;
             ctx.fillStyle = shown && !disabled ? HADES_THEME.textPrimary : HADES_THEME.textMuted;
             ctx.textAlign = "left";

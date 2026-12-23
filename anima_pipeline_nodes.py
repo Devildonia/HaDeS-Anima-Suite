@@ -504,6 +504,35 @@ def _encode_anima_clip_with_t5_scale(clip, text, t5_weight_multiplier=1.0):
     return clip.encode_from_tokens_scheduled(tokens)
 
 
+class HaDeSAnimaPromptBoard:
+    @classmethod
+    def INPUT_TYPES(s):
+        return {
+            "required": {
+                "positive": ("STRING", {"default": "", "multiline": True, "placeholder": "positive prompt"}),
+                "negative": ("STRING", {
+                    "default": "worst quality, low quality, bad anatomy, bad hands, blurry, jpeg artifacts, artist name, watermark, signature",
+                    "multiline": True,
+                }),
+                "character": ("STRING", {"default": "", "multiline": True, "placeholder": "character, series"}),
+                "artist": ("STRING", {"default": "", "multiline": True, "placeholder": "@artist, (@artist:1.2)"}),
+            },
+        }
+
+    RETURN_TYPES = ("HADES_PROMPT_BOARD",)
+    RETURN_NAMES = ("board",)
+    FUNCTION = "collect"
+    CATEGORY = "HaDeS/Anima Pipeline"
+    DESCRIPTION = "Large boxes for the positive, negative, character and artist text of Anima Prompt Studio, sent through one cable."
+
+    def collect(self, positive, negative, character, artist):
+        def tag_list(text):
+            lines = (line.strip().strip(",").strip() for line in text.splitlines())
+            return ", ".join(line for line in lines if line)
+
+        return ({"positive": positive, "negative": negative, "character": tag_list(character), "artist": tag_list(artist)},)
+
+
 class HaDeSAnimaPromptStudio:
     @classmethod
     def INPUT_TYPES(s):
@@ -527,7 +556,7 @@ class HaDeSAnimaPromptStudio:
                     "tooltip": "Normalize Booru tags to lowercase, replace underscores with spaces (except score_* / score_*_up, safe_for_work, kaomojis), escape literal parens, order into canonical buckets, and preserve natural language capitalization."
                 }),
                 "t5_weight_multiplier": ("FLOAT", {
-                    "default": 1.00, "min": 0.0, "max": 2.5, "step": 0.05,
+                    "advanced": True, "default": 1.00, "min": 0.0, "max": 2.5, "step": 0.05,
                     "tooltip": "Scales T5XXL query-token emphasis weights (tag:weight) exiting Anima's llm_adapter bridge."
                 }),
                 "character_tag": ("STRING", {
@@ -557,18 +586,24 @@ class HaDeSAnimaPromptStudio:
                     "Canonical (1 Trigger + Title)",
                     "Dual Legacy (ye-pop + deviantart)",
                 ], {
+                    "advanced": True,
                     "tooltip": "Flat Vector / Graphic header format. Canonical = CircleStone Labs 3-line format: trigger on Line 1, optional artwork title on Line 2, prompt on Line 3. Dual Legacy = legacy ye-pop\ndeviantart header."
                 }),
                 "header_trigger": (["ye-pop", "deviantart"], {
+                    "advanced": True,
                     "tooltip": "Dataset trigger for Line 1 of the canonical header."
                 }),
                 "artwork_title": ("STRING", {
+                    "advanced": True,
                     "default": "",
                     "tooltip": "Optional artwork title / alt-text for Line 2 of the canonical header. Leave empty to omit Line 2."
                 }),
                 "character": ("STRING", {
                     "forceInput": True,
                     "tooltip": "Optional external character tag(s) input from selector or text nodes."
+                }),
+                "board": ("HADES_PROMPT_BOARD", {
+                    "tooltip": "Anima Prompt Board. Connected, its four texts replace this node's own."
                 }),
             }
         }
@@ -583,7 +618,10 @@ class HaDeSAnimaPromptStudio:
                        clip=None, artist=None, character=None,
                        header_mode="Canonical (1 Trigger + Title)",
                        header_trigger="ye-pop",
-                       artwork_title=""):
+                       artwork_title="", board=None):
+        if board is not None:
+            positive_prompt, negative_prompt = board["positive"], board["negative"]
+            character, artist = board["character"], board["artist"]
         # A linked socket replaces its inline widget (even when the upstream value is empty)
         effective_char = str(character if character is not None else character_tag).strip()
         effective_artist = str(artist if artist is not None else artist_tag).strip()
@@ -620,7 +658,7 @@ class HaDeSAnimaPromptStudio:
             f"Style Mode: {style_mode} | Booru Sanitizer: {booru_sanitizer}",
             f"Active Positive Tags: {pos_stats['tag_count']} | Stripped Slop Tags: {total_stripped} | Header Injected: {pos_stats['header_injected']} (mode: {header_mode}, trigger: {header_trigger})",
             f"Character: {effective_char or 'None'} (Socket: {character is not None}) | Artist: {effective_artist or 'None'} (Socket: {artist is not None})",
-            f"T5 Query Emphasis Scale: {t5_weight_multiplier:.2f}x | CLIP Connected: {clip is not None}",
+            f"T5 Query Emphasis Scale: {t5_weight_multiplier:.2f}x | CLIP Connected: {clip is not None} | Prompt Board: {board is not None}",
             "\n--- FORMATTED POSITIVE PROMPT (CANONICAL ORDER) ---",
             fmt_pos,
         ]

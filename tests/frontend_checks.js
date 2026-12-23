@@ -12,7 +12,7 @@ async (mode) => {
     LGraphCanvas.active_canvas = app.canvas;
 
     const types = Object.keys(LiteGraph.registered_node_types).filter((t) => t.startsWith("HaDeSAnima")).sort();
-    if (types.length !== 25) fail(`expected 25 HaDeS node types, got ${types.length}`);
+    if (types.length !== 26) fail(`expected 26 HaDeS node types, got ${types.length}`);
 
     const nodes = [];
     let x = 0;
@@ -58,7 +58,7 @@ async (mode) => {
             // A link dropped on a row goes to that row's input, not to the first input of its type
             if (node.getSlotFromWidget(row) !== input) fail(`${t}: dropping on row '${row.name}' does not target '${input.name}'`);
             // The input socket sits on its row (hidden widgets are skipped by the layout)
-            if (mode === "classic" && row.y != null && Math.abs(input.pos?.[1] - (row.y + 14)) > 2) {
+            if (mode === "classic" && row.y != null && row._hadesBackingWidget.hidden && !row.hidden && row.computeSize(400)[1] > 0 && Math.abs(input.pos?.[1] - (row.y + 14)) > 2) {
                 fail(`${t}: socket of '${input.name}' at y=${input.pos?.[1]}, its row is at y=${row.y}`);
             }
         }
@@ -74,7 +74,8 @@ async (mode) => {
         if (mode === "vue") {
             const el = document.querySelector(`[data-node-id="${node.id}"]`);
             if (!el) fail(`${t}: no Vue node element`);
-            else if (el.querySelectorAll("canvas").length < styled.length) fail(`${t}: Vue node renders ${el.querySelectorAll("canvas").length} widget canvases for ${styled.length} styled rows`);
+            const shown = styled.filter((w) => !w.options?.advanced).length;
+            if (el && el.querySelectorAll("canvas").length < shown) fail(`${t}: Vue node renders ${el.querySelectorAll("canvas").length} widget canvases for ${shown} styled rows`);
         }
     }
 
@@ -126,12 +127,44 @@ async (mode) => {
     const latent = LiteGraph.createNode("HaDeSAnimaLatentPipelineGuard");
     app.graph.add(latent);
     const old = latent.serialize();
+    delete old.widgets_values_named;  // saved by newer frontends only, and preferred over the positional values
     const values = ["Custom (Auto-Snap to 32px Grid)", 1152, 1536, 2, true];
     latent.configure({ ...old, widgets_values: values, outputs: old.outputs.slice(0, 4) });
     const names = ["resolution_preset", "custom_width", "custom_height", "batch_size", "prevent_29b_white_bg_bias", "seed", "control_after_generate"];
     const loaded = names.map((n) => latent.widgets.find((w) => w.name === n)?.value);
     if (JSON.stringify(loaded) !== JSON.stringify([...values, 0, "fixed"])) fail(`Anima Latent from an older workflow loads as ${JSON.stringify(loaded)}`);
     if (latent.outputs.at(-1)?.name !== "seed") fail("Anima Latent from an older workflow has no seed output");
+
+    // Prompt Board: linked, the Prompt Studio hides its own texts and shrinks; a folded box survives save and load
+    const studio = LiteGraph.createNode("HaDeSAnimaPromptStudio");
+    const board = LiteGraph.createNode("HaDeSAnimaPromptBoard");
+    app.graph.add(studio);
+    app.graph.add(board);
+    const texts = ["positive_prompt", "negative_prompt"].map((n) => studio.widgets.find((w) => w.name === n));
+    const openHeight = studio.size[1];
+    const slot = studio.inputs.findIndex((i) => i.name === "board");
+    board.connect(0, studio, slot);
+    if (texts.some((w) => !w.hidden)) fail("Prompt Studio shows its text boxes with a Prompt Board linked");
+    if (studio.size[1] >= openHeight - 150) fail(`Prompt Studio stays ${studio.size[1]} px high with a Prompt Board linked (${openHeight} without)`);
+    studio.disconnectInput(slot);
+    if (texts.some((w) => w.hidden)) fail("Prompt Studio does not bring its text boxes back without the Prompt Board");
+    if (studio.size[1] !== openHeight) fail(`Prompt Studio is ${studio.size[1]} px high after unlinking the Prompt Board, was ${openHeight}`);
+
+    const negative = board.widgets.find((w) => w.name === "negative");
+    negative.value = "blurry";
+    board.widgets.find((w) => w.name === "hades_box_negative").mouse(new PointerEvent("pointerdown"), [60, 60], board);
+    const copy = LiteGraph.createNode("HaDeSAnimaPromptBoard");
+    app.graph.add(copy);
+    copy.configure({ ...board.serialize(), id: copy.id });
+    const loadedBox = copy.widgets.find((w) => w.name === "negative");
+    if (!negative.hidden || !loadedBox.hidden || loadedBox.value !== "blurry") fail("a folded Prompt Board box does not load folded with its text");
+
+    // Advanced rows: folded until asked for
+    const advanced = studio.widgets.filter((w) => w.options?.advanced && !w._isHadesBacking);
+    if (advanced.length !== 4) fail(`Prompt Studio has ${advanced.length} advanced rows, not 4`);
+    if (advanced.some((w) => w.computeSize(400)[1] > 0)) fail("Prompt Studio's advanced rows are open by default");
+    studio.showAdvanced = true;
+    if (advanced.some((w) => w.computeSize(400)[1] <= 0)) fail("Prompt Studio's advanced rows do not open");
 
     // A row whose input is linked is still drawn: the frontend skips custom widgets it marks as suppressed by the connection
     const seedRow = sampler.widgets.find((w) => w.name === "hades_text_seed");

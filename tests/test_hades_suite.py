@@ -1958,7 +1958,7 @@ def test_25_info_meta_contract():
                 assert keys == set(schema[node_id]), f"{cls.name}/{node_id}: keys {sorted(keys)} != schema {sorted(schema[node_id])}"
                 covered.add(cls.name)
                 seen_ids.add(node_id)
-    missing = node_classes - covered - {"HaDeSAnimaSuiteTelemetry", "HaDeSAnimaSamplerMetadata"}
+    missing = node_classes - covered - {"HaDeSAnimaSuiteTelemetry", "HaDeSAnimaSamplerMetadata", "HaDeSAnimaPromptBoard"}
     assert not missing, f"Nodes without a HADES_META trailer: {sorted(missing)}"
     assert seen_ids == set(schema), f"Schema ids never emitted: {sorted(set(schema) - seen_ids)}"
 
@@ -2408,6 +2408,20 @@ def test_33_cross_depth_28_40():
     print("[OK] Test 33: 28 <-> 40 block alignment (mergers, multi-merger, LoRAs, sliders, unknown depths) verified")
 
 
+def test_35_prompt_board():
+    """The board's four texts give the same prompt as the Studio's own fields, and replace them when linked."""
+    pipe = hades.anima_pipeline_nodes
+    studio = pipe.HaDeSAnimaPromptStudio()
+    fixed = ("Anima Base 2B (Keep Quality Tags)", "Standard Anime / Illustration", True, 1.0)
+    own = studio.process_prompt(*fixed, "frieren, sousou no frieren", "wlop, dairi", "1girl, solo", "blurry")
+    board, = pipe.HaDeSAnimaPromptBoard().collect("1girl, solo", "blurry", "frieren,\n\nsousou no frieren\n", "wlop\ndairi,")
+    linked = studio.process_prompt(*fixed, "miku", "ignored", "1boy", "ugly", artist="other", character="other", board=board)
+    assert linked[2:4] == own[2:4], (linked[2:4], own[2:4])
+    empty, = pipe.HaDeSAnimaPromptBoard().collect("1girl", "", "", "")
+    assert "miku" not in studio.process_prompt(*fixed, "miku", "ignored", "1boy", "ugly", board=empty)[2]
+    print("[OK] Test 35: Prompt Board texts, one per line or comma-separated, replace the Prompt Studio's own")
+
+
 def test_34_merge_math_and_atomic_saves():
     # ties at the cut keep exactly k entries; a model at weight 0 changes nothing; opposite tensors stay finite and non-zero
     assert int((hades._ties_trim(torch.ones(4, 4), 0.5) != 0).sum()) == 8
@@ -2476,4 +2490,5 @@ if __name__ == "__main__":
     test_32_multi_model_merger()
     test_33_cross_depth_28_40()
     test_34_merge_math_and_atomic_saves()
-    print("\nALL 34 HADES ANIMA SUITE TEST SUITES PASSED!")
+    test_35_prompt_board()
+    print("\nALL 35 HADES ANIMA SUITE TEST SUITES PASSED!")

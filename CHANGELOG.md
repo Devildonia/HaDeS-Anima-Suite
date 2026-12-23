@@ -9,8 +9,10 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 - **Anima Latent has a seed and a `seed` output:** connect it to every node with a `seed` input, so one value reproduces the whole image. It starts on `fixed`; saved workflows load as before.
+- **Anima Prompt Board** (node 26, optional): large boxes for the positive, negative, character and artist texts, connected to Anima Prompt Studio's new `board` input with one cable. Each box folds with a click on its title. With the Board connected, the Studio hides its own fields.
 
 ### Fixed
+- **Anima Prompt Studio** no longer keeps an empty space where a prompt box was when its text comes from a cable.
 - **Click a slider's number to type a value:** the click was compared with the rail instead of the number box, so nothing opened.
 - **Flow shift sliders reach 10,** the widget's maximum; they stopped at 6 and only the + button went further (KSampler, Dual-Pass, Triple-Pass, Model Loader).
 - **One tooltip at a time:** rows showed ComfyUI's tooltip and the suite's together, the second one lagging a mouse move behind and changing while a slider was dragged. A clicked row no longer keeps its highlighted border.
@@ -18,6 +20,7 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 - **Anima KSampler:** the sigma curve is gone from the banner, and only the scheduler, denoise and shift keep a (short) tooltip.
+- **Anima Prompt Studio:** the T5 multiplier and the header settings are folded as advanced inputs, and the two prompt boxes have a title that folds them.
 - **Anima Latent:** the aspect-ratio box is gone from the banner.
 
 ## [0.4.8] - 2026-12-23
