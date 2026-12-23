@@ -168,8 +168,39 @@ function drawLinkedRows(widget) {
 
 // Vue nodes paint each legacy widget into its own <canvas> (WidgetLegacy), sized from getBoundingClientRect(),
 // which includes the graph zoom. Re-fit it to its CSS layout width so drawn bounds match pointer offsets at any zoom.
+// ComfyUI's side panel paints the same widget into one more canvas, in both renderers. A row's click areas belong to the
+// canvas that painted it last, and triggerDraw only repaints the last one mounted (none once the panel closes).
+const measureCtx = document.createElement("canvas").getContext("2d");
+
 function wrapVueWidgetDraw(widget) {
-    const draw = widget.draw;
+    const { draw, mouse } = widget;
+    const painted = new Map();
+    let lastCanvas = null;
+    widget._repaintCanvases = function (node) {
+        for (const [el, args] of painted) {
+            if (el === app.canvas?.canvas) continue;
+            if (!el.isConnected) {
+                painted.delete(el);
+                continue;
+            }
+            const ratio = el.width / args[0];
+            el.width = el.width;  // clears it and its transform
+            const ctx = el.getContext("2d");
+            ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+            lastCanvas = el;
+            draw.call(this, ctx, node, ...args);
+        }
+    };
+    widget._useCanvas = function (el, node) {
+        const args = painted.get(el);
+        if (!args || el === lastCanvas) return;
+        lastCanvas = el;
+        draw.call(this, measureCtx, node, ...args);
+    };
+    if (mouse) widget.mouse = function (event, pos, node) {
+        this._useCanvas(event.target, node);
+        return mouse.call(this, event, pos, node);
+    };
     widget.draw = function (ctx, node, width, y, height) {
         const el = ctx.canvas;
         if (LiteGraph.vueNodesMode && el !== app.canvas?.canvas) {
@@ -177,18 +208,23 @@ function wrapVueWidgetDraw(widget) {
             if (el.clientWidth && Math.abs(el.clientWidth - width) > 1) {
                 const ratio = el.width / width;
                 width = el.clientWidth;
-                this.width = width;
                 el.width = width * ratio;
                 ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
             }
         }
+        painted.set(el, [width, y, height]);
+        lastCanvas = el;
         return draw.call(this, ctx, node, width, y, height);
     };
 }
 
 // WidgetLegacy only repaints on resize or the widget's own callback; our rows read hidden backing widgets.
 function redrawVueWidgets(node) {
-    for (const w of node._hadesCustomWidgets || []) w.triggerDraw?.();
+    for (const w of node.widgets || []) {
+        if (!w._repaintCanvases) continue;
+        w.triggerDraw?.();
+        w._repaintCanvases(node);
+    }
 }
 
 export function setWidgetValue(widget, value, node) {
@@ -266,6 +302,7 @@ if (typeof window !== "undefined" && !window._hadesTooltipGlobalInit) {
 
             for (const w of widgets) {
                 if (w.hidden) continue;
+                w._useCanvas?.(e.target, w.node);
 
                 // 1. Check banner action buttons
                 if (Array.isArray(w._btnBounds)) {
@@ -766,7 +803,10 @@ export function applyNodeFrameStyle(node) {
                 this._hadesCustomWidgets = this._hadesCustomWidgets || [];
                 this._hadesCustomWidgets.push(widget);
             }
-            return origAddCustomWidget.apply(this, arguments);
+            const added = origAddCustomWidget.apply(this, arguments);
+            // The side panel leaves its own width on the row, and the graph canvas would paint the row that wide
+            if (widget?.draw) Object.defineProperty(added, "width", { get: () => undefined, set() {}, configurable: true });
+            return added;
         };
         const origSetDirtyCanvas = node.setDirtyCanvas;
         node.setDirtyCanvas = function () {

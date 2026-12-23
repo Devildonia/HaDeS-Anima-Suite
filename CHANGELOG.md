@@ -15,6 +15,7 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 - **Anima Prompt Board** (node 26, optional): large boxes for the positive, negative, character and artist texts, connected to Anima Prompt Studio's new `board` input with one cable. Each box folds with a click on its title. With the Board connected, the Studio hides its own fields.
 
 ### Fixed
+- **Rows with ComfyUI's side panel open:** selecting a node with the panel open drew its rows wider or narrower than the node, clicks on them could do nothing, and in Nodes 2.0 the node's rows stopped updating once the panel closed.
 - **Anima Prompt Studio** no longer keeps an empty space where a prompt box was when its text comes from a cable.
 - **Click a slider's number to type a value:** the click was compared with the rail instead of the number box, so nothing opened.
 - **Flow shift sliders reach 10,** the widget's maximum; they stopped at 6 and only the + button went further (KSampler, Dual-Pass, Triple-Pass, Model Loader).

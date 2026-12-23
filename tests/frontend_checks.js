@@ -262,6 +262,23 @@ async (mode) => {
     else app.canvas.draw(true, true);
     if (!drawn || seedRow.connectionSuppressed) fail("a row with a linked input is not drawn");
 
+    // ComfyUI's side panel paints the same rows narrower on its own canvas: the node keeps its width and its own click areas
+    const cfgRow = sampler.widgets.find((w) => w.name === "hades_slider_cfg");
+    const cfg = sampler.widgets.find((w) => w.name === "cfg");
+    const canvases = [440, 240].map((width) => {
+        const el = Object.assign(document.createElement("canvas"), { width, height: 40 });
+        cfgRow.draw(el.getContext("2d"), sampler, width, 0, 32);
+        cfgRow.width = width;
+        return el;
+    });
+    if (cfgRow.width) fail(`the side panel leaves its width (${cfgRow.width}) on the node's rows`);
+    for (const el of canvases) {
+        const before = cfg.value;
+        cfgRow.mouse({ type: "pointerdown", target: el }, [el.width - 22, 14], sampler);
+        cfgRow.mouse({ type: "pointerup", target: el }, [el.width - 22, 14], sampler);
+        if (cfg.value <= before) fail(`a click on + does nothing on a ${el.width} px row while another canvas shows it too`);
+    }
+
     app.graph.clear();
     return failures;
 }
