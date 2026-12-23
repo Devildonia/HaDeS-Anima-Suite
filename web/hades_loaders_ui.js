@@ -173,7 +173,7 @@ export function setupAnimaModelLoaderUI(node) {
                   min: 0.5,
                   max: 10.0,
                   visMin: 1.0,
-                  visMax: 6.0,
+                  visMax: 10.0,
                   step: 0.05,
                   defaultVal: 3.0,
                   tooltip: `<strong>Rectified Flow Shift (multiplier=1.0)</strong><br>Time-step density warping for Anima's continuous flow formulation.<br><span style="color:#8fb4f0">• Default: 3.00</span> calibrated baseline for optimal contrast and anatomy.`,

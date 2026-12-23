@@ -414,12 +414,12 @@ class HaDeSAnimaKSampler:
                 "steps": ("INT", {"default": 32, "min": 1, "max": 200, "step": 1}),
                 "cfg": ("FLOAT", {"default": 4.5, "min": 1.0, "max": 20.0, "step": 0.1}),
                 "sampler_name": (ANIMA_SAMPLER_LIST, {"default": "er_sde"}),
-                "scheduler": (ANIMA_SCHEDULER_LIST, {"default": "normal"}),
+                "scheduler": (ANIMA_SCHEDULER_LIST, {"default": "normal", "tooltip": "anima_beta57: more steps on fine detail. anima_lightning_tdm: only for the 4-step Lightning TDM."}),
                 "denoise": ("FLOAT", {
                     "default": 1.0, "min": 0.0, "max": 1.0, "step": 0.01,
-                    "tooltip": "1.0 for txt2img. For img2img: 0.50–0.60 for minor detail refinement, 0.75–0.85 for creative compositional guidance."
+                    "tooltip": "1.0 for txt2img; lower keeps more of the input image."
                 }),
-                "flow_shift": ("FLOAT", {"default": 0.0, "min": 0.0, "max": 10.0, "step": 0.05, "tooltip": "Rectified Flow shift for this pass. 0 = inherit the shift already set on the model (Model Loader flow_shift or ModelSampling nodes). 3.0 suits sizes up to 1536 px; at 2048² use ~6.0 (3 x side / 1024), or better generate at 1024-1536 and upscale with Dual / Triple-Pass."}),
+                "flow_shift": ("FLOAT", {"default": 0.0, "min": 0.0, "max": 10.0, "step": 0.05, "tooltip": "0 = inherit the model's shift. 3 is right up to 1536 px, ~6 at 2048². Turbo LoRAs may need their own value."}),
             },
             "optional": {
                 "vae": ("VAE",),

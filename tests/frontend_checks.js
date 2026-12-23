@@ -103,6 +103,25 @@ async (mode) => {
         fail("KSampler sampler dropdown row was not drawn");
     }
 
+    // Sliders: a click on the number opens the text box, and the rail reaches the whole shift range
+    const shift = sampler.widgets.find((w) => w.name === "hades_slider_flow_shift");
+    if (shift?._zones?.rail) {
+        const { rail, numBox, rowY } = shift._zones;
+        const send = (type, x) => shift.mouse(new PointerEvent(type, { clientX: 200, clientY: 200 }), [x, rowY + 5], sampler);
+        send("pointerdown", rail.x + rail.w);
+        send("pointerup", rail.x + rail.w);
+        const top = shift._hadesBackingWidget.value;
+        if (top !== 10) fail(`shift slider ends at ${top}, not 10`);
+        send("pointerdown", numBox.x + numBox.w / 2);
+        send("pointermove", numBox.x + numBox.w / 2 + 5);
+        send("pointerup", numBox.x + numBox.w / 2 + 5);
+        const dialog = document.querySelector(".graphdialog");
+        if (!dialog) fail("a click on a slider's number does not open the text box");
+        dialog?.close();
+    } else {
+        fail("KSampler shift row was not drawn");
+    }
+
     app.graph.clear();
     return failures;
 }

@@ -92,7 +92,7 @@ const TRIPLE_PROFILES = {
 
 // Seed + control_after_generate rendered as regular HaDeS rows. The native widgets stay in the list (hidden) so
 // ComfyUI's control_after_generate logic and serialization keep working unchanged.
-export function createSeedRows(node, wSeed, wControl) {
+export function createSeedRows(node, wSeed, wControl, seedTooltip = "") {
     const rows = [wSeed, wControl].filter(Boolean);
     rows.forEach(hideBackingWidget);
     // A linked seed replaces the widget value, so control_after_generate has nothing to act on either
@@ -109,14 +109,14 @@ export function createSeedRows(node, wSeed, wControl) {
             promptTitle: "Seed",
             isDisabled: seedLinked,
             disabledText: "From the linked seed input",
-            tooltip: "<strong>Seed</strong><br>Click to type a seed. Later passes use seed + 1 / seed + 2.",
+            tooltip: seedTooltip,
         })));
     }
     if (wControl) {
         rows.push(node.addCustomWidget(createStyledComboWidget(node, wControl, {
             tag: "AFTER RUN",
             isDisabled: seedLinked,
-            tooltip: "<strong>Control after generate</strong><br>fixed, increment, decrement or randomize the seed after each queued run. Inactive while the seed input is linked.",
+            tooltip: "",
         })));
     }
     return rows;
@@ -198,43 +198,14 @@ export function setupAnimaKSamplerUI(node) {
             customHeight: 72,
             drawCustomHUD(ctx, rect) {
                 const shiftRaw = Number(wShift?.value ?? 0.0);
-                const shift = shiftRaw > 0 ? shiftRaw : 3.0;
-                const shiftText = shiftRaw > 0 ? shift.toFixed(2) : "INHERIT";
-                const denoise = Math.max(0.05, Math.min(1.0, Number(wDenoise?.value ?? 1.0)));
+                const shiftText = shiftRaw > 0 ? shiftRaw.toFixed(2) : "INHERIT";
                 const steps = Number(wSteps?.value ?? 32);
                 const cfg = Number(wCfg?.value ?? 4.5);
                 const sampler = String(wSampler?.value ?? "er_sde");
                 const sched = String(wSched?.value ?? "normal");
 
                 const isNarrow = rect.w < 260;
-                const plotW = isNarrow ? Math.max(48, Math.round(rect.w * 0.28)) : 76;
-                const plotX = rect.x + 6;
-                const plotY = rect.y + 4;
-                const plotH = rect.h - 8;
-
-                drawRoundedRect(ctx, plotX, plotY, plotW, plotH, 4);
-                ctx.fillStyle = "#161920";
-                ctx.fill();
-                ctx.strokeStyle = "#262b36";
-                ctx.stroke();
-
-                // Draw shifted sigma(t) curve
-                ctx.beginPath();
-                const nPts = 20;
-                for (let i = 0; i <= nPts; i++) {
-                    const u = i / nPts;
-                    const t = (1.0 - u) * denoise;
-                    const sig = (shift * t) / (1.0 + (shift - 1.0) * t);
-                    const px = plotX + 4 + u * (plotW - 8);
-                    const py = plotY + plotH - 4 - sig * (plotH - 8);
-                    if (i === 0) ctx.moveTo(px, py);
-                    else ctx.lineTo(px, py);
-                }
-                ctx.strokeStyle = HADES_THEME.cyan;
-                ctx.lineWidth = 1.6;
-                ctx.stroke();
-
-                const infoX = plotX + plotW + 8;
+                const infoX = rect.x + 8;
                 ctx.textAlign = "left";
                 ctx.textBaseline = "middle";
 
@@ -287,7 +258,6 @@ export function setupAnimaKSamplerUI(node) {
             tag: "PROFILE",
             tagColor: HADES_THEME.blue,
             tagWidth: K_TAG_WIDTH,
-            tooltip: `<strong>Variant Calibration Profile</strong><br>Instantly applies the officially recommended Sampler, Scheduler, Steps, CFG, and Flow Shift for each Anima architecture variant.`,
         })
     );
     const samplerWidget = node.addCustomWidget(
@@ -295,7 +265,6 @@ export function setupAnimaKSamplerUI(node) {
             tag: "SAMPLER",
             tagColor: HADES_THEME.cyan,
             tagWidth: K_TAG_WIDTH,
-            tooltip: `<strong>ODE / SDE Solver</strong><br>Numerical solver for Anima's continuous-time Rectified Flow equations.<br><span style="color:#8fb4f0">• er_sde:</span> Recommended stochastic SDE solver for Anima.<br><span style="color:#8fb4f0">• euler / euler_ancestral:</span> Fast deterministic or ancestral solvers.`,
         })
     );
     const schedWidget = node.addCustomWidget(
@@ -303,7 +272,7 @@ export function setupAnimaKSamplerUI(node) {
             tag: "SCHED",
             tagColor: HADES_THEME.purple,
             tagWidth: K_TAG_WIDTH,
-            tooltip: `<strong>Sigma Noise Schedule</strong><br>Defines noise distribution curve across steps.<br><span style="color:#8fb4f0">• normal:</span> Linear Rectified Flow schedule.<br><span style="color:#8fb4f0">• anima_beta57:</span> Custom schedule (α=0.50, β=0.70) giving denser steps to fine texture & lineart.<br><span style="color:#8fb4f0">• anima_lightning_tdm:</span> Exact 4-step Trajectory Distribution Matching schedule.`,
+            tooltip: "anima_beta57: more steps on fine detail. anima_lightning_tdm: only for the 4-step Lightning TDM.",
         })
     );
 
@@ -321,7 +290,6 @@ export function setupAnimaKSamplerUI(node) {
             step: 1,
             defaultVal: 32,
             isInt: true,
-            tooltip: `<strong>Sampling Steps</strong><br>Total iterative steps along the trajectory.<br><span style="color:#8fb4f0">• Base / Aesthetic:</span> 30–36 steps.<br><span style="color:#8fb4f0">• Turbo:</span> 8–10 steps.<br><span style="color:#8fb4f0">• Lightning TDM:</span> Exactly 4 steps.`,
         })
     );
     const cfgWidget = node.addCustomWidget(
@@ -337,7 +305,6 @@ export function setupAnimaKSamplerUI(node) {
             visMax: 8.0,
             step: 0.1,
             defaultVal: 4.5,
-            tooltip: `<strong>Classifier-Free Guidance (CFG Scale)</strong><br>Adherence strength to positive prompt vs unconditional trajectory.<br><span style="color:#8fb4f0">• Standard Anima:</span> 4.0 – 4.5.<br><span style="color:#8fb4f0">• Distilled (Turbo / Lightning):</span> Fixed at 1.0.`,
         })
     );
     const denoiseWidget = node.addCustomWidget(
@@ -353,7 +320,6 @@ export function setupAnimaKSamplerUI(node) {
             visMax: 1.0,
             step: 0.01,
             defaultVal: 1.0,
-            tooltip: `<strong>Denoising Strength (0.0 – 1.0)</strong><br>Fraction of total noise trajectory to denoise.<br><span style="color:#8fb4f0">• 1.0:</span> Full txt2img generation from pure random noise.<br><span style="color:#8fb4f0">• 0.25 – 0.60:</span> img2img / HiRes latent refinement.`,
         })
     );
     const shiftWidget = node.addCustomWidget(
@@ -366,11 +332,11 @@ export function setupAnimaKSamplerUI(node) {
             min: 0.0,
             max: 10.0,
             visMin: 0.0,
-            visMax: 6.0,
+            visMax: 10.0,
             step: 0.05,
             defaultVal: 0.0,
             zeroLabel: "INHERIT",
-            tooltip: `<strong>Anima Flow Shift (multiplier=1.0)</strong><br><span style="color:#8fb4f0">• 0 (INHERIT):</span> Keeps the shift set upstream (Model Loader flow_shift / ModelSampling nodes).<br><span style="color:#8fb4f0">• 3.0:</span> Right for sizes up to 1536 px; lowering it for smaller sizes changes nothing.<br><span style="color:#8fb4f0">• Above 1536 px:</span> Anima is trained up to 1536. At 2048² a shift of 3.0 often collapses the picture into a dark frame; ~6.0 (3 × side / 1024) keeps it whole, but detail stays at 1536 level. Generating at 1024–1536 and upscaling with Dual / Triple-Pass works better.`,
+            tooltip: "0 = inherit the model's shift. 3 is right up to 1536 px, ~6 at 2048². Turbo LoRAs may need their own value.",
         })
     );
 
@@ -695,7 +661,7 @@ export function setupAnimaDualPassKSamplerUI(node) {
     const shift1Widget = node.addCustomWidget(
         createSpectralSliderWidget(node, wShift1, {
             tag: "PASS 1", label: "Pass 1 Flow Shift",
-            color: HADES_THEME.blue, min: 0.0, max: 10.0, visMin: 0.0, visMax: 6.0, step: 0.05, defaultVal: 0.0, zeroLabel: "INHERIT",
+            color: HADES_THEME.blue, min: 0.0, max: 10.0, visMin: 0.0, visMax: 10.0, step: 0.05, defaultVal: 0.0, zeroLabel: "INHERIT",
             tooltip: `<strong>Pass 1 Flow Shift</strong><br>Time-step warping parameter for Anima's Rectified Flow (multiplier=1.0). 0 = inherit the model's shift (Model Loader / ModelSampling).`,
         })
     );
@@ -755,12 +721,12 @@ export function setupAnimaDualPassKSamplerUI(node) {
     const shift2Widget = node.addCustomWidget(
         createSpectralSliderWidget(node, wShift2, {
             tag: "PASS 2", label: "Pass 2 High-Res Flow Shift",
-            color: HADES_THEME.emerald, min: 0.0, max: 10.0, visMin: 0.0, visMax: 6.0, step: 0.05, defaultVal: 3.6, zeroLabel: "INHERIT",
+            color: HADES_THEME.emerald, min: 0.0, max: 10.0, visMin: 0.0, visMax: 10.0, step: 0.05, defaultVal: 3.6, zeroLabel: "INHERIT",
             tooltip: `<strong>Pass 2 High-Res Flow Shift</strong><br>Rectified Flow time-step shift for high-resolution refinement (3.5–4.0 focuses compute on fine details).`,
         })
     );
 
-    const seedWidgets = createSeedRows(node, wSeed, wControl);
+    const seedWidgets = createSeedRows(node, wSeed, wControl, "Later passes use seed + 1 / seed + 2.");
 
     node.widgets = [
         bannerWidget,
@@ -1086,7 +1052,7 @@ export function setupAnimaTriplePassKSamplerUI(node) {
     const shift1Widget = node.addCustomWidget(
         createSpectralSliderWidget(node, wShift1, {
             tag: "STAGE 1", label: "Stage 1 Flow Shift",
-            color: HADES_THEME.blue, min: 0.0, max: 10.0, visMin: 0.0, visMax: 6.0, step: 0.05, defaultVal: 0.0, zeroLabel: "INHERIT",
+            color: HADES_THEME.blue, min: 0.0, max: 10.0, visMin: 0.0, visMax: 10.0, step: 0.05, defaultVal: 0.0, zeroLabel: "INHERIT",
             tooltip: `<strong>Stage 1 Flow Shift</strong><br>Rectified Flow shift for base resolution. 0 = inherit the model's shift (Model Loader / ModelSampling).`,
         })
     );
@@ -1137,7 +1103,7 @@ export function setupAnimaTriplePassKSamplerUI(node) {
     const shift2Widget = node.addCustomWidget(
         createSpectralSliderWidget(node, wShift2, {
             tag: "STAGE 2", label: "Stage 2 Flow Shift",
-            color: HADES_THEME.cyan, min: 0.0, max: 10.0, visMin: 0.0, visMax: 6.0, step: 0.05, defaultVal: 3.0, zeroLabel: "INHERIT",
+            color: HADES_THEME.cyan, min: 0.0, max: 10.0, visMin: 0.0, visMax: 10.0, step: 0.05, defaultVal: 3.0, zeroLabel: "INHERIT",
             tooltip: `<strong>Stage 2 Flow Shift</strong><br>Rectified Flow shift for intermediate resolution. Higher shift raises the real starting noise of a partial denoise; 3.0 keeps the composition.`,
         })
     );
@@ -1188,12 +1154,12 @@ export function setupAnimaTriplePassKSamplerUI(node) {
     const shift3Widget = node.addCustomWidget(
         createSpectralSliderWidget(node, wShift3, {
             tag: "STAGE 3", label: "Stage 3 Flow Shift",
-            color: HADES_THEME.purple, min: 0.0, max: 10.0, visMin: 0.0, visMax: 6.0, step: 0.05, defaultVal: 3.0, zeroLabel: "INHERIT",
+            color: HADES_THEME.purple, min: 0.0, max: 10.0, visMin: 0.0, visMax: 10.0, step: 0.05, defaultVal: 3.0, zeroLabel: "INHERIT",
             tooltip: `<strong>Stage 3 Flow Shift</strong><br>Flow shift for the final polish. Higher shift raises the real starting noise; 3.0 keeps the polish gentle.`,
         })
     );
 
-    const seedWidgets = createSeedRows(node, wSeed, wControl);
+    const seedWidgets = createSeedRows(node, wSeed, wControl, "Later passes use seed + 1 / seed + 2.");
 
     node.widgets = [
         bannerWidget,

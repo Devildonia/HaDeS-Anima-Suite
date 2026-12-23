@@ -57,11 +57,11 @@ export const CLIP_GROUP_META = {
 };
 
 // Shared row furniture: flat row surface + quiet uppercase label column (+ optional data-color marker).
-function drawRowSurface(ctx, x, y, w, h, highlight = false) {
+function drawRowSurface(ctx, x, y, w, h) {
     drawRoundedRect(ctx, x, y, w, h, 4);
     ctx.fillStyle = HADES_THEME.bgPanel;
     ctx.fill();
-    ctx.strokeStyle = highlight ? HADES_THEME.borderActive : HADES_THEME.borderSubtle;
+    ctx.strokeStyle = HADES_THEME.borderSubtle;
     ctx.lineWidth = 1;
     ctx.stroke();
 }
@@ -191,7 +191,12 @@ export function drawRoundedRect(ctx, x, y, w, h, r) {
 // =============================================================================
 // FLOATING HUD TOOLTIP ENGINE
 // =============================================================================
+// Rows use ComfyUI's own tooltip. This one covers what it cannot: banner buttons and pills.
 let _hadesTooltipEl = null;
+
+function tooltipToText(html) {
+    return String(html).replace(/<br\s*\/?>/g, "\n").replace(/<[^>]+>/g, "").trim();
+}
 
 if (typeof window !== "undefined" && !window._hadesTooltipGlobalInit) {
     window._hadesTooltipGlobalInit = true;
@@ -204,6 +209,10 @@ if (typeof window !== "undefined" && !window._hadesTooltipGlobalInit) {
         (e) => {
             const canvas = app?.canvas;
             if (!canvas) return;
+            if (e.buttons) {
+                hideHadesTooltip();
+                return;
+            }
             let widgets, localX, localY;
             if (LiteGraph.vueNodesMode) {
                 // Each widget has its own canvas there, drawn at y = 0, so bounds are canvas-local.
@@ -216,9 +225,10 @@ if (typeof window !== "undefined" && !window._hadesTooltipGlobalInit) {
                 localX = e.offsetX;
                 localY = e.offsetY;
             } else {
-                const node = canvas.node_over;
-                const graphMouse = canvas.graph_mouse;
-                if (!node?.widgets || !graphMouse) {
+                // canvas.graph_mouse still holds the previous position here (capture phase)
+                const graphMouse = e.target === canvas.canvas ? canvas.convertEventToCanvasOffset(e) : null;
+                const node = graphMouse && canvas.graph?.getNodeOnPos(graphMouse[0], graphMouse[1]);
+                if (!node?.widgets || !node.type.startsWith("HaDeSAnima")) {
                     hideHadesTooltip();
                     return;
                 }
@@ -263,20 +273,10 @@ if (typeof window !== "undefined" && !window._hadesTooltipGlobalInit) {
                 }
 
                 // 2b. Check banner HUD box / entire banner box
-                if (w.tooltip && (w._hudBounds || w._bannerBounds)) {
+                if (w.tooltipHtml && w._bannerBounds) {
                     const bb = w._hudBounds || w._bannerBounds;
                     if (localX >= bb.x && localX <= bb.x + bb.w && localY >= bb.y && localY <= bb.y + bb.h) {
-                        showHadesTooltip(w.tooltip, e.clientX, e.clientY, w.accentColor || HADES_THEME.emerald);
-                        return;
-                    }
-                }
-
-                // 3. Check custom widgets (combos, sliders, toggles)
-                const b = w._rowBounds || w._bounds;
-                const tt = w.tooltipHtml || w.tooltip;
-                if (b && tt) {
-                    if (localX >= b.x && localX <= b.x + b.w && localY >= b.y && localY <= b.y + b.h) {
-                        showHadesTooltip(tt, e.clientX, e.clientY, w.tagColor || w.color || HADES_THEME.emerald);
+                        showHadesTooltip(w.tooltipHtml, e.clientX, e.clientY, w.accentColor || HADES_THEME.emerald);
                         return;
                     }
                 }
@@ -762,7 +762,7 @@ export function createSpectralBannerWidget(node, config) {
         name: `hades_banner_${title}`,
         type: "custom",
         value: "",
-        tooltip,
+        tooltipHtml: tooltip,
         accentColor,
         options: { serialize: false },
         serialize: false,
@@ -983,7 +983,7 @@ export function createStyledComboWidget(node, backingWidget, config = {}) {
         tooltip = config.tooltip || backingWidget?.tooltip || backingWidget?.options?.tooltip || "",
     } = config;
 
-    const plainTooltip = typeof tooltip === "string" ? tooltip.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim() : "";
+    const plainTooltip = tooltipToText(tooltip);
 
     return {
         name: `hades_combo_${backingWidget?.name || label}`,
@@ -991,11 +991,9 @@ export function createStyledComboWidget(node, backingWidget, config = {}) {
         type: "custom",
         value: "",
         tooltip: plainTooltip,
-        tooltipHtml: tooltip,
         options: { serialize: false, tooltip: plainTooltip },
         serialize: false,
         _bounds: null,
-        _isHovered: false,
 
         computeSize(width) {
             return [width, 28];
@@ -1010,7 +1008,7 @@ export function createStyledComboWidget(node, backingWidget, config = {}) {
 
             ctx.save();
             if (isDisabled?.()) ctx.globalAlpha = 0.45;
-            drawRowSurface(ctx, x, rowY, w, h, this._isHovered);
+            drawRowSurface(ctx, x, rowY, w, h);
             ctx.font = HADES_FONT.label;
             const tagW = tagWidth || Math.max(52, Math.round(ctx.measureText(tag).width + 18));
             drawRowLabel(ctx, x, rowY, h, tagW, tag, marker);
@@ -1058,28 +1056,7 @@ export function createStyledComboWidget(node, backingWidget, config = {}) {
             const b = this._bounds;
             const isInside = mx >= b.x && mx <= b.x + b.w && my >= b.y && my <= b.y + b.h;
 
-            if (event.type === "pointermove" || event.type === "mousemove") {
-                if (isInside && tooltip) {
-                    this._isHovered = true;
-                    showHadesTooltip(tooltip, event.clientX, event.clientY, tagColor);
-                } else if (this._isHovered) {
-                    this._isHovered = false;
-                    hideHadesTooltip();
-                }
-                return false;
-            }
-
-            if (event.type === "pointerleave" || event.type === "mouseleave") {
-                if (this._isHovered) {
-                    this._isHovered = false;
-                    hideHadesTooltip();
-                }
-                return false;
-            }
-
             if ((event.type === "pointerdown" || event.type === "mousedown") && isInside) {
-                hideHadesTooltip();
-                this._isHovered = false;
                 if (isDisabled?.()) return true;
                 const values = backingWidget.options?.values || [];
                 const entries = displayNames ? values.map((v) => ({ content: displayNames[v] ?? v, value: v })) : values;
@@ -1121,7 +1098,7 @@ export function createSpectralSliderWidget(node, backingWidget, config = {}) {
         tooltip = config.tooltip || backingWidget?.tooltip || backingWidget?.options?.tooltip || "",
     } = config;
 
-    const plainTooltip = typeof tooltip === "string" ? tooltip.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim() : "";
+    const plainTooltip = tooltipToText(tooltip);
 
     return {
         name: `hades_slider_${backingWidget?.name || label}`,
@@ -1129,12 +1106,10 @@ export function createSpectralSliderWidget(node, backingWidget, config = {}) {
         type: "custom",
         value: "",
         tooltip: plainTooltip,
-        tooltipHtml: tooltip,
         options: { serialize: false, tooltip: plainTooltip },
         serialize: false,
         _zones: null,
         _rowBounds: null,
-        _isHovered: false,
         _dragStartX: null,
         _dragStartVal: null,
         _didDrag: false,
@@ -1154,7 +1129,7 @@ export function createSpectralSliderWidget(node, backingWidget, config = {}) {
             const curVal = clampNum(backingWidget?.value ?? defaultVal, min, max, isInt ? 0 : decimals);
 
             ctx.save();
-            drawRowSurface(ctx, x, rowY, w, h, this._isHovered);
+            drawRowSurface(ctx, x, rowY, w, h);
 
             const isNarrow = w < 280;
             const hasLabel = Boolean(label);
@@ -1265,7 +1240,6 @@ export function createSpectralSliderWidget(node, backingWidget, config = {}) {
                 rail: (!hasLabel && railW > 14) ? { x: railStartX, w: railW } : null,
                 dec: { x: ctrlX, w: btnW },
                 numBox: { x: trackX, w: trackW },
-                track: (!hasLabel && railW > 14) ? { x: railStartX, w: railW } : { x: trackX, w: trackW },
                 inc: { x: ctrlX + ctrlW - btnW, w: btnW },
             };
 
@@ -1276,12 +1250,8 @@ export function createSpectralSliderWidget(node, backingWidget, config = {}) {
             if (!this._zones || !backingWidget) return false;
             const [mx, my] = pos;
             const z = this._zones;
-            const rb = this._rowBounds;
-            const isInside = rb ? (mx >= rb.x && mx <= rb.x + rb.w && my >= rb.y && my <= rb.y + rb.h) : false;
 
             if (event.type === "pointerdown" || event.type === "mousedown") {
-                hideHadesTooltip();
-                this._isHovered = false;
                 if (my < z.rowY || my > z.rowY + z.h) return false;
 
                 if (event.button === 2) {
@@ -1311,21 +1281,13 @@ export function createSpectralSliderWidget(node, backingWidget, config = {}) {
                     return true;
                 }
 
-                if (mx >= z.track.x && mx <= z.track.x + z.track.w) {
+                if (mx >= z.numBox.x && mx <= z.numBox.x + z.numBox.w) {
                     this._dragStartX = mx;
                     this._dragStartVal = Number(backingWidget.value) ?? defaultVal;
                     this._didDrag = false;
                     return true;
                 }
             } else if (event.type === "pointermove" || event.type === "mousemove") {
-                if (isInside && tooltip && !this._dragStartX && !this._dragRail) {
-                    this._isHovered = true;
-                    showHadesTooltip(tooltip, event.clientX, event.clientY, color);
-                } else if (this._isHovered && (!isInside || this._dragStartX || this._dragRail)) {
-                    this._isHovered = false;
-                    hideHadesTooltip();
-                }
-
                 if (this._dragRail && z?.rail) {
                     const ratio = Math.max(0, Math.min(1, (mx - z.rail.x) / z.rail.w));
                     const rawVal = visMin + ratio * (visMax - visMin);
@@ -1337,7 +1299,8 @@ export function createSpectralSliderWidget(node, backingWidget, config = {}) {
 
                 if (this._dragStartX !== null) {
                     const dx = mx - this._dragStartX;
-                    if (Math.abs(dx) > 2) {
+                    // rows with a rail are dragged there: on the number, a click with a shaky hand still opens the text box
+                    if (!z.hasRail && Math.abs(dx) > 2) {
                         this._didDrag = true;
                         const sensitivity = isInt ? (visMax - visMin) / 160 : (visMax - visMin) / 140;
                         const rawNext = this._dragStartVal + dx * sensitivity;
@@ -1347,12 +1310,6 @@ export function createSpectralSliderWidget(node, backingWidget, config = {}) {
                     }
                     return true;
                 }
-            } else if (event.type === "pointerleave" || event.type === "mouseleave") {
-                if (this._isHovered) {
-                    this._isHovered = false;
-                    hideHadesTooltip();
-                }
-                return false;
             } else if (event.type === "pointerup" || event.type === "mouseup") {
                 this._dragRail = false;
                 if (this._dragStartX !== null) {
@@ -1399,7 +1356,7 @@ export function createStyledTextRowWidget(node, backingWidget, config = {}) {
         tooltip = config.tooltip || backingWidget?.tooltip || backingWidget?.options?.tooltip || "",
     } = config;
 
-    const plainTooltip = typeof tooltip === "string" ? tooltip.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim() : "";
+    const plainTooltip = tooltipToText(tooltip);
 
     return {
         name: `hades_text_${backingWidget?.name || tag}`,
@@ -1407,7 +1364,6 @@ export function createStyledTextRowWidget(node, backingWidget, config = {}) {
         type: "custom",
         value: "",
         tooltip: plainTooltip,
-        tooltipHtml: tooltip,
         tagColor: color,
         options: { serialize: false, tooltip: plainTooltip },
         serialize: false,
@@ -1506,7 +1462,7 @@ export function createStyledToggleWidget(node, backingWidget, config = {}) {
         tooltip = config.tooltip || backingWidget?.tooltip || backingWidget?.options?.tooltip || "",
     } = config;
 
-    const plainTooltip = typeof tooltip === "string" ? tooltip.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim() : "";
+    const plainTooltip = tooltipToText(tooltip);
 
     return {
         name: `hades_toggle_${backingWidget?.name || label}`,
@@ -1514,11 +1470,9 @@ export function createStyledToggleWidget(node, backingWidget, config = {}) {
         type: "custom",
         value: "",
         tooltip: plainTooltip,
-        tooltipHtml: tooltip,
         options: { serialize: false, tooltip: plainTooltip },
         serialize: false,
         _bounds: null,
-        _isHovered: false,
 
         computeSize(width) {
             return [width, 28];
@@ -1533,7 +1487,7 @@ export function createStyledToggleWidget(node, backingWidget, config = {}) {
             const isOn = Boolean(backingWidget?.value);
 
             ctx.save();
-            drawRowSurface(ctx, x, rowY, w, h, this._isHovered);
+            drawRowSurface(ctx, x, rowY, w, h);
 
             const isNarrow = w < 280;
             ctx.font = HADES_FONT.label;
@@ -1606,28 +1560,7 @@ export function createStyledToggleWidget(node, backingWidget, config = {}) {
             const b = this._bounds;
             const isInside = mx >= b.x && mx <= b.x + b.w && my >= b.y && my <= b.y + b.h;
 
-            if (event.type === "pointermove" || event.type === "mousemove") {
-                if (isInside && tooltip) {
-                    this._isHovered = true;
-                    showHadesTooltip(tooltip, event.clientX, event.clientY, color);
-                } else if (this._isHovered) {
-                    this._isHovered = false;
-                    hideHadesTooltip();
-                }
-                return false;
-            }
-
-            if (event.type === "pointerleave" || event.type === "mouseleave") {
-                if (this._isHovered) {
-                    this._isHovered = false;
-                    hideHadesTooltip();
-                }
-                return false;
-            }
-
             if ((event.type === "pointerdown" || event.type === "mousedown") && isInside && backingWidget) {
-                hideHadesTooltip();
-                this._isHovered = false;
                 setWidgetValue(backingWidget, !backingWidget.value, n);
                 return true;
             }
