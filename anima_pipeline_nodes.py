@@ -159,7 +159,7 @@ def _is_natural_language_sentence(tag):
     return False
 
 
-_TAG_WEIGHT_DIGIT_RE = re.compile(r":\d+(?:\.\d+)?")
+_TAG_WEIGHT_DIGIT_RE = re.compile(r":\d+(?:\.\d+)?\s*\)")
 _PROSE_DISQUALIFY_PREFIX_RE = re.compile(
     r"^(?:masterpiece|best quality|score_\d+(?:_up)?|1girl|1boy|2girls|2boys|3girls|3boys|solo|safe_for_work|nsfw)\s*,\s*",
     re.IGNORECASE,
@@ -177,7 +177,7 @@ def _is_pure_natural_sentence_line(line: str) -> bool:
     # If it starts with typical discrete booru tags like 'masterpiece,' or '1girl,', it's a tag list!
     if _PROSE_DISQUALIFY_PREFIX_RE.match(stripped):
         return False
-    # If it contains booru tag weight syntax with digits like ':1.2', it's tag syntax
+    # If it contains booru tag weight syntax like '(tag:1.2)', it's tag syntax
     if _TAG_WEIGHT_DIGIT_RE.search(stripped):
         return False
     # If it contains underscores (except kaomoji), it's booru tags
@@ -188,7 +188,7 @@ def _is_pure_natural_sentence_line(line: str) -> bool:
     if len(words) < 3:
         return False
 
-    has_prose_punct = any(stripped.endswith(p) for p in (".", "!", "?"))
+    has_prose_punct = any(stripped.endswith(p) for p in (".", "!", "?")) or bool(re.search(r"[a-z]{3}[.!?]\s+[A-Z]", stripped))
     has_preposition = any(
         w.lower() in ("with", "wearing", "holding", "standing", "sitting", "under", "against", "in", "on", "from", "at", "by", "of")
         for w in words
@@ -205,13 +205,39 @@ def _is_pure_natural_sentence_line(line: str) -> bool:
     return False
 
 
+_TAG_LINE_RE = re.compile(r"_|@|:\d+(?:\.\d+)?\s*\)|(?:^|,)\s*(?:masterpiece|best quality|highres|absurdres|\d(?:girl|boy)s?|solo|ye-pop|deviantart)\s*(?:,|$)", re.IGNORECASE)
+_PROSE_START_RE = re.compile(r"(?:[A-Z][a-z']*|a|an|the|two|three|she|he|they|her|his)\s+\S+\s+\S", re.ASCII)
+
+
+def _split_leading_tags_from_prose(line):
+    """'1girl, A woman sits by a window, reading.' -> ['1girl', 'A woman sits by a window, reading.']: commas inside the prose do not separate tags."""
+    if _is_pure_natural_sentence_line(line):
+        return [line]
+    parts = []
+    for part in _split_tags_preserving_parens(line):
+        # 'score_7. A woman sits': the tag list was closed with a period
+        head, dot, tail = part.strip().partition(". ")
+        if dot and (_BUCKET_QUALITY_META_RE.match(head) or _BUCKET_SUBJECT_COUNT_RE.match(head)):
+            parts += [head, tail]
+        else:
+            parts.append(part)
+    for i, part in enumerate(parts):
+        rest = ", ".join(parts[i:])
+        if i and _PROSE_START_RE.match(part.strip()) and _is_pure_natural_sentence_line(rest):
+            if any(_BUCKET_QUALITY_META_RE.match(t.strip()) or _BUCKET_SUBJECT_COUNT_RE.match(t.strip()) for t in parts[i:]):
+                continue
+            return [", ".join(parts[:i]), rest]
+    return [", ".join(parts)]
+
+
 def _clean_single_anima_tag(raw_tag, booru_sanitizer=True, strip_aesthetic_slop=False, strip_score_only=False):
     tag = raw_tag.strip()
     if not tag:
         return None, 0
 
     # Natural language sentences bypass tag-lowercasing and aesthetic slop stripping
-    if _is_natural_language_sentence(tag):
+    # Quoted lettering ('sign "OPEN"') keeps its capitals, like a sentence
+    if _is_natural_language_sentence(tag) or '"' in tag:
         return tag, 0
 
     weight_suffix = ""
@@ -344,8 +370,13 @@ def format_anima_prompt_text(raw_prompt, model_variant, style_mode, booru_saniti
             manual_header_lines = [trigger_line]
             lines_to_process = []
 
+    if not is_negative:
+        lines_to_process = [piece for line in lines_to_process for piece in _split_leading_tags_from_prose(line)]
+
     for line in lines_to_process:
-        if _is_pure_natural_sentence_line(line):
+        # After a prose line, the lines without tag syntax belong to it ('COLOR PALETTE: ivory, gold', '"BY HaDeS"')
+        continues_prose = bool(b_natural) and not is_negative and not _TAG_LINE_RE.search(line)
+        if continues_prose or _is_pure_natural_sentence_line(line):
             clean_nl = line.strip()
             if strip_score_only or strip_slop:
                 clean_nl = re.sub(r"\bscore_\d+(?:_up)?\b[, ]*", "", clean_nl, flags=re.IGNORECASE).strip(" ,")

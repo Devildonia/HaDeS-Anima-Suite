@@ -814,6 +814,32 @@ def test_7_prompt_studio_and_aesthetic_slop_guard():
         f"Grammatical colon in natural language prose must be preserved! Got: {fmt_colon}"
     )
 
+    # Tags and prose on one line: the prose keeps its commas, its order and its capitals
+    prose = "A mechanic sits on the floor of a workshop, repairing a robot. Goggles rest on her forehead, one sleeve rolled up. Tools, cables and half-built robots fill the room."
+    base, style = "Anima Base 2B (Keep Quality Tags)", "Standard Anime / Illustration"
+    for tags, sep in (("masterpiece, score_7", ", "), ("masterpiece, score_7", ". "), ("masterpiece, score_7, 1girl, red eyes", ", "), ("masterpiece", "\n")):
+        for body in (prose, prose[:-1]):
+            mixed = hades.format_anima_prompt_text(tags + sep + body, base, style, artist_tag="@zocehuy")[0]
+            assert mixed.endswith(", " + body) and mixed.startswith("masterpiece") and "@zocehuy, " in mixed, mixed
+    mixed = hades.format_anima_prompt_text("masterpiece, score_7, " + prose, "Anima Aesthetic (Strip score_* & Slop Guard)", style)[0]
+    assert mixed == prose, mixed
+    # Prose alone is left as written, also with a ratio in it
+    for body in (prose, "Vash stands in a desert town, revolver lowered. Behind him, a huge shadow crosses the street, vertical 3:4 format."):
+        assert hades.format_anima_prompt_text(body, base, style)[0] == body
+    # A poster over several lines keeps the order and the capitals of its texts
+    poster = ["A fine art poster of a woman in a garden.", "COLOR PALETTE: ivory, black lacquer, gold.", '"ANIMA" at the top, in large gold letters.', "At the bottom:", '"BY HaDeS"']
+    fmt = hades.format_anima_prompt_text("masterpiece, score_7\n" + "\n\n".join(poster), base, style)[0]
+    assert fmt == "masterpiece, score_7, " + " ".join(poster), fmt
+    fmt = hades.format_anima_prompt_text('neon sign "OPEN", Red_Eyes, 1girl', base, style)[0]
+    assert fmt == '1girl, neon sign "OPEN", red eyes', fmt
+    fmt = hades.format_anima_prompt_text("A woman sits by a window.\nred_eyes, 1girl", base, style)[0]
+    assert fmt == "1girl, red eyes, A woman sits by a window.", fmt
+    fmt = hades.format_anima_prompt_text("masterpiece, score_7. 1boy, solo, red_hair", base, style)[0]
+    assert fmt == "masterpiece, score_7, 1boy, solo, red hair", fmt
+    # A tag list stays a tag list, even with a character name or a closing period
+    tags_only = hades.format_anima_prompt_text("red_eyes, Kiryu Coco Style, holding a big umbrella, masterpiece, 1girl.", base, style)[0]
+    assert tags_only.startswith("masterpiece") and "red eyes" in tags_only, tags_only
+
     print("[OK] Test 7: Prompt Studio (Canonical Ordering, Multi-Word Slop Scrubbing, NL Grammatical Colons, Character/Artist Sockets, Multi-Artist Weight Syntax, NL Capitalization & T5 Scaling) verified")
 
 
