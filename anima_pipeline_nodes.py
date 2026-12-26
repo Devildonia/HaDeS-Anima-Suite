@@ -319,7 +319,7 @@ def format_anima_prompt_text(raw_prompt, model_variant, style_mode, booru_saniti
     b_character = []
     b_artist = []
     b_general = []
-    b_natural = []
+    b_natural = b_general if is_negative else []  # a negative keeps its own order
 
     seen_tags = set()
     stripped_count = 0

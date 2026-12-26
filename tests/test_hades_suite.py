@@ -836,6 +836,9 @@ def test_7_prompt_studio_and_aesthetic_slop_guard():
     assert fmt == "1girl, red eyes, A woman sits by a window.", fmt
     fmt = hades.format_anima_prompt_text("masterpiece, score_7. 1boy, solo, red_hair", base, style)[0]
     assert fmt == "masterpiece, score_7, 1boy, solo, red hair", fmt
+    # Sentences in the negative are kept, in their place
+    for neg in ("blurry, text written on the wall in the background, watermark", "a woman with extra fingers on her hands."):
+        assert hades.format_anima_prompt_text(neg, base, style, is_negative=True)[0] == neg
     # A tag list stays a tag list, even with a character name or a closing period
     tags_only = hades.format_anima_prompt_text("red_eyes, Kiryu Coco Style, holding a big umbrella, masterpiece, 1girl.", base, style)[0]
     assert tags_only.startswith("masterpiece") and "red eyes" in tags_only, tags_only

@@ -15,6 +15,7 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 - **Anima Prompt Studio no longer breaks up prose:** with tags and sentences on the same line, the sentences were cut at their commas and part of them moved to the front. Now the tags go first and the sentences follow exactly as written. Descriptions over several lines and prompts with a ratio such as `3:4` are also kept as written. Prompts of this kind give a different image than before with the same seed.
+- **Sentences in the negative prompt** of Anima Prompt Studio reach the model. Before, a phrase such as `text written on the wall` was dropped without a warning.
 - **Lettering in quotes keeps its capitals** in Anima Prompt Studio (`neon sign "OPEN"`).
 
 ## [0.5.0] - 2026-12-23
