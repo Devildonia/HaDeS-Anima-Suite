@@ -1,4 +1,4 @@
-# Lettering, styles and few-step LoRAs on Anima (2026-12-22 / 2026-12-28)
+# Lettering, styles and few-step LoRAs on Anima (2026-12-22 / 2026-12-29)
 
 Where Anima writes its text, whether it can learn to write better, what training makes it forget, and which blocks a turbo
 LoRA needs. Failed attempts are included. Block groups, schedulers, `flow_shift` and Corner Shield are in
@@ -15,6 +15,7 @@ LoRA needs. Failed attempts are included. Block groups, schedulers, `flow_shift`
 |---|---|---|
 | Text follows the T5 token ids, not the Qwen encoder | 72 | Clear effect |
 | A retrained 0.6B encoder works in other models | 24 scenes x 3 encoders, 1 seed | Screen, by eye, not blind |
+| The retrained encoder (T200) keeps the artists | 200 artists x 3 scenes x 2 encoders, 24 repeated | No clear change; Anima base only |
 | Blocks 10-16 carry the lettering | 6 texts x 1 seed per block | Screen |
 | Second text LoRA does not generalise | 60 per model, texts fixed before training | Firm for that LoRA |
 | Anima learns words by repetition | 24 per group and checkpoint | Clear effect, one training run |
@@ -107,6 +108,31 @@ draw what was asked. The differences found by eye:
 On `anima-base-v1.0` the fox prompt changes most: a woman with fox ears with the original, a fox in a coat with T100 and T200.
 
 One seed, one viewer who knew which encoder was which: it shows that the encoders can be swapped, not that one follows prompts better.
+
+### Does it keep the artists?
+
+Checked 2026-12-29. Original encoder against T200 on `anima-base-v1.0`.
+
+- **Artists:** 200 drawn at random from the Suite's Danbooru list: 50 with 1000 images or more, 75 with 300-999 and 75 with 100-299.
+  They are not listed here.
+- **Pictures:** `@artist` plus one of three scenes (a woman on a bridge, a man reading, a cat on a windowsill), and the same scenes with no
+  artist. 768 x 960, euler_ancestral / simple, 20 steps, CFG 5, shift 3.3, seed 901.
+- **Measure:** CLIP ViT-H image embeddings. The picture without the artist is subtracted from the picture with the artist, and then the mean
+  of all artists. *Steadiness* is the mean cosine between the three scenes of one artist. *Own artist found* counts the pictures
+  that are closest to their own artist, seen only in the other two scenes, among the 200. Each encoder is compared with itself, so
+  an artist known only by T200 could show up.
+
+| | Original | T200 | Difference (95% interval) |
+|---|---|---|---|
+| Steadiness | 0.188 | 0.185 | -0.003 (-0.010 to 0.004) |
+| Own artist found, of 600 | 215 | 194 | -21 (-49 to 7) |
+
+The 12 artists with the biggest gain and the 12 with the biggest loss were drawn again with two new seeds (902, 903). Nine of the 12 losses were
+no longer losses. The gains shrank to 0.02 on average, about the same as in the other group (0.02). By eye, both encoders draw the same
+style in all 24.
+
+**No artist is clearly gained or lost.** A small overall loss is not ruled out. This measures whether a name changes the picture in a steady
+way, not whether the result looks like the real artist.
 
 ## Text LoRAs
 
