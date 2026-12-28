@@ -1,11 +1,11 @@
-# Lettering, styles and few-step LoRAs on Anima (2026-12-22 / 2026-12-23)
+# Lettering, styles and few-step LoRAs on Anima (2026-12-22 / 2026-12-28)
 
 Where Anima writes its text, whether it can learn to write better, what training makes it forget, and which blocks a turbo
 LoRA needs. Failed attempts are included. Block groups, schedulers, `flow_shift` and Corner Shield are in
 [`ABLATION_RESULTS.md`](ABLATION_RESULTS.md).
 
 **Contents:** [Setup](#setup) · [Where the text comes from](#where-the-text-comes-from) · [A 9B text encoder on Anima](#a-9b-text-encoder-on-anima)
-· [Text LoRAs](#text-loras) · [Learning words by repetition](#learning-words-by-repetition) · [What that LoRA forgets](#what-that-lora-forgets)
+· [A retrained 0.6B encoder in other models](#a-retrained-06b-encoder-in-other-models) · [Text LoRAs](#text-loras) · [Learning words by repetition](#learning-words-by-repetition) · [What that LoRA forgets](#what-that-lora-forgets)
 · [Style separation](#style-separation) · [Turbo LoRAs: which blocks do the work](#turbo-loras-which-blocks-do-the-work)
 · [What Aesthetic v1.1 changed](#what-aesthetic-v11-changed) · [Smaller checks](#smaller-checks) · [Not measured](#not-measured)
 
@@ -14,6 +14,7 @@ LoRA needs. Failed attempts are included. Block groups, schedulers, `flow_shift`
 | Result | Images behind it | Status |
 |---|---|---|
 | Text follows the T5 token ids, not the Qwen encoder | 72 | Clear effect |
+| A retrained 0.6B encoder works in other models | 24 scenes x 3 encoders, 1 seed | Screen, by eye, not blind |
 | Blocks 10-16 carry the lettering | 6 texts x 1 seed per block | Screen |
 | Second text LoRA does not generalise | 60 per model, texts fixed before training | Firm for that LoRA |
 | Anima learns words by repetition | 24 per group and checkpoint | Clear effect, one training run |
@@ -72,6 +73,40 @@ A linear translator (ridge regression, 386 prompts) from Qwen3.5-9B states to th
 - **11 hard prompts** (counts, positions, who carries whom): 82 of 114 checks against 92. Worse; it swaps the order of colours.
 
 Not worth its size. The 4B adapter of Anima-3.8B on `anima-base-v1.0` was discarded too: a wrong prompt gave nearly the same image.
+
+## A retrained 0.6B encoder in other models
+
+Checked 2026-12-28. The Qwen3-0.6B encoder retrained for Anima Awakens, loaded alone in models it was not trained with. Everything else
+in the workflow stays the same.
+
+- **Encoders:** `qwen_3_06b_base` (`cd2a5120...`), [Qwen HaDeS T100](https://huggingface.co/DeVilDoNia/Qwen-HaDeS-Anima-Text-Encoder)
+  (`8b763754...`) and T200 (`84ea11c6...`), the next version, not published yet.
+- **Models:** `anima-base-v1.0` and `anima-aesthetic-v1.1` with prompts 1-4; HaDeS v3.0 and `WAI-ANIMA1` (`9d5a1e13...`) with all eight.
+- **Sampling:** 1152 x 1536, euler_ancestral / simple, 28 steps, CFG 5, shift 3.9, seed 5301. Same prefix and negative as in [Setup](#setup).
+- **Prompts,** written before drawing, no image picked or repeated:
+  1. `fox, forest, autumn, magic`
+  2. `An adult woman in a yellow raincoat gives a red umbrella to an old man in a blue coat. Rainy street at night, side view.`
+  3. `Three cats sit on a wooden table: a black cat on the left, a white cat in the middle and an orange cat on the right. A green teapot stands behind them. Morning light from a window.`
+  4. `A small red lighthouse on the left and a big sailing ship with blue sails on the right. Stormy sea, lightning, night.`
+  5. `woman with sword, rain, night`
+  6. `robot, desert, sunset`
+  7. `knight vs giant wolf, snow`
+  8. `old man fishing, lake, morning`
+
+**Result: close to a tie.** Neither version breaks a model, and each model keeps its own look. In most of the 24 scenes the three encoders
+draw what was asked. The differences found by eye:
+
+| Scene | Original | T100 | T200 |
+|---|---|---|---|
+| HaDeS v3.0, old man fishing | No fishing rod | No fishing rod | **Rod** |
+| WAI-ANIMA1, red umbrella | Two umbrellas | **One** | **One** |
+| HaDeS v3.0, fox and magic | **Magic drawn** | No magic | No magic |
+| HaDeS v3.0, woman with sword | Two swords, clean | Two swords | Extra swords and sheaths at the hip |
+| HaDeS v3.0, knight vs giant wolf | No wolf | No wolf | No wolf |
+
+On `anima-base-v1.0` the fox prompt changes most: a woman with fox ears with the original, a fox in a coat with T100 and T200.
+
+One seed, one viewer who knew which encoder was which: it shows that the encoders can be swapped, not that one follows prompts better.
 
 ## Text LoRAs
 
@@ -254,6 +289,7 @@ Qwen3-0.6B only. Models: `anima-base-v1.0`, `Anima-2.9B-preview-v1` (`0b3020d1..
 
 ## Not measured
 
+- The retrained encoders over several seeds or in a blind vote.
 - Other seeds, samplers and sizes for the turbo cuts; the official turbo at 12 steps.
 - Training a turbo in blocks 16-27 only. The table above cuts finished turbos.
 - Style separation of the turbos and of Aesthetic v1.1.
