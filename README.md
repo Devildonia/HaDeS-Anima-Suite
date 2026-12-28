@@ -32,6 +32,18 @@ Claims about what block groups, presets and schedulers do are measured with [`to
 
 ---
 
+## HaDeS Models for Anima
+
+| Model | What it is | Folder | Download |
+|---|---|---|---|
+| **Anima Awakens · Preview-1** | Checkpoint made from Anima base v1.0. An early preview, at about 10% of its planned training; new versions follow on the same pages. | `models/diffusion_models` | [Hugging Face](https://huggingface.co/DeVilDoNia/Anima-Awakens) · [Civitai](https://civitai.com/models/3097349/anima-awakens) |
+| **Qwen HaDeS T100** | Text encoder for Anima. Awakens needs it, and it can be tried with other Anima finetunes in place of `qwen_3_06b_base`. | `models/text_encoders` | [Hugging Face](https://huggingface.co/DeVilDoNia/Qwen-HaDeS-Anima-Text-Encoder) · [Civitai](https://civitai.com/models/3097345/qwen-hades-t100-text-encoder-for-anima) |
+| **HaDeS Anima Turbo** | Two 8-step LoRAs, see [`Anima Turbo LoRA`](#28-anima-turbo-lora). | `models/loras` | [Hugging Face](https://huggingface.co/DeVilDoNia/HaDeS-Anima-Turbo) · [Civitai](https://civitai.com/models/3092444/hades-anima-turbo-loras) |
+
+**To use Awakens:** pick the model and `Qwen_HaDeS_T100` in `Anima Loader`, with the usual Anima VAE. Settings: `euler_ancestral` / `simple`, 28 steps, CFG 5, flow shift 3.9, 1152 × 1536. Each model has its own license, stated on its page; the suite's does not cover them.
+
+---
+
 ## Nodes
 
 ```
