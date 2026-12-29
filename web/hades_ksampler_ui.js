@@ -451,7 +451,7 @@ export function setupAnimaKSamplerUI(node) {
             step: 0.05,
             defaultVal: 0.0,
             zeroLabel: "INHERIT",
-            tooltip: "0 = inherit the model's shift. 3 is right up to 1536 px, ~6 at 2048². The turbo LoRA brings its own.",
+            tooltip: "0 = inherit the model's shift (usually 3). The bigger the image, the more shift: 3 at 1024², 3.9 at 1152 x 1536, 6 at 2048². Too low gives dark images or a black frame around the picture. The turbo LoRA brings its own.",
         })
     );
 

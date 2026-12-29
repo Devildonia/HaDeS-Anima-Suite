@@ -262,17 +262,32 @@ export function drawRoundedRect(ctx, x, y, w, h, r) {
 // =============================================================================
 // FLOATING HUD TOOLTIP ENGINE
 // =============================================================================
-// Rows use ComfyUI's own tooltip. This one covers what it cannot: banner buttons and pills.
+// Rows, banner buttons and pills. The rows leave ComfyUI's own tooltip empty: it opens on top of the pointer.
 let _hadesTooltipEl = null;
+let _tooltipOwner = null;  // what the pointer is on
+let _tooltipQuiet = null;  // pressed: no tooltip on it until the pointer goes elsewhere
 
-function tooltipToText(html) {
-    return String(html).replace(/<br\s*\/?>/g, "\n").replace(/<[^>]+>/g, "").trim();
+// a node's Python tooltip is plain text: a "<" in it is shown, not read as HTML
+function escapeTooltip(text) {
+    return String(text)
+        .replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c])
+        .replace(/\n/g, "<br>");
+}
+
+function hoverTooltip(owner, html, e, color) {
+    _tooltipOwner = owner;
+    if (_tooltipQuiet === owner) return;
+    _tooltipQuiet = null;
+    showHadesTooltip(html, e.clientX, e.clientY, color);
 }
 
 if (typeof window !== "undefined" && !window._hadesTooltipGlobalInit) {
     window._hadesTooltipGlobalInit = true;
     // Capture phase: Vue node widget canvases stop pointer event propagation.
-    window.addEventListener("pointerdown", () => hideHadesTooltip(), { passive: true, capture: true });
+    window.addEventListener("pointerdown", () => {
+        _tooltipQuiet = _tooltipOwner;
+        hideHadesTooltip();
+    }, { passive: true, capture: true });
     window.addEventListener("wheel", () => hideHadesTooltip(), { passive: true });
 
     window.addEventListener(
@@ -322,7 +337,7 @@ if (typeof window !== "undefined" && !window._hadesTooltipGlobalInit) {
                             localY >= btn.y &&
                             localY <= btn.y + btn.h
                         ) {
-                            showHadesTooltip(btn.tooltip, e.clientX, e.clientY, btn.color || HADES_THEME.emerald);
+                            hoverTooltip(btn.tooltip, btn.tooltip, e, btn.color || HADES_THEME.emerald);
                             return;
                         }
                     }
@@ -338,7 +353,7 @@ if (typeof window !== "undefined" && !window._hadesTooltipGlobalInit) {
                             localY >= pill.y &&
                             localY <= pill.y + pill.h
                         ) {
-                            showHadesTooltip(pill.tooltip, e.clientX, e.clientY, pill.color || HADES_THEME.cyan);
+                            hoverTooltip(pill.tooltip, pill.tooltip, e, pill.color || HADES_THEME.cyan);
                             return;
                         }
                     }
@@ -348,12 +363,22 @@ if (typeof window !== "undefined" && !window._hadesTooltipGlobalInit) {
                 if (w.tooltipHtml && w._bannerBounds) {
                     const bb = w._hudBounds || w._bannerBounds;
                     if (localX >= bb.x && localX <= bb.x + bb.w && localY >= bb.y && localY <= bb.y + bb.h) {
-                        showHadesTooltip(w.tooltipHtml, e.clientX, e.clientY, w.accentColor || HADES_THEME.emerald);
+                        hoverTooltip(w, w.tooltipHtml, e, w.accentColor || HADES_THEME.emerald);
+                        return;
+                    }
+                }
+
+                // 3. Rows
+                const row = w._rowBounds || w._bounds;
+                if (w.tooltipHtml && row) {
+                    if (localX >= row.x && localX <= row.x + row.w && localY >= row.y && localY <= row.y + row.h) {
+                        hoverTooltip(w, w.tooltipHtml, e);
                         return;
                     }
                 }
             }
 
+            _tooltipOwner = _tooltipQuiet = null;
             hideHadesTooltip();
         },
         { passive: true, capture: true }
@@ -394,11 +419,12 @@ export function showHadesTooltip(htmlContent, clientX, clientY, accentColor = HA
     const vpH = window.innerHeight || 1080;
     let targetX = clientX + 14;
     let targetY = clientY + 14;
-    if (targetX + 330 > vpW) {
-        targetX = Math.max(pad, clientX - 330);
+    const { offsetWidth: tipW, offsetHeight: tipH } = _hadesTooltipEl;
+    if (targetX + tipW + pad > vpW) {
+        targetX = Math.max(pad, clientX - tipW - pad);
     }
-    if (targetY + 120 > vpH) {
-        targetY = Math.max(pad, clientY - 100);
+    if (targetY + tipH + pad > vpH) {
+        targetY = Math.max(pad, clientY - tipH - pad);
     }
 
     _hadesTooltipEl.style.left = `${targetX}px`;
@@ -553,7 +579,11 @@ export function foldWhenAdvanced(node, row) {
         return isFolded() ? [0, -4] : computeSize.call(this, width);
     };
     row.draw = function (...args) {
-        if (!isFolded()) draw.apply(this, args);
+        if (isFolded()) {
+            this._bounds = this._rowBounds = null;  // no tooltip on a folded row
+            return;
+        }
+        draw.apply(this, args);
     };
     row.mouse = function (...args) {
         return isFolded() ? false : mouse.apply(this, args);
@@ -1172,10 +1202,8 @@ export function createStyledComboWidget(node, backingWidget, config = {}) {
         disabledText = "",
         // a value another node imposes: the row shows it dimmed and does not open
         override = null,
-        tooltip = config.tooltip || backingWidget?.tooltip || backingWidget?.options?.tooltip || "",
+        tooltip = config.tooltip || escapeTooltip(backingWidget?.tooltip || backingWidget?.options?.tooltip || ""),
     } = config;
-
-    const plainTooltip = tooltipToText(tooltip);
 
     return {
         name: `hades_combo_${backingWidget?.name || label}`,
@@ -1183,8 +1211,9 @@ export function createStyledComboWidget(node, backingWidget, config = {}) {
         _hadesTag: tag,
         type: "custom",
         value: "",
-        tooltip: plainTooltip,
-        options: { serialize: false, tooltip: plainTooltip },
+        tooltip: "",
+        tooltipHtml: tooltip,
+        options: { serialize: false, tooltip: "" },
         serialize: false,
         _bounds: null,
 
@@ -1291,10 +1320,8 @@ export function createSpectralSliderWidget(node, backingWidget, config = {}) {
         zeroLabel = null, // text, or a function that returns it
         override = null, // as in the combo rows
         marker = null,
-        tooltip = config.tooltip || backingWidget?.tooltip || backingWidget?.options?.tooltip || "",
+        tooltip = config.tooltip || escapeTooltip(backingWidget?.tooltip || backingWidget?.options?.tooltip || ""),
     } = config;
-
-    const plainTooltip = tooltipToText(tooltip);
 
     return {
         name: `hades_slider_${backingWidget?.name || label}`,
@@ -1302,8 +1329,9 @@ export function createSpectralSliderWidget(node, backingWidget, config = {}) {
         _hadesTag: rangeTag || tag,
         type: "custom",
         value: "",
-        tooltip: plainTooltip,
-        options: { serialize: false, tooltip: plainTooltip },
+        tooltip: "",
+        tooltipHtml: tooltip,
+        options: { serialize: false, tooltip: "" },
         serialize: false,
         _zones: null,
         _rowBounds: null,
@@ -1555,10 +1583,8 @@ export function createStyledTextRowWidget(node, backingWidget, config = {}) {
         displayValue = null,
         isDisabled = null,
         disabledText = () => "",
-        tooltip = config.tooltip || backingWidget?.tooltip || backingWidget?.options?.tooltip || "",
+        tooltip = config.tooltip || escapeTooltip(backingWidget?.tooltip || backingWidget?.options?.tooltip || ""),
     } = config;
-
-    const plainTooltip = tooltipToText(tooltip);
 
     return {
         name: `hades_text_${backingWidget?.name || tag}`,
@@ -1566,9 +1592,10 @@ export function createStyledTextRowWidget(node, backingWidget, config = {}) {
         _hadesTag: tag,
         type: "custom",
         value: "",
-        tooltip: plainTooltip,
+        tooltip: "",
+        tooltipHtml: tooltip,
         tagColor: color,
-        options: { serialize: false, tooltip: plainTooltip },
+        options: { serialize: false, tooltip: "" },
         serialize: false,
         _bounds: null,
 
@@ -1662,10 +1689,8 @@ export function createStyledToggleWidget(node, backingWidget, config = {}) {
         label = backingWidget?.name || "",
         onText = "ENABLED",
         offText = "DISABLED",
-        tooltip = config.tooltip || backingWidget?.tooltip || backingWidget?.options?.tooltip || "",
+        tooltip = config.tooltip || escapeTooltip(backingWidget?.tooltip || backingWidget?.options?.tooltip || ""),
     } = config;
-
-    const plainTooltip = tooltipToText(tooltip);
 
     return {
         name: `hades_toggle_${backingWidget?.name || label}`,
@@ -1673,8 +1698,9 @@ export function createStyledToggleWidget(node, backingWidget, config = {}) {
         _hadesTag: tag,
         type: "custom",
         value: "",
-        tooltip: plainTooltip,
-        options: { serialize: false, tooltip: plainTooltip },
+        tooltip: "",
+        tooltipHtml: tooltip,
+        options: { serialize: false, tooltip: "" },
         serialize: false,
         _bounds: null,
 

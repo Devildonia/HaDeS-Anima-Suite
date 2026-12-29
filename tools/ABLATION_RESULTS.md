@@ -106,6 +106,16 @@ already matches Flux's resolution formula (exp(1.15) = 3.16); SD3's rule scales 
 - At 2048 a fixed shift 3.0 breaks a third of the images (the knight and the night street, 2 seeds each) and darkens the rest;
   the SD3 rule (6.0) fixes all of them, 9.0 changes nothing more visible. 4.5 still framed one street.
 - At 1536 every shift gives usable images; 3.0 only renders darker (96 vs 111 at 1024), 4.5 and 6.0 look alike.
+- **Update 2026-12-29:** at 1152 x 1536 a shift of 3.0 can already break an image. Anima Awakens, euler_ancestral / simple / CFG 5,
+  28 steps, seeds 11, 23, 37, 42, 58, 71; mean lightness of the 6 images:
+
+  | Scene | Shift 3.0 | Shift 3.9 (SD3 rule) |
+  |---|---|---|
+  | dragon over a ruined castle, night, storm | **2 framed**, 31.6 | 0 framed, 51.0 |
+  | lighthouse, storm, night | 0 framed, 39.8 | 0 framed, 46.1 |
+  | woman in a red coat, city street, daytime | 0 framed, 112.2 | 0 framed, 112.3 |
+
+  So it shows in dark scenes, not in daylight. The dragon scene at 16 steps and shift 3.9 fails the same way: 3 of 6 framed, lightness 12.8.
 - Below 1024 the rule buys nothing: 768 at 2.25 and at 3.0 give the same images.
 - The low-frequency spectral slope and the native-resolution detail reported by the tool barely move (|Δslope| < 0.1);
   the failure is visible only on the sheets and in the lightness / dark-frame counts.

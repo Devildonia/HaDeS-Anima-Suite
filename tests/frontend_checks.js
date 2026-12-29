@@ -104,6 +104,35 @@ async (mode) => {
         fail("KSampler sampler dropdown row was not drawn");
     }
 
+    // Tooltips: the suite's own on a row, away from the pointer; a press closes it and it stays closed on that row
+    const hover = (row, dx) => {
+        const b = row._rowBounds;
+        let target = app.canvas.canvas, x, y;
+        if (mode === "vue") {
+            target = [...document.querySelectorAll("canvas")].find((c) => c._hadesWidget === row);
+            const r = target.getBoundingClientRect();
+            [x, y] = [r.left + r.width / 2 + dx, r.top + r.height / 2];
+        } else {
+            const r = target.getBoundingClientRect();
+            [x, y] = [r.left + sampler.pos[0] + b.x + b.w / 2 + dx, r.top + sampler.pos[1] + b.y + b.h / 2];
+        }
+        target.dispatchEvent(new PointerEvent("pointermove", { clientX: x, clientY: y, bubbles: true }));
+        return [x, y];
+    };
+    const tip = () => document.getElementById("hades-floating-tooltip");
+    const visible = () => tip() && tip().style.display !== "none" && tip().style.opacity !== "0";
+    for (const row of sampler.widgets.filter((w) => w._hadesTag && w.tooltip)) fail(`${row.name} also has ComfyUI's tooltip`);
+    const row = sampler.widgets.find((w) => w.name === "hades_slider_flow_shift");
+    const [px, py] = hover(row, 0);
+    await tick(200);
+    if (!visible()) fail("no tooltip on the shift row");
+    const box = tip()?.getBoundingClientRect();
+    if (box && px >= box.left && px <= box.right && py >= box.top && py <= box.bottom) fail("the tooltip is under the pointer");
+    window.dispatchEvent(new PointerEvent("pointerdown"));
+    hover(row, 6);
+    await tick(200);
+    if (visible()) fail("the tooltip comes back over a row just pressed");
+
     // Sliders: a click on the number opens the text box, and the rail reaches the whole shift range
     const shift = sampler.widgets.find((w) => w.name === "hades_slider_flow_shift");
     if (shift?._zones?.rail) {

@@ -13,6 +13,9 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 ### Changed
 - **Block sliders on 3.8B follow the real block positions** instead of a proportional estimate, so a 3.8B merge or LoRA with different values per block can change slightly.
 
+- **Tooltips on the rows are the suite's own**, with its blue edge, below the pointer instead of on top of it. They close when you press a row and stay closed on it while you change the value. The vanilla view keeps ComfyUI's.
+- **KSampler `flow_shift` tooltip:** gives the value for each image size. It said 3 is right up to 1536 px, but at 1152 x 1536 it put 2 of 6 dark scenes inside a black frame and 3.9 none (`tools/ABLATION_RESULTS.md`). The default is unchanged.
+
 ### Fixed
 - **Anima Prompt Studio no longer breaks up prose:** with tags and sentences on the same line, the sentences were cut at their commas and part of them moved to the front. Now the tags go first and the sentences follow exactly as written. Descriptions over several lines and prompts with a ratio such as `3:4` are also kept as written. Prompts of this kind give a different image than before with the same seed.
 - **Sentences in the negative prompt** of Anima Prompt Studio reach the model. Before, a phrase such as `text written on the wall` was dropped without a warning.

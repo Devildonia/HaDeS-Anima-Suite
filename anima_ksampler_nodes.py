@@ -544,7 +544,7 @@ class HaDeSAnimaKSampler:
                     "default": 1.0, "min": 0.0, "max": 1.0, "step": 0.01,
                     "tooltip": "1.0 for txt2img; lower keeps more of the input image."
                 }),
-                "flow_shift": ("FLOAT", {"default": 0.0, "min": 0.0, "max": 10.0, "step": 0.05, "tooltip": "0 = inherit the model's shift. 3 is right up to 1536 px, ~6 at 2048². Turbo LoRAs may need their own value."}),
+                "flow_shift": ("FLOAT", {"default": 0.0, "min": 0.0, "max": 10.0, "step": 0.05, "tooltip": "0 = inherit the model's shift (usually 3). The bigger the image, the more shift: 3 at 1024², 3.9 at 1152 x 1536, 6 at 2048². Too low gives dark images or a black frame around the picture. Turbo LoRAs may need their own value."}),
             },
             "optional": {
                 "vae": ("VAE",),
