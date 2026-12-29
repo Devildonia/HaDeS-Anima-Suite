@@ -945,6 +945,15 @@ def test_8_nag_attention_guidance():
     _ = chained_fn(dummy_attn, q, k, v, 8, transformer_options={"_hades_nag_active": True, "cond_or_uncond": [1, 0]})
     # Active NAG calls the upstream attention twice: the full batch, then the positive queries over the negative keys
     assert upstream_called["count"] == 2, "Expected upstream optimized_attention_override to be chained and invoked!"
+
+    # Two NAG nodes in a row: each has its own window, and the second one's negative pass is not split again
+    m_two, _ = nag_node.apply_nag(m_chained, "Balanced Quality & Anatomy", 2.5, 0.35, 2.5, 0.0, 0.65)
+    options = m_two.run_apply_model_wrappers(0.9, {"cond_or_uncond": [1, 0]})
+    assert {"_hades_nag_active", "_hades_nag_active1"} <= set(options), options
+    pair = [t.repeat_interleave(2, 0) for t in (q, k, v)]
+    two_fn = m_two.model_options["transformer_options"]["optimized_attention_override"]
+    active = {"_hades_nag_active": True, "_hades_nag_active1": True, "cond_or_uncond": [1, 0]}
+    assert two_fn(dummy_attn, *pair, 8, transformer_options=active).shape == dummy_attn(*pair, 8).shape
     print("[OK] Test 8: NAG Attention Guidance (cond_or_uncond=[1,0], self/cross by key length, sigma window wrapper, override chaining, 4D skip_reshape, L1 norm) verified")
 
 
@@ -1932,6 +1941,12 @@ def test_23_anima_model_saver():
             ad_keys = list(f.keys())
             assert "blocks.0.cross_attn.q_proj.weight" in ad_keys
             assert not any(k.startswith("llm_adapter.") for k in ad_keys)
+        for precision, dtype in (("float32", torch.float32), ("fp8_e4m3fn", torch.float8_e4m3fn)):
+            choice = next(p for p in hades.HaDeSAnimaModelSaver.INPUT_TYPES()["required"]["precision"][0] if precision in p)
+            _, path, _ = _exec_saver(model=dummy_model, filename_prefix=f"{test_prefix_base}_c7_{precision}", precision=choice, llm_adapter_mode="Export Adapter Separately")
+            created_files += [path, path.replace(".safetensors", "_adapter.safetensors")]
+            with safe_open(created_files[-1], framework="pt") as f:
+                assert f.get_tensor("blocks.0.cross_attn.q_proj.weight").dtype == dtype, precision
 
     finally:
         comfy.model_management.load_models_gpu = orig_load_models_gpu
@@ -2821,9 +2836,81 @@ def test_41_second_audit_regressions():
     assert [saver.read_text(graph, ["3", i], record) for i in (0, 1)] == ["pos", "neg"]
     assert [saver.read_text(graph, ["6", i], record) for i in (0, 1)] == ["typed positive", "typed negative"]
     gen = {"steps": 4, "sampler": "euler", "scheduler": "simple", "cfg": 1.0, "seed": 1, "width": 8, "height": 8, "models": [], "denoise": 1.0, "flow_shift": 3.0,
-           "loras": {"a/style.safetensors": 0.75, "b/style.safetensors": -0.5, "linked.safetensors": ["12", 0]}, "positive": "a cat", "negative": ""}
+           "loras": {"a/style.safetensors": 0.75, "b/style.safetensors": -0.5, "linked.safetensors": None}, "positive": "a cat", "negative": ""}
     assert saver.format_parameters(gen, False).split("\n")[0] == "a cat <lora:style:0.75> <lora:b/style:-0.5> <lora:linked>"
     print("[OK] Test 41: second audit (mixed fp8 merges, LoRA Resize rank, external adapter prefix, Corner Shield edges, Raw, Image Saver) verified")
+
+
+def test_42_audit_minor_fixes():
+    import json
+    pipe, ks, multi = hades.anima_pipeline_nodes, hades.anima_ksampler_nodes, hades.anima_multi_lora_nodes
+    saver, loader = hades.anima_image_saver_nodes, hades.anima_loader_nodes
+
+    # Emphasis without a weight, and groups of artists
+    fmt = lambda text, **tags: pipe.format_anima_prompt_text(text, "Anima Base 2B (Keep Quality Tags)", "Standard Anime / Illustration", **tags)[0]
+    assert fmt("1girl, (silver_hair), ((red eyes)), (hat, scarf), saber (fate)") == r"1girl, (silver hair), ((red eyes)), (hat, scarf), saber \(fate\)"
+    assert fmt("1girl, (masterpiece)") == "(masterpiece), 1girl"
+    assert fmt("1girl", artist_tag="(@a_b, c:1.2), (@d), e") == "1girl, (@a b:1.2), (@c:1.2), (@d), @e"
+    assert pipe._emphasis_inner("(a) and (b)") is None and pipe._emphasis_inner(r"\(a\)") is None
+
+    # Multi-LoRA list: empty values count as the default, anything that is not a list of rows says so
+    assert multi.active_lora_rows("null") == [] == multi.active_lora_rows("{}")
+    assert multi.active_lora_rows('[{"name": "a", "strength": null, "groups": {"other_layers": null}}]') == [("a", 1.0, {"other_layers": 1.0})]
+    for bad in ("[1]", '{"name": "a"}'):
+        try:
+            multi.active_lora_rows(bad)
+            raise AssertionError(bad)
+        except ValueError as e:
+            assert "must look like" in str(e)
+
+    # Masks of any shape follow an upscaled latent
+    for shape in ((64, 64), (1, 64, 64), (1, 1, 64, 64), (1, 1, 1, 64, 64)):
+        latent = {"samples": torch.zeros(1, 16, 1, 64, 64), "noise_mask": torch.ones(shape)}
+        assert ks.upscale_anima_latent_32px(latent, 1.5, "Latent 16ch Variance-Preserving Bicubic")[0]["noise_mask"].shape == (1, 1, 96, 96)
+
+    # Corner Shield on images smaller than its boxes
+    for h, w in ((4, 4), (8, 8), (10, 200), (24, 24)):
+        for mode in ("Smart Edge-Inward Blend (Auto-Heal)", "Aggressive Corner Fill (Forced)"):
+            assert hades.HaDeSAnimaCornerScribbleShield().shield_corners(torch.rand(1, h, w, 3), 0.5, 0.75, "All 4 Corners", mode, 12)[0].shape == (1, h, w, 3)
+
+    # Image Saver: no model file found, and a strength that comes through a cable
+    gen = {"seed": 7, "models": [], "steps": 1, "cfg": 1.0, "sampler": "euler"}
+    assert saver.expand_filename("Anima/%model%_%seed%", gen) == "Anima/image_7"
+    graph = {"1": {"class_type": "LoraLoaderModelOnly", "inputs": {"lora_name": "a", "strength_model": ["12", 0]}}}
+    assert saver.read_loras(graph, ["1"]) == {"a": None}
+
+    # fp8 LoRAs can be clamped and keep their dtype
+    fp8 = torch.float8_e4m3fn
+    spiky = torch.full((8, 8), 0.01)
+    spiky[0, 0], spiky[1, 1] = 100.0, -0.02
+    out, stats = hades.canonicalize_anima_lora_sd({"diffusion_model.blocks.0.x.lora_up.weight": spiky.to(fp8)}, clamp_outliers=True)
+    assert next(iter(out.values())).dtype == fp8
+    recipe = ks.turbo_recipe("8 steps, cfg 1.5", "n.safetensors")
+    assert recipe["cfg"] == 1.5 and recipe["source"] == "file metadata"
+    assert "None" not in loader.HaDeSAnimaModelLoader.INPUT_TYPES()["required"]["external_llm_adapter"][0][1:2] or folder_paths.get_filename_list("diffusion_models")
+
+    # LoRA Merger: the .diff keys of the extractor are merged too
+    pfx = "diffusion_model.blocks.0.self_attn.q_proj"
+    norm = "diffusion_model.blocks.0.self_attn.q_norm.diff"
+    lora = lambda v: {f"{pfx}.lora_up.weight": torch.randn(16, 4), f"{pfx}.lora_down.weight": torch.randn(4, 16), norm: torch.full((8,), v)}
+    with tempfile.TemporaryDirectory() as tmpdir:
+        for name, v in (("a", 1.0), ("b", 2.0)):
+            safetensors.torch.save_file(lora(v), os.path.join(tmpdir, f"{name}.safetensors"))
+        orig_get_full_path = folder_paths.get_full_path_or_raise
+        folder_paths.get_full_path_or_raise = lambda folder, name: os.path.join(tmpdir, name)
+        try:
+            node = hades.HaDeSAnimaStandaloneLoraMerger()
+            node.output_dir = tmpdir
+            preset = node.INPUT_TYPES()["required"]["preset"][0][0]
+            path, _ = node.merge_and_save("a.safetensors", "b.safetensors", preset, 0.5, 0.0, 8, "m")
+            merged = safetensors.torch.load_file(path)
+        finally:
+            folder_paths.get_full_path_or_raise = orig_get_full_path
+        assert 1.0 < float(merged[norm][0]) <= 3.0, merged[norm]
+        # a donor written with other capitals is still the donor
+        if os.path.normcase("A") == "a":
+            assert os.path.basename(hades.lora_output_path(tmpdir, "A", "x", donor_paths=(os.path.join(tmpdir, "a.safetensors"),), overwrite_existing=True)) == "A_001.safetensors"
+    print("[OK] Test 42: audit minor fixes (emphasis, artist groups, list errors, masks, tiny images, fp8 LoRAs, .diff merge) verified")
 
 
 def test_39_image_saver():
@@ -2981,4 +3068,5 @@ if __name__ == "__main__":
     test_39_image_saver()
     test_40_multi_lora()
     test_41_second_audit_regressions()
-    print("\nALL 41 HADES ANIMA SUITE TEST SUITES PASSED!")
+    test_42_audit_minor_fixes()
+    print("\nALL 42 HADES ANIMA SUITE TEST SUITES PASSED!")

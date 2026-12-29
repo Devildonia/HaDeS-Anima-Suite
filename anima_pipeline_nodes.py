@@ -44,7 +44,6 @@ _AESTHETIC_SLOP_TAGS = {
     "extremely detailed", "insanely detailed", "trending on artstation"
 }
 _WEIGHTED_TAG_RE = re.compile(r"^\((.+):([+-]?\d+(?:\.\d+)?)\)$")
-_WEIGHTED_PARENS_ONLY_RE = re.compile(r"^\((.+)\)$")
 
 # Canonical Bucket Classifier Sets
 _BUCKET_QUALITY_META_RE = re.compile(
@@ -88,6 +87,31 @@ def _split_tags_preserving_parens(text):
     return parts
 
 
+def _emphasis_inner(tag):
+    """'(silver hair)' -> 'silver hair': what one pair of parentheses around the whole tag holds, else None."""
+    if not tag.startswith("("):
+        return None
+    depth = 0
+    for i, ch in enumerate(tag):
+        if i and tag[i - 1] == "\\":
+            continue
+        depth += (ch == "(") - (ch == ")")
+        if depth == 0:
+            return tag[1:-1].strip() if i == len(tag) - 1 else None
+    return None
+
+
+def _split_artist_entries(text):
+    """'(@a, @b:1.2), c' -> ['(@a:1.2)', '(@b:1.2)', 'c']"""
+    entries = []
+    for part in _split_tags_preserving_parens(text):
+        weighted = _WEIGHTED_TAG_RE.match(part)
+        inner, suffix = (weighted.group(1), f":{weighted.group(2)}") if weighted else (_emphasis_inner(part) or "", "")
+        names = _split_tags_preserving_parens(inner)
+        entries += [f"({name}{suffix})" for name in names] if len(names) > 1 else [part]
+    return entries
+
+
 def _normalize_artist_entry(raw_art):
     """
     Normalize an artist entry into Anima's canonical '@artist' format.
@@ -97,18 +121,14 @@ def _normalize_artist_entry(raw_art):
     if not raw:
         return ""
 
-    weight_suffix = ""
     m_weighted = _WEIGHTED_TAG_RE.match(raw)
+    emphasized = _emphasis_inner(raw)
     if m_weighted:
-        inner = m_weighted.group(1).strip()
-        weight_suffix = f":{m_weighted.group(2)}"
+        inner, wrap = m_weighted.group(1).strip(), f"({{}}:{m_weighted.group(2)})"
+    elif emphasized:
+        inner, wrap = emphasized, "({})"
     else:
-        m_parens = _WEIGHTED_PARENS_ONLY_RE.match(raw)
-        if m_parens:
-            inner = m_parens.group(1).strip()
-            weight_suffix = ""
-        else:
-            inner = raw
+        inner, wrap = raw, "{}"
 
     # Strip leading "by " if present
     inner = re.sub(r"^by\s+", "", inner, flags=re.IGNORECASE).strip()
@@ -117,10 +137,7 @@ def _normalize_artist_entry(raw_art):
 
     if not inner.startswith("@"):
         inner = "@" + inner.lstrip("@").strip()
-
-    if weight_suffix:
-        return f"({inner}{weight_suffix})"
-    return inner
+    return wrap.format(inner)
 
 
 def _normalize_character_entry(raw_char):
@@ -246,10 +263,10 @@ def _clean_single_anima_tag(raw_tag, booru_sanitizer=True, strip_aesthetic_slop=
         inner = m.group(1).strip()
         weight_suffix = f":{m.group(2)}"
     else:
-        inner = tag
+        inner = _emphasis_inner(tag) or tag
 
-    # Handle multi-tag weighted groups such as (blue_hair, score_9, cyan_eyes:1.3)
-    if weight_suffix and "," in inner:
+    # Groups: (blue_hair, score_9, cyan_eyes:1.3), and parentheses without a weight, which are emphasis and not part of the name
+    if (weight_suffix and "," in inner) or (not weight_suffix and inner != tag):
         sub_parts = [p.strip() for p in inner.split(",") if p.strip()]
         cleaned_subs = []
         stripped_subs = 0
@@ -334,7 +351,7 @@ def format_anima_prompt_text(raw_prompt, model_variant, style_mode, booru_saniti
 
     # 2. Normalize Artist Injection (Bucket 3)
     if artist_tag and str(artist_tag).strip():
-        for raw_art in str(artist_tag).split(","):
+        for raw_art in _split_artist_entries(str(artist_tag)):
             norm_art = _normalize_artist_entry(raw_art)
             if not norm_art:
                 continue
@@ -438,6 +455,7 @@ def format_anima_prompt_text(raw_prompt, model_variant, style_mode, booru_saniti
 
             # Classify into canonical bucket for positive prompts
             raw_clean = re.sub(r"^\((.+):[+-]?\d+(?:\.\d+)?\)$", r"\1", cleaned).strip()
+            raw_clean = _emphasis_inner(raw_clean) or raw_clean
             if _BUCKET_QUALITY_META_RE.match(raw_clean):
                 b_quality.append(cleaned)
             elif _BUCKET_SUBJECT_COUNT_RE.match(raw_clean):
@@ -877,13 +895,17 @@ class HaDeSAnimaAttentionGuidance:
             z_final = float(nag_alpha) * z_normed + (1.0 - float(nag_alpha)) * zp
             return z_final.to(orig_dtype)
 
+        # Two NAG nodes in a row keep their own windows
+        chained = len(m.wrappers.get(comfy.patcher_extension.WrappersMP.APPLY_MODEL, {}).get("hades_nag", []))
+        active_key = f"_hades_nag_active{chained or ''}"
+
         def hades_nag_window(executor, x, t, c_concat=None, c_crossattn=None, control=None, transformer_options={}, **kwargs):
             # One sigma check per model call instead of one per block; the window follows the shift in effect now
             # (a KSampler flow_shift override included)
             model_sampling = executor.class_obj.model_sampling
             sigma = float(t.flatten()[0])
             active = float(model_sampling.percent_to_sigma(end_percent)) <= sigma <= float(model_sampling.percent_to_sigma(start_percent))
-            transformer_options = {**transformer_options, "_hades_nag_active": active}
+            transformer_options = {**transformer_options, active_key: active}
             return executor(x, t, c_concat, c_crossattn, control, transformer_options, **kwargs)
 
         def hades_nag_attention_override(func, *args, **kwargs):
@@ -892,7 +914,7 @@ class HaDeSAnimaAttentionGuidance:
             # Self-attention keys come from the image tokens, so they are as long as the queries; cross-attention keys
             # come from the text. A self-attention can never pass this check.
             seq_dim = -2 if kwargs.get("skip_reshape", False) else 1
-            if not t_opts.get("_hades_nag_active", False) or kwargs.get("mask") is not None or k.shape[seq_dim] == q.shape[seq_dim]:
+            if not t_opts.get(active_key, False) or kwargs.get("mask") is not None or k.shape[seq_dim] == q.shape[seq_dim]:
                 return _call_base_attn(func, *args, **kwargs)
 
             cond_or_uncond = t_opts.get("cond_or_uncond", [])
@@ -908,9 +930,10 @@ class HaDeSAnimaAttentionGuidance:
             v_chunks = v.chunk(n_chunks, dim=0)
             out_chunks = list(out_all.chunk(n_chunks, dim=0))
             uncond_idx = cond_or_uncond.index(1)
+            neg_kwargs = {**kwargs, "transformer_options": {**t_opts, "cond_or_uncond": [1]}}  # one chunk: a chained override must not split it
             for idx_c, flag in enumerate(cond_or_uncond):
                 if flag == 0:
-                    z_neg = _call_base_attn(func, q_chunks[idx_c], k_chunks[uncond_idx], v_chunks[uncond_idx], *args[3:], **kwargs)
+                    z_neg = _call_base_attn(func, q_chunks[idx_c], k_chunks[uncond_idx], v_chunks[uncond_idx], *args[3:], **neg_kwargs)
                     out_chunks[idx_c] = _apply_l1_nag(out_chunks[idx_c], z_neg)
             return torch.cat(out_chunks, dim=0)
 
@@ -1185,7 +1208,8 @@ class HaDeSAnimaCornerScribbleShield:
         would artificially inflate high-frequency energy at that edge (false
         positives on perfectly clean images)."""
         patch_chw = image[:, y0:y1, x0:x1, :3].permute(0, 3, 1, 2)
-        smooth_chw = F.avg_pool2d(F.pad(patch_chw, (2, 2, 2, 2), mode="reflect"), kernel_size=5, stride=1)
+        pad_mode = "reflect" if min(patch_chw.shape[-2:]) > 2 else "replicate"  # reflect needs more pixels than it pads
+        smooth_chw = F.avg_pool2d(F.pad(patch_chw, (2, 2, 2, 2), mode=pad_mode), kernel_size=5, stride=1)
         return (patch_chw - smooth_chw).abs().mean(dim=1)  # [B, y1-y0, x1-x0]
 
     def _ambient_hf(self, image):
@@ -1211,7 +1235,7 @@ class HaDeSAnimaCornerScribbleShield:
         ring = self._high_freq_map(image, ry0, ry1, rx0, rx1)
         outside = torch.ones_like(ring, dtype=torch.bool)
         outside[:, y0 - ry0:y1 - ry0, x0 - rx0:x1 - rx0] = False
-        return self._percentile(ring[outside], 0.995)
+        return self._percentile(ring[outside], 0.995) if outside.any() else 1.0  # nothing around to compare with: no detection
 
     def _expand_corner_box(self, name, y0, y1, x0, x1, image, thresh, h, w, ambient_mean=0.0, max_iter=3):
         """Adaptive box expansion: if high-frequency (logo) content is still present
@@ -1256,8 +1280,8 @@ class HaDeSAnimaCornerScribbleShield:
         b_sz, h, w, c = image.shape
         # Box may now cover up to 50% of the dimension (large logo support);
         # the widget max (0.50) is the effective cap.
-        bh = max(8, min(h, int(round(h * float(corner_box_percent)))))
-        bw = max(8, min(w, int(round(w * float(corner_box_percent)))))
+        bh = min(h, max(8, int(round(h * float(corner_box_percent)))))
+        bw = min(w, max(8, int(round(w * float(corner_box_percent)))))
 
         out_img = image.clone()
         mask_out = torch.zeros((b_sz, h, w), dtype=image.dtype, device=image.device)
@@ -1341,6 +1365,7 @@ class HaDeSAnimaCornerScribbleShield:
                         h_cols = x0 - 1 - torch.arange(curr_bw, device=image.device).clamp(max=ring - 1)
                     else:
                         h_cols = x1 + torch.arange(curr_bw, device=image.device).flip(0).clamp(max=ring - 1)
+                    v_rows, h_cols = v_rows.clamp(0, h - 1), h_cols.clamp(0, w - 1)
                     ref_v = img_b[:, v_rows, x0:x1, :3]  # vertical edge continuation [1, curr_bh, curr_bw, 3]
                     ref_h = img_b[:, y0:y1, h_cols, :3]  # horizontal edge continuation [1, curr_bh, curr_bw, 3]
                     clean_fill = 0.5 * (ref_v + ref_h)
@@ -1610,7 +1635,7 @@ class HaDeSAnimaSuiteTelemetry:
 
         if sampler_cfg is not None and sampler_cfg <= 1.5:
             if nag_active and (nag_scale is None or nag_scale > 1.0):
-                extra = f" (Scale {nag_scale:.1f}, Tau {nag_tau:.1f})" if nag_scale else ""
+                extra = f" (Scale {nag_scale:.1f}, Tau {nag_tau:.1f})" if nag_scale and nag_tau is not None else ""
                 checks.append(f"Turbo/Lightning CFG={sampler_cfg:.2f} paired with active NAG Attention Guidance{extra}. Negative prompt steering enabled.")
             else:
                 issues.append(("TIP", f"Low CFG ({sampler_cfg:.2f}) used without Anima Attention Guidance (NAG). Negative prompt terms have negligible steering on Anima Turbo/Lightning without NAG extrapolation."))

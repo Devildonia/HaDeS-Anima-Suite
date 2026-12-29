@@ -10,7 +10,6 @@ import torch.nn.functional as F
 import comfy.sample
 import comfy.samplers
 import comfy.utils
-import comfy.model_sampling
 import comfy.model_management
 import folder_paths
 
@@ -62,7 +61,7 @@ def _normalize_decoded_image_4d(decoded: torch.Tensor) -> torch.Tensor:
         return decoded.reshape(-1, decoded.shape[-3], decoded.shape[-2], decoded.shape[-1])
     # Fallback if a custom/mock VAE returns [B, H, T, W, C] or [B, C, 1, H, W]
     if decoded.shape[2] == 1:
-        return decoded[:, :, 0, :, :]
+        return decoded[:, :, 0, :, :] if decoded.shape[1] not in (1, 3, 4) else decoded[:, :, 0, :, :].movedim(1, -1)
     return decoded.reshape(-1, decoded.shape[-3], decoded.shape[-2], decoded.shape[-1])
 
 
@@ -83,6 +82,8 @@ def clone_model_with_anima_shift(model, flow_shift: float):
     m = model.clone()
     shift_val = max(0.1, float(flow_shift))
     orig_ms = m.get_model_object("model_sampling")
+    if not hasattr(orig_ms, "shift"):
+        raise ValueError("HaDeS Anima KSampler: the connected model has no flow shift, so it is not an Anima model.")
     if abs(float(orig_ms.shift) - shift_val) < 1e-4:
         return m
 
@@ -302,8 +303,7 @@ def upscale_anima_latent_32px(
     out_dict["samples"] = up_samples
     if "noise_mask" in out_dict and isinstance(out_dict["noise_mask"], torch.Tensor):
         nm = out_dict["noise_mask"]
-        if nm.ndim == 3:
-            nm = nm.unsqueeze(1)
+        nm = nm.reshape(-1, 1, nm.shape[-2], nm.shape[-1])
         out_dict["noise_mask"] = F.interpolate(nm.float(), size=(target_h_lat, target_w_lat), mode="bilinear", align_corners=False)
 
     return out_dict, (orig_w_px, orig_h_px), (target_w_px, target_h_px)
@@ -389,7 +389,7 @@ _NAME_STEPS_RE = re.compile(r"(?<!\d)(\d{1,2})[ _-]?steps?(?![a-z])", re.IGNOREC
 def turbo_recipe(settings: str, lora_name: str):
     """What a few-step LoRA asks for: its metadata's settings ("8 steps, euler / simple, CFG 3.5, shift 9"), else "N steps" in its
     file name at CFG 1. None when neither names a step count."""
-    steps, cfg = re.match(r"\s*(\d+)\s+steps?\b", settings, re.IGNORECASE), re.search(r"\bCFG (\d+(?:\.\d+)?)", settings)
+    steps, cfg = re.match(r"\s*(\d+)\s+steps?\b", settings, re.IGNORECASE), re.search(r"\bCFG (\d+(?:\.\d+)?)", settings, re.IGNORECASE)
     if steps and cfg and 1 <= int(steps.group(1)) <= FEW_STEPS_MAX:
         shift = re.search(r"\bshift (\d+(?:\.\d+)?)", settings, re.IGNORECASE)
         pair = re.search(r"\b(\w+) / (\w+)\b", settings)

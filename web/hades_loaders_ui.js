@@ -221,6 +221,12 @@ export function setupAnimaModelLoaderUI(node) {
         shiftWidget.hidden = !wShift.hidden || !(hasOwnShift || isLinked);
     };
     node._hadesSyncView();
+    const origOnConnectionsChange = node.onConnectionsChange;
+    node.onConnectionsChange = function () {
+        origOnConnectionsChange?.apply(this, arguments);
+        this._hadesSyncView();
+        this.setDirtyCanvas(true, true);
+    };
 
     migrateOutputSlot(node, "model_info", "info");
 

@@ -140,8 +140,12 @@ async function openLoraPicker(event, onPick) {
     // Vue nodes take focus in the default action of the press that opened the list; take it back afterwards
     setTimeout(() => input.focus(), 0);
 
-    const response = await api.fetchApi("/models/loras");
-    names = fetchedNames = response.ok ? await response.json() : [];
+    const response = await api.fetchApi("/models/loras").catch(() => null);
+    if (!response?.ok) {
+        input.placeholder = "Could not read the LoRA list: is ComfyUI running?";
+        return;
+    }
+    names = fetchedNames = await response.json();
     input.placeholder = `Search ${names.length.toLocaleString()} LoRAs…`;
     render();
 }
@@ -358,7 +362,7 @@ function createLoraListWidget(node, backing, isEnabled) {
                 }
                 return Boolean(drag);
             }
-            if (event.type !== "pointerdown" && event.type !== "mousedown") return false;
+            if ((event.type !== "pointerdown" && event.type !== "mousedown") || event.button === 2) return false;
             const hit = this._pillBounds.find((z) => mx >= z.x && mx <= z.x + z.w && my >= z.y && my <= z.y + z.h);
             if (!hit) return false;
             const { kind, i, key } = hit;

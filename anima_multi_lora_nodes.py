@@ -12,10 +12,14 @@ GROUPS = tuple(HaDeSAnimaLoraBlockWeight.GROUPS)
 def active_lora_rows(loras):
     """[(name, strength, groups)] of the rows switched on in the node's list."""
     try:
-        rows = json.loads(loras or "[]")
+        rows = json.loads(loras or "[]") or []
     except json.JSONDecodeError as e:
         raise ValueError(f"HaDeS Anima Multi-LoRA: the LoRA list is not valid JSON ({e}).") from e
-    active = [(row.get("name"), float(row.get("strength", 1.0)), row.get("groups") or {}) for row in rows if row.get("on", True)]
+    if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
+        raise ValueError('HaDeS Anima Multi-LoRA: the LoRA list must look like [{"name": "a.safetensors", "strength": 1.0}].')
+    weight = lambda value: 1.0 if value is None else float(value)
+    active = [(row.get("name"), weight(row.get("strength")), {g: weight(w) for g, w in (row.get("groups") or {}).items()})
+              for row in rows if row.get("on", True)]
     return [row for row in active if row[0] and row[1] != 0.0]
 
 
@@ -49,7 +53,7 @@ class HaDeSAnimaMultiLora:
         for name, strength, groups in rows:
             patches, note = load_anima_lora_patches(name, model, clip, protect_llm_adapter=protect_llm_adapter)
             clip_patches = add_lora_by_group(model, patches, strength, [groups.get(g, 1.0) for g in GROUPS], groups.get("other_layers", 1.0))
-            if clip_patches:
+            if clip_patches and clip is not None:
                 clip.add_patches(clip_patches, strength)
             line = f"{name} {strength:+.2f}"
             changed = {g: w for g, w in groups.items() if w != 1.0}

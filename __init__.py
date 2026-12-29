@@ -254,6 +254,8 @@ def canonicalize_anima_lora_sd(sd, strip_llm_adapter=False, clamp_outliers=False
         t_out = tensor
         if clamp_outliers and isinstance(t_out, torch.Tensor) and t_out.is_floating_point():
             was_clamped = False
+            if t_out.dtype in _FP8_DTYPES:
+                t_out = t_out.float()  # torch has no isfinite / max for fp8
             if not torch.isfinite(t_out).all():
                 t_out = torch.nan_to_num(t_out, nan=0.0, posinf=0.0, neginf=0.0)
                 was_clamped = True
@@ -265,6 +267,7 @@ def canonicalize_anima_lora_sd(sd, strip_llm_adapter=False, clamp_outliers=False
                         t_out = t_out.clamp(-limit, limit)
                         was_clamped = True
             clamped_count += int(was_clamped)
+            t_out = t_out.to(tensor.dtype)
 
         out[new_k] = t_out
 
@@ -501,7 +504,7 @@ def compute_subspace_metrics(up1, down1, scale1, up2, down2, scale2):
 
     norm1 = compute_factor_energy(u1, d1, scale1)
     norm2 = compute_factor_energy(u2, d2, scale2)
-    if norm1 is None or norm2 is None or (norm1 < 1e-8 and norm2 < 1e-8):
+    if norm1 is None or norm2 is None or norm1 < 1e-8 or norm2 < 1e-8:
         return None
 
     # Exact Frobenius inner product Tr((U1^T U2)(D2 D1^T))
@@ -778,7 +781,8 @@ class HaDeSAnimaPredictiveModelMerger:
                 continue
             if valid_keys is not None and k not in valid_keys:
                 continue
-            require_unquantized(k, base_w1, base_sd2[k2])
+            k0 = align_block_key(k, n_dit, n_dit0)
+            require_unquantized(k, base_w1, base_sd2[k2], *([base_sd0[k0]] if base_sd0 is not None and k0 in base_sd0 else []))
             if k.endswith(".scale_weight") or not (base_w1.is_floating_point() or base_w1.dtype in _FP8_DTYPES):
                 continue
 
@@ -792,7 +796,6 @@ class HaDeSAnimaPredictiveModelMerger:
 
                 t1, t2 = deterministic_sample_pair(w1, w2, max_samples=4096)
 
-                k0 = align_block_key(k, n_dit, n_dit0)
                 if base_sd0 is not None and k0 in base_sd0 and base_sd0[k0].shape == base_w1.shape:
                     w0 = get_baked_weight(base_model, k0 if k0.startswith("diffusion_model.") else f"diffusion_model.{k0}", base_sd0[k0])
                     t0, _ = deterministic_sample_pair(w0, w0, max_samples=4096)
@@ -810,7 +813,8 @@ class HaDeSAnimaPredictiveModelMerger:
                 else:
                     c1 = t1 - t1.mean()
                     c2 = t2 - t2.mean()
-                    cos_sim = torch.nn.functional.cosine_similarity(c1.unsqueeze(0), c2.unsqueeze(0)).item()
+                    # constant tensors (a fresh norm) have no direction to compare
+                    cos_sim = torch.nn.functional.cosine_similarity(c1.unsqueeze(0), c2.unsqueeze(0)).item() if c1.any() or c2.any() else 1.0
                     norm1 = torch.norm(t1).item()
                     norm_diff = (torch.norm(t2 - t1).item()) / (norm1 + 1e-7)
 
@@ -1549,12 +1553,12 @@ def lora_output_path(output_dir, export_filename, default_name, donor_paths=(), 
     if os.path.commonpath([base_dir, candidate]) != base_dir:
         raise ValueError("Invalid export filename path.")
 
-    abs_donors = {os.path.abspath(p) for p in donor_paths if p}
-    if candidate in abs_donors or (not overwrite_existing and os.path.exists(candidate)):
+    abs_donors = {os.path.normcase(os.path.abspath(p)) for p in donor_paths if p}
+    if os.path.normcase(candidate) in abs_donors or (not overwrite_existing and os.path.exists(candidate)):
         counter = 1
         while True:
             alt = os.path.abspath(os.path.join(base_dir, f"{clean_name}_{counter:03d}.safetensors"))
-            if alt not in abs_donors and (overwrite_existing or not os.path.exists(alt)):
+            if os.path.normcase(alt) not in abs_donors and (overwrite_existing or not os.path.exists(alt)):
                 candidate = alt
                 break
             counter += 1
@@ -1642,7 +1646,7 @@ class HaDeSAnimaStandaloneLoraMerger:
 
     def _collect_prefixes(self, sd):
         prefix_map = {}
-        diff_biases = {}
+        diffs = {}  # "<prefix>.diff_b" (biases) and "<prefix>.diff" (whole small tensors, such as norms) -> source key
         unsupported_prefixes = set()
 
         for k in sd.keys():
@@ -1654,11 +1658,11 @@ class HaDeSAnimaStandaloneLoraMerger:
         for k in sd.keys():
             if any(m in k for m in self._UNSUPPORTED_MARKERS):
                 continue
-            if k.endswith(".diff_b") or k.endswith(".lora_B.bias"):
-                pfx = k[:-len(".diff_b")] if k.endswith(".diff_b") else k[:-len(".lora_B.bias")]
-                if pfx in unsupported_prefixes:
-                    continue
-                diff_biases[pfx] = k
+            diff_sfx = next((sfx for sfx in (".diff_b", ".lora_B.bias", ".diff") if k.endswith(sfx)), None)
+            if diff_sfx:
+                pfx = k[:-len(diff_sfx)]
+                if pfx not in unsupported_prefixes:
+                    diffs[f"{pfx}{'.diff' if diff_sfx == '.diff' else '.diff_b'}"] = k
                 continue
             for up_sfx, down_sfx in self._UP_DOWN_SUFFIXES:
                 if k.endswith(up_sfx):
@@ -1677,7 +1681,7 @@ class HaDeSAnimaStandaloneLoraMerger:
             logger.warning(
                 f"HaDeS Standalone LoRA Merger: Excluded {skipped_unsupported} non-standard adapter layer(s) (DoRA/LoHa/LoKr)."
             )
-        return prefix_map, diff_biases, skipped_unsupported
+        return prefix_map, diffs, skipped_unsupported
 
     def _extract_components(self, sd, pfx, pair):
         up_k, down_k = pair
@@ -1807,8 +1811,8 @@ class HaDeSAnimaStandaloneLoraMerger:
             sd_b, note_b = align_lora_depth(sd_b, n_target)
             notes = [f"{name}: {note}" for name, note in ((lora_a, note_a), (lora_b, note_b)) if note]
 
-        map_a, bias_a, skip_a = self._collect_prefixes(sd_a)
-        map_b, bias_b, skip_b = self._collect_prefixes(sd_b)
+        map_a, diffs_a, skip_a = self._collect_prefixes(sd_a)
+        map_b, diffs_b, skip_b = self._collect_prefixes(sd_b)
         all_prefixes = sorted(set(map_a.keys()).union(set(map_b.keys())))
         if not all_prefixes:
             raise ValueError("HaDeS Standalone LoRA Merger: Neither donor LoRA contains supported low-rank factor keys.")
@@ -1905,12 +1909,11 @@ class HaDeSAnimaStandaloneLoraMerger:
                     stats["qr_svd"] += 1
                     stats["cpu_retried"] += 1
                 except RuntimeError:
-                    donor_sd, donor_map = (sd_a, map_a) if in_a else (sd_b, map_b)
-                    up_k, down_k = donor_map[pfx]
-                    merged_sd[f"{pfx}.lora_up.weight"] = donor_sd[up_k].cpu().half().contiguous()
-                    merged_sd[f"{pfx}.lora_down.weight"] = donor_sd[down_k].cpu().half().contiguous()
-                    if f"{pfx}.alpha" in donor_sd:
-                        merged_sd[f"{pfx}.alpha"] = donor_sd[f"{pfx}.alpha"].cpu().half()
+                    donor_sd, donor_map, weight = (sd_a, map_a, wa) if in_a else (sd_b, map_b, wb)
+                    up, down, alpha, _, _ = self._extract_components(donor_sd, pfx, donor_map[pfx])
+                    merged_sd[f"{pfx}.lora_up.weight"] = up.cpu().half().contiguous()
+                    merged_sd[f"{pfx}.lora_down.weight"] = down.cpu().half().contiguous()
+                    merged_sd[f"{pfx}.alpha"] = torch.tensor(float(alpha * weight), dtype=torch.float16)
                     stats["donor_fallback"] += 1
                     return
 
@@ -1950,21 +1953,17 @@ class HaDeSAnimaStandaloneLoraMerger:
         for pfx in non_block_prefixes:
             synthesize_prefix(pfx, avg_wa, avg_wb)
 
-        all_biases = set(bias_a.keys()).union(set(bias_b.keys()))
-        for pfx in all_biases:
-            b_idx = get_anima_block_idx(pfx, n_dit=n_dit, n_adapter=n_adapter)
+        for out_k in sorted({*diffs_a, *diffs_b}):
+            b_idx = get_anima_block_idx(out_k.rsplit(".", 1)[0], n_dit=n_dit, n_adapter=n_adapter)
             wa = block_ratios_a[b_idx] if b_idx is not None else avg_wa
             wb = block_ratios_b[b_idx] if b_idx is not None else avg_wb
             if abs(wa) <= 1e-6 and abs(wb) <= 1e-6:
                 continue
-            ba = sd_a[bias_a[pfx]].float() * wa if pfx in bias_a else None
-            bb = sd_b[bias_b[pfx]].float() * wb if pfx in bias_b else None
-            if ba is not None and bb is not None and ba.shape == bb.shape:
-                merged_sd[f"{pfx}.diff_b"] = (ba + bb.to(ba.device)).cpu().half().contiguous()
-            elif ba is not None:
-                merged_sd[f"{pfx}.diff_b"] = ba.cpu().half().contiguous()
-            elif bb is not None:
-                merged_sd[f"{pfx}.diff_b"] = bb.cpu().half().contiguous()
+            da = sd_a[diffs_a[out_k]].float() * wa if out_k in diffs_a else None
+            db = sd_b[diffs_b[out_k]].float() * wb if out_k in diffs_b else None
+            if da is not None and db is not None and da.shape == db.shape:
+                da = da + db.to(da.device)
+            merged_sd[out_k] = (da if da is not None else db).cpu().half().contiguous()
 
         output_filepath = lora_output_path(
             self.output_dir, export_filename, "HaDeS_Merged_LoRA", donor_paths=(path_a, path_b), overwrite_existing=overwrite_existing
@@ -1992,6 +1991,8 @@ class HaDeSAnimaStandaloneLoraMerger:
         ]
         if stats["skipped_keys"] > 0:
             info_lines.append(f"Warning: Skipped {stats['skipped_keys']} non-standard adapter(s) (DoRA/LoHa/LoKr).")
+        if stats["donor_fallback"] > 0:
+            info_lines.append(f"Warning: {stats['donor_fallback']} layer(s) could not be merged (SVD failed) and keep one donor only.")
         info_lines.extend(notes)
         info_lines.extend([
             "\n--- DONOR A WEIGHTS (34 BLOCKS) ---",
@@ -2081,7 +2082,7 @@ class HaDeSAnimaLoraExtractor:
                 lora_sd[f"{pfx}.lora_down.weight"] = (sqrt_s.unsqueeze(1) * vh[:r]).cpu().to(torch.bfloat16).contiguous()
                 lora_sd[f"{pfx}.alpha"] = torch.tensor(float(r))
                 energy = s_val.square()
-                energy_kept.append(float(energy[:r].sum() / energy.sum()))
+                energy_kept.append(float(energy[:r].sum() / energy.sum().clamp(min=1e-12)))
                 stats["lora"] += 1
             else:
                 lora_sd[f"{pfx}.diff"] = diff.cpu().to(torch.bfloat16)
@@ -2288,6 +2289,7 @@ class HaDeSAnimaCLIPBlockMerger:
                 raise ValueError(f"HaDeS CLIP Merger: Shape mismatch on key '{k}': {tuple(base_w1.shape)} vs {tuple(base_w2.shape)}.")
             if not (base_w1.is_floating_point() or base_w1.dtype in _FP8_DTYPES):
                 continue
+            require_unquantized(k, base_w2)
 
             compatible_keys += 1
             target_ratio = base_ratio
@@ -2562,6 +2564,17 @@ class HaDeSAnimaModelSaver:
 
         lazy_sd = model.model_state_dict_for_saving(model.model.diffusion_model, "diffusion_model.")
 
+        is_fp8 = "fp8" in precision
+
+        def is_linear(k, tensor):
+            return tensor.ndim >= 2 and "weight" in k and not any(p in k for p in ("norm", "bias", "embedding", "adaln"))
+
+        def to_precision(k, tensor):
+            if is_fp8 and is_linear(k, tensor):
+                limit = torch.finfo(torch.float8_e4m3fn).max  # above it the cast writes NaN
+                return tensor.clamp(-limit, limit).to(torch.float8_e4m3fn)
+            return tensor.to(store_dtype)
+
         sd = {}
         quantized_keys = set()
         for k, v in lazy_sd.items():
@@ -2582,7 +2595,7 @@ class HaDeSAnimaModelSaver:
                         if ad_k.startswith(pfx):
                             ad_k = ad_k[len(pfx):]
                             break
-                    adapter_sd[ad_k] = v
+                    adapter_sd[ad_k] = v if k in quantized_keys or not torch.is_floating_point(v) else to_precision(k, v)
                 else:
                     main_sd[k] = v
             sd = main_sd
@@ -2613,8 +2626,6 @@ class HaDeSAnimaModelSaver:
             quantized_keys = set(remap_anima_comfy_to_diffusers_sd(dict.fromkeys(quantized_keys))[0])
 
         final_sd = {}
-        is_fp8 = "fp8" in precision
-        is_fp32 = "float32" in precision
         convrot = _CONVROT_PRECISIONS.get(precision)
         quant_device = comfy.model_management.get_torch_device()
 
@@ -2624,10 +2635,8 @@ class HaDeSAnimaModelSaver:
                 final_sd[k] = tensor
                 continue
 
-            is_linear_weight = tensor.ndim >= 2 and "weight" in k and not any(p in k for p in ("norm", "bias", "embedding", "adaln"))
-
             is_dit_block_linear = (
-                is_linear_weight and tensor.ndim == 2 and k.endswith(".weight") and "blocks." in k
+                is_linear(k, tensor) and tensor.ndim == 2 and k.endswith(".weight") and "blocks." in k
                 and "llm_adapter" not in k and "text_conditioner" not in k
             )
             if convrot is not None and is_dit_block_linear and tensor.shape[1] % 256 == 0:
@@ -2635,12 +2644,8 @@ class HaDeSAnimaModelSaver:
                 qt = comfy.quant_ops.QuantizedTensor.from_float(tensor.to(quant_device, torch.bfloat16), layout, **quant_kwargs)
                 final_sd.update({qk: qv.cpu() for qk, qv in qt.state_dict(k).items()})
                 final_sd[f"{k[:-len('.weight')]}.comfy_quant"] = torch.tensor(list(json.dumps(quant_conf).encode("utf-8")), dtype=torch.uint8)
-            elif is_fp8 and is_linear_weight:
-                final_sd[k] = tensor.to(torch.float8_e4m3fn)
-            elif is_fp32:
-                final_sd[k] = tensor.to(torch.float32)
             else:
-                final_sd[k] = tensor.to(torch.bfloat16)
+                final_sd[k] = to_precision(k, tensor)
 
         metadata = {}
         if include_metadata:

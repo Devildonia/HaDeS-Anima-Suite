@@ -1233,9 +1233,7 @@ export function setupSuiteTelemetryUI(node) {
                     tooltip: `<strong>Copy Audit Report</strong><br>Copies the latest formatted audit report to system clipboard.`,
                     onClick: () => {
                         const txt = node._latestReport || "No report generated yet. Run the workflow to produce telemetry.";
-                        if (typeof navigator !== "undefined" && navigator.clipboard) {
-                            navigator.clipboard.writeText(txt);
-                        }
+                        navigator.clipboard?.writeText(txt).catch((e) => console.warn("[HaDeS] Could not copy:", e));
                     },
                 },
                 {
@@ -1243,9 +1241,7 @@ export function setupSuiteTelemetryUI(node) {
                     tooltip: `<strong>Copy JSON Raw Telemetry</strong><br>Copies the structured JSON telemetry payload to system clipboard.`,
                     onClick: () => {
                         const txt = node._latestJson || "{}";
-                        if (typeof navigator !== "undefined" && navigator.clipboard) {
-                            navigator.clipboard.writeText(txt);
-                        }
+                        navigator.clipboard?.writeText(txt).catch((e) => console.warn("[HaDeS] Could not copy:", e));
                     },
                 },
                 {
@@ -1315,7 +1311,12 @@ export function setupSuiteTelemetryUI(node) {
 const CATALOG_CACHE = {};
 
 function loadCatalog(kind) {
-    CATALOG_CACHE[kind] ??= fetch(new URL(`./data/anima_${kind}.json`, import.meta.url)).then((r) => r.json());
+    CATALOG_CACHE[kind] ??= fetch(new URL(`./data/anima_${kind}.json`, import.meta.url))
+        .then((r) => r.json())
+        .catch((e) => {
+            delete CATALOG_CACHE[kind];  // the next opening tries again
+            throw e;
+        });
     return CATALOG_CACHE[kind];
 }
 
@@ -1460,6 +1461,9 @@ function openCatalogSearch(kind, title, event, onPick, selected) {
         };
         input.addEventListener("input", update);
         update();
+    }).catch((e) => {
+        console.warn("[HaDeS] Could not read the tag catalog:", e);
+        input.placeholder = "Could not read the catalog: close and open it to try again";
     });
     input.addEventListener("keydown", (e) => {
         if (e.key === "Escape") close();

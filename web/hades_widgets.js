@@ -254,7 +254,7 @@ export function setWidgetValue(widget, value, node) {
 }
 
 export function drawRoundedRect(ctx, x, y, w, h, r) {
-    const radius = Math.min(r, w * 0.5, h * 0.5);
+    const radius = Math.max(0, Math.min(r, w * 0.5, h * 0.5));  // arcTo throws on a negative one
     ctx.beginPath();
     ctx.moveTo(x + radius, y);
     ctx.arcTo(x + w, y, x + w, y + h, radius);
@@ -304,7 +304,7 @@ if (typeof window !== "undefined" && !window._hadesTooltipGlobalInit) {
                 hideHadesTooltip();
                 return;
             }
-            let widgets, localX, localY;
+            let widgets, localX, localY, hoveredNode;
             if (LiteGraph.vueNodesMode) {
                 // Each widget has its own canvas there, drawn at y = 0, so bounds are canvas-local.
                 const vueWidget = e.target?._hadesWidget;
@@ -319,10 +319,11 @@ if (typeof window !== "undefined" && !window._hadesTooltipGlobalInit) {
                 // canvas.graph_mouse still holds the previous position here (capture phase)
                 const graphMouse = e.target === canvas.canvas ? canvas.convertEventToCanvasOffset(e) : null;
                 const node = graphMouse && canvas.graph?.getNodeOnPos(graphMouse[0], graphMouse[1]);
-                if (!node?.widgets || !node.type.startsWith("HaDeSAnima")) {
+                if (!node?.widgets || !node.type?.startsWith("HaDeSAnima")) {
                     hideHadesTooltip();
                     return;
                 }
+                hoveredNode = node;
                 widgets = node.widgets;
                 localX = graphMouse[0] - node.pos[0];
                 localY = graphMouse[1] - node.pos[1];
@@ -330,7 +331,7 @@ if (typeof window !== "undefined" && !window._hadesTooltipGlobalInit) {
 
             for (const w of widgets) {
                 if (w.hidden) continue;
-                w._useCanvas?.(e.target, w.node);
+                w._useCanvas?.(e.target, hoveredNode ?? w.node);
 
                 // 1. Check banner action buttons
                 if (Array.isArray(w._btnBounds)) {
@@ -548,7 +549,7 @@ export function setGlobalClassicUI(enableGlobalClassic) {
     const graph = app?.graph || window?.app?.graph;
     if (graph?._nodes) {
         for (const n of graph._nodes) {
-            if (n._hadesCustomWidgets || n._hasHadesFrameStyle || (n.type && (n.type.startsWith("HaDeS") || n.type.includes("Anima")))) {
+            if (n._hadesCustomWidgets || n._hasHadesFrameStyle || (n.type && n.type.startsWith("HaDeSAnima"))) {
                 if (!enableGlobalClassic && n.flags?.classic_ui) {
                     delete n.flags.classic_ui;
                 }
@@ -1518,7 +1519,7 @@ export function createSpectralSliderWidget(node, backingWidget, config = {}) {
 
                 if (mx >= z.numBox.x && mx <= z.numBox.x + z.numBox.w) {
                     this._dragStartX = mx;
-                    this._dragStartVal = Number(backingWidget.value) ?? defaultVal;
+                    this._dragStartVal = Number(backingWidget.value);
                     this._didDrag = false;
                     return true;
                 }
@@ -1635,7 +1636,7 @@ export function createStyledTextRowWidget(node, backingWidget, config = {}) {
             }
 
             const rawVal = String(backingWidget?.value ?? "").trim();
-            const displayVal = displayValue ? displayValue(rawVal) : suffix ? rawVal.replace(new RegExp(`${suffix}$`, "i"), "") : rawVal;
+            const displayVal = displayValue ? displayValue(rawVal) : suffix && rawVal.toLowerCase().endsWith(suffix.toLowerCase()) ? rawVal.slice(0, -suffix.length) : rawVal;
 
             ctx.save();
             ctx.beginPath();

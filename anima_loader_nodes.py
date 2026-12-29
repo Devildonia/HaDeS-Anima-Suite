@@ -301,7 +301,7 @@ class HaDeSAnimaModelLoader:
     def INPUT_TYPES(cls):
         raw_models = folder_paths.get_filename_list("diffusion_models")
         ordered_models = _prioritize_filenames(raw_models, ("anima", "raehoshi", "cosmos"))
-        adapter_choices = ["None"] + _prioritize_filenames(raw_models, ("adapter", "conditioner", "anima"))
+        adapter_choices = ["None"] + (_prioritize_filenames(raw_models, ("adapter", "conditioner", "anima")) if raw_models else [])
         return {
             "required": {
                 "unet_name": (ordered_models,),
@@ -501,7 +501,7 @@ class HaDeSAnimaCLIPLoader:
         return (clip, info)
 
 
-def _reload_anima_vae_patcher(vae_path: str, metadata=None, target_dtype=None):
+def _reload_anima_vae_patcher(vae_path: str, metadata=None, target_dtype=None, disable_dynamic=False):
     sd, loaded_meta = comfy.utils.load_torch_file(vae_path, return_metadata=True)
     sd = split_anima_checkpoint(sd)[2] or sd
     vae = comfy.sd.VAE(sd=sd, metadata=metadata if metadata is not None else loaded_meta, dtype=target_dtype)
@@ -624,8 +624,8 @@ class HaDeSAnimaLoader:
             # Layer names there carry each part's prefix, so they are applied before the parts lose it
             model_sd, clip_sd, vae_sd = split_anima_checkpoint(comfy.utils.convert_old_quants(sd, "", metadata=metadata)[0])
 
-        is_diffusers = any("transformer_blocks." in k for k in model_sd)
-        model, model_info = HaDeSAnimaModelLoader().build(model_sd, metadata, path, name, weight_dtype, is_diffusers)
+        needs_remap = any("transformer_blocks." in k or k.startswith(("diffusion_model.", "transformer.")) for k in model_sd)
+        model, model_info = HaDeSAnimaModelLoader().build(model_sd, metadata, path, name, weight_dtype, needs_remap)
 
         clip_loader = HaDeSAnimaCLIPLoader()
         if clip_sd:

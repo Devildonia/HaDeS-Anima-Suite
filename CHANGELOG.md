@@ -12,7 +12,6 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 - **Block sliders on 3.8B follow the real block positions** instead of a proportional estimate, so a 3.8B merge or LoRA with different values per block can change slightly.
-
 - **Tooltips on the rows are the suite's own**, with its blue edge, below the pointer instead of on top of it. They close when you press a row and stay closed on it while you change the value. The vanilla view keeps ComfyUI's.
 - **KSampler `flow_shift` tooltip:** gives the value for each image size. It said 3 is right up to 1536 px, but at 1152 x 1536 it put 2 of 6 dark scenes inside a black frame and 3.9 none (`tools/ABLATION_RESULTS.md`). The default is unchanged.
 
@@ -28,6 +27,11 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 - **`Raw Pass-Through` in Anima Prompt Studio** keeps the prompt as typed when there is an artist or a character; they go in front of it. Before, the prompt was sorted and cleaned.
 - **Merging an fp8 model or text encoder with one of another precision** stopped with an error.
 - **LoRA Resize** stopped with an error on LoRAs whose rank is larger than a layer.
+- **Parentheses without a number in Anima Prompt Studio**, such as `(silver hair)`, are kept as emphasis. Before, they were escaped as part of the name and lost their effect, so these prompts give a different image. A group of artists such as `(@a, @b:1.2)` is no longer broken in two, and `(@a)` keeps its emphasis.
+- **LoRA Merger** merges the `.diff` keys that LoRA Extractor writes for norms. Before, they were left out without a warning.
+- **Anima Model Saver:** the adapter exported to its own file is saved in the chosen precision, and values too large for fp8 no longer become NaN.
+- **Two Attention Guidance (NAG) nodes in a row** each keep their own window.
+- **Smaller ones:** empty values in the Multi-LoRA list, masks of other shapes and very small images no longer stop with an error; mergers refuse a quantized `base_model` or second text encoder instead of mixing its raw numbers; `%model%` is `image` in the file name when no model file is found; the LoRA picker and the artist catalog say so when their list cannot be read, and the catalog tries again the next time it is opened.
 
 ## [0.5.0] - 2026-12-23
 

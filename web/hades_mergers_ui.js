@@ -1111,7 +1111,7 @@ export function setupModelSaverUI(node) {
                     isActive: () => wFormat?.value === "Diffusers (HuggingFace / Trainer)",
                     tooltip: `<strong>Hugging Face Diffusers Format</strong><br>Applies 24-rule inverse conversion to transformer_blocks.*, attn1.*, and text_conditioner.* for training scripts and Hugging Face distribution.`,
                     onClick: () => {
-                        setWidgetValue(wFormat, "Diffusers (HuggingFace / Trainer)", node);
+                        if (!includedParts().length) setWidgetValue(wFormat, "Diffusers (HuggingFace / Trainer)", node);
                     },
                 },
             ],

@@ -137,7 +137,7 @@ def read_loras(prompt, node_ids):
             rows = [(inputs.get("lora_name"), inputs.get("strength_model"))]
         for name, strength in rows:
             if isinstance(name, str) and name != "None" and strength != 0:
-                loras.setdefault(name, strength)
+                loras.setdefault(name, None if is_link(strength) else strength)  # a strength from a cable is not in the workflow
     return loras
 
 
@@ -221,8 +221,7 @@ def format_parameters(gen, with_hashes):
     lora_tags, lora_hashes = {}, {}
     for name, strength in gen["loras"].items():
         label = stem(name) if stem(name) not in lora_tags else os.path.splitext(name)[0].replace("\\", "/")
-        # a strength that comes through a cable is not in the workflow
-        lora_tags[label] = f"<lora:{label}:{strength:g}>" if isinstance(strength, (int, float)) else f"<lora:{label}>"
+        lora_tags[label] = f"<lora:{label}>" if strength is None else f"<lora:{label}:{strength:g}>"
         path = folder_paths.get_full_path("loras", name) if with_hashes else None
         if path:
             lora_hashes[label] = hashes[f"lora:{label}"] = file_hash(path)
@@ -244,7 +243,7 @@ def expand_filename(prefix, gen, now=None):
     prefix = re.sub("%date:([^%]*)%", lambda m: re.sub("yyyy|yy|MM|dd|hh|mm|ss", lambda t: time.strftime(date[t[0]], now), m[1]).replace(":", "-"), prefix)
     values = {"seed": "", "model": "image", "steps": "", "cfg": "", "sampler": ""}
     if gen is not None:
-        values = {"seed": gen["seed"], "model": model_label(gen["models"]), "steps": gen["steps"], "cfg": f"{gen['cfg']:g}", "sampler": gen["sampler"]}
+        values = {"seed": gen["seed"], "model": model_label(gen["models"]) or "image", "steps": gen["steps"], "cfg": f"{gen['cfg']:g}", "sampler": gen["sampler"]}
     for name, value in values.items():
         prefix = prefix.replace(f"%{name}%", re.sub(r'[\\/:*?"<>|]+', "_", str(value)))
     return prefix.rstrip("_ ")
