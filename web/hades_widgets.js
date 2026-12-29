@@ -175,7 +175,10 @@ const measureCtx = document.createElement("canvas").getContext("2d");
 function wrapVueWidgetDraw(widget) {
     const { draw, mouse } = widget;
     const painted = new Map();
+    const tops = new WeakMap();
     let lastCanvas = null;
+    // Since frontend 1.62 a row is drawn at its height in the node, on a canvas moved up by as much: canvas y = row y + this
+    widget._canvasTop = (el) => tops.get(el) ?? 0;
     widget._repaintCanvases = function (node) {
         for (const [el, args] of painted) {
             if (el === app.canvas?.canvas) continue;
@@ -192,7 +195,7 @@ function wrapVueWidgetDraw(widget) {
             }
             el.width = el.width;  // clears it and its transform
             const ctx = el.getContext("2d");
-            ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+            ctx.setTransform(ratio, 0, 0, ratio, 0, this._canvasTop(el) * ratio);
             lastCanvas = el;
             draw.call(this, ctx, node, ...args);
         }
@@ -211,11 +214,13 @@ function wrapVueWidgetDraw(widget) {
         const el = ctx.canvas;
         if (LiteGraph.vueNodesMode && el !== app.canvas?.canvas) {
             el._hadesWidget = this;
+            const { d, f } = ctx.getTransform();
+            tops.set(el, f / d);
             if (el.clientWidth && Math.abs(el.clientWidth - width) > 1) {
                 const ratio = el.width / width;
                 width = el.clientWidth;
                 el.width = width * ratio;
-                ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+                ctx.setTransform(ratio, 0, 0, ratio, 0, this._canvasTop(el) * ratio);
             }
         }
         painted.set(el, [width, y, height]);
@@ -309,7 +314,7 @@ if (typeof window !== "undefined" && !window._hadesTooltipGlobalInit) {
                 }
                 widgets = [vueWidget];
                 localX = e.offsetX;
-                localY = e.offsetY;
+                localY = e.offsetY - vueWidget._canvasTop(e.target);
             } else {
                 // canvas.graph_mouse still holds the previous position here (capture phase)
                 const graphMouse = e.target === canvas.canvas ? canvas.convertEventToCanvasOffset(e) : null;

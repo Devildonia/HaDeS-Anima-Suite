@@ -133,6 +133,14 @@ async (mode) => {
     await tick(200);
     if (visible()) fail("the tooltip comes back over a row just pressed");
 
+    // Nodes 2.0: a value set from code repaints every row, the last one (drawn lower down in the node) included
+    if (mode === "vue") {
+        const el = [...document.querySelectorAll("canvas")].find((c) => c._hadesWidget === row);
+        const inked = () => el.getContext("2d").getImageData(0, 0, el.width, el.height).data.some((v) => v);
+        row._repaintCanvases(sampler);
+        if (!inked()) fail("the shift row is blank after a repaint");
+    }
+
     // Sliders: a click on the number opens the text box, and the rail reaches the whole shift range
     const shift = sampler.widgets.find((w) => w.name === "hades_slider_flow_shift");
     if (shift?._zones?.rail) {

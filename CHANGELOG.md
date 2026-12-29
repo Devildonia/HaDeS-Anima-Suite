@@ -17,6 +17,7 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 - **KSampler `flow_shift` tooltip:** gives the value for each image size. It said 3 is right up to 1536 px, but at 1152 x 1536 it put 2 of 6 dark scenes inside a black frame and 3.9 none (`tools/ABLATION_RESULTS.md`). The default is unchanged.
 
 ### Fixed
+- **Nodes 2.0 with ComfyUI's new frontend (seen in 1.62.4):** the last row of a node, such as SHIFT in the KSampler, could go blank when the suite repainted it, and showed no tooltip.
 - **Anima Prompt Studio no longer breaks up prose:** with tags and sentences on the same line, the sentences were cut at their commas and part of them moved to the front. Now the tags go first and the sentences follow exactly as written. Descriptions over several lines and prompts with a ratio such as `3:4` are also kept as written. Prompts of this kind give a different image than before with the same seed.
 - **Sentences in the negative prompt** of Anima Prompt Studio reach the model. Before, a phrase such as `text written on the wall` was dropped without a warning.
 - **Lettering in quotes keeps its capitals** in Anima Prompt Studio (`neon sign "OPEN"`).
