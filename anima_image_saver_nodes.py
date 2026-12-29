@@ -223,8 +223,8 @@ def format_parameters(gen, with_hashes):
         label = stem(name) if stem(name) not in lora_tags else os.path.splitext(name)[0].replace("\\", "/")
         # a strength that comes through a cable is not in the workflow
         lora_tags[label] = f"<lora:{label}:{strength:g}>" if isinstance(strength, (int, float)) else f"<lora:{label}>"
-        path = folder_paths.get_full_path("loras", name)
-        if with_hashes and path:
+        path = folder_paths.get_full_path("loras", name) if with_hashes else None
+        if path:
             lora_hashes[label] = hashes[f"lora:{label}"] = file_hash(path)
     if lora_hashes:
         fields.append(("Lora hashes", '"' + ", ".join(f"{k}: {v}" for k, v in lora_hashes.items()) + '"'))
