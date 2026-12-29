@@ -763,7 +763,7 @@ export function enableNodeHeaderIcon(node, options = {}) {
             ctx.fillStyle = selected ? "#ffffff" : (this.constructor.title_text_color || "#e5e7eb");
             ctx.textAlign = "left";
             ctx.textBaseline = "middle";
-            ctx.fillText(this.title || this.type, 10, Math.round(-h * 0.5));
+            ctx.fillText(this.title || this.type, h, Math.round(-h * 0.5));
             return;
         }
 

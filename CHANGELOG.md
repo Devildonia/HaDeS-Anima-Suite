@@ -31,6 +31,7 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 - **LoRA Merger** merges the `.diff` keys that LoRA Extractor writes for norms. Before, they were left out without a warning.
 - **Anima Model Saver:** the adapter exported to its own file is saved in the chosen precision, and values too large for fp8 no longer become NaN.
 - **Two Attention Guidance (NAG) nodes in a row** each keep their own window.
+- **Standard widgets view, classic canvas:** the title no longer covers the node's dot.
 - **Smaller ones:** empty values in the Multi-LoRA list, masks of other shapes and very small images no longer stop with an error; mergers refuse a quantized `base_model` or second text encoder instead of mixing its raw numbers; `%model%` is `image` in the file name when no model file is found; the LoRA picker and the artist catalog say so when their list cannot be read, and the catalog tries again the next time it is opened.
 
 ## [0.5.0] - 2026-12-23
