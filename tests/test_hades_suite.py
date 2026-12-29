@@ -821,6 +821,14 @@ def test_7_prompt_studio_and_aesthetic_slop_guard():
         for body in (prose, prose[:-1]):
             mixed = hades.format_anima_prompt_text(tags + sep + body, base, style, artist_tag="@zocehuy")[0]
             assert mixed.endswith(", " + body) and mixed.startswith("masterpiece") and "@zocehuy, " in mixed, mixed
+    # A weight inside the prose changes nothing else: same order, commas and capitals
+    for weighted in (prose.replace("a robot", "a (red robot:2)"), prose.replace("Goggles", "(Goggles:1.5)"), prose.replace("A mechanic", "(A mechanic:2)")):
+        assert weighted != prose
+        for tags in ("", "masterpiece, 1girl, ", "masterpiece, 1girl\n\n"):
+            out = hades.format_anima_prompt_text(tags + weighted, "Anima Base 2B (Keep Quality Tags)", style)[0]
+            assert out == tags.replace("\n\n", ", ") + weighted, out
+    tag_list = hades.format_anima_prompt_text("(Red_Hair:1.2), 1girl, (masterpiece:1.1), standing in the rain", "Anima Base 2B (Keep Quality Tags)", style)[0]
+    assert tag_list == "(masterpiece:1.1), 1girl, (red hair:1.2), standing in the rain", tag_list
     mixed = hades.format_anima_prompt_text("masterpiece, score_7, " + prose, "Anima Aesthetic (Strip score_* & Slop Guard)", style)[0]
     assert mixed == prose, mixed
     # Prose alone is left as written, also with a ratio in it

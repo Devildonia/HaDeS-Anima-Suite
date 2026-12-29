@@ -176,7 +176,7 @@ def _is_natural_language_sentence(tag):
     return False
 
 
-_TAG_WEIGHT_DIGIT_RE = re.compile(r":\d+(?:\.\d+)?\s*\)")
+_INLINE_WEIGHT_RE = re.compile(r"(?<!\\)\(([^()]*):[+-]?\d+(?:\.\d+)?\s*\)")
 _PROSE_DISQUALIFY_PREFIX_RE = re.compile(
     r"^(?:masterpiece|best quality|score_\d+(?:_up)?|1girl|1boy|2girls|2boys|3girls|3boys|solo|safe_for_work|nsfw)\s*,\s*",
     re.IGNORECASE,
@@ -188,14 +188,12 @@ def _is_pure_natural_sentence_line(line: str) -> bool:
     Detect whether an entire line is a single natural language sentence
     (which may contain descriptive commas) rather than a comma-separated list of booru tags.
     """
-    stripped = line.strip()
+    # A weight does not turn a sentence into tags: 'She holds a (red umbrella:2) in the rain.'
+    stripped = _INLINE_WEIGHT_RE.sub(r"\1", line).strip()
     if not stripped:
         return False
     # If it starts with typical discrete booru tags like 'masterpiece,' or '1girl,', it's a tag list!
     if _PROSE_DISQUALIFY_PREFIX_RE.match(stripped):
-        return False
-    # If it contains booru tag weight syntax like '(tag:1.2)', it's tag syntax
-    if _TAG_WEIGHT_DIGIT_RE.search(stripped):
         return False
     # If it contains underscores (except kaomoji), it's booru tags
     if "_" in stripped and not any(k in stripped for k in _KAOMOJI_SET):
@@ -222,7 +220,7 @@ def _is_pure_natural_sentence_line(line: str) -> bool:
     return False
 
 
-_TAG_LINE_RE = re.compile(r"_|@|:\d+(?:\.\d+)?\s*\)|(?:^|,)\s*(?:masterpiece|best quality|highres|absurdres|\d(?:girl|boy)s?|solo|ye-pop|deviantart)\s*(?:,|$)", re.IGNORECASE)
+_TAG_LINE_RE = re.compile(r"_|@|(?:^|,)\s*\([^()]*:\d+(?:\.\d+)?\s*\)\s*(?:,|$)|(?:^|,)\s*(?:masterpiece|best quality|highres|absurdres|\d(?:girl|boy)s?|solo|ye-pop|deviantart)\s*(?:,|$)", re.IGNORECASE)
 _PROSE_START_RE = re.compile(r"(?:[A-Z][a-z']*|a|an|the|two|three|she|he|they|her|his)\s+\S+\s+\S", re.ASCII)
 
 
@@ -240,7 +238,7 @@ def _split_leading_tags_from_prose(line):
             parts.append(part)
     for i, part in enumerate(parts):
         rest = ", ".join(parts[i:])
-        if i and _PROSE_START_RE.match(part.strip()) and _is_pure_natural_sentence_line(rest):
+        if i and _PROSE_START_RE.match(_INLINE_WEIGHT_RE.sub(r"\1", part).strip()) and _is_pure_natural_sentence_line(rest):
             if any(_BUCKET_QUALITY_META_RE.match(t.strip()) or _BUCKET_SUBJECT_COUNT_RE.match(t.strip()) for t in parts[i:]):
                 continue
             return [", ".join(parts[:i]), rest]

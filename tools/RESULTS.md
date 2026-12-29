@@ -7,7 +7,7 @@ LoRA needs. Failed attempts are included. Block groups, schedulers, `flow_shift`
 **Contents:** [Setup](#setup) · [Where the text comes from](#where-the-text-comes-from) · [A 9B text encoder on Anima](#a-9b-text-encoder-on-anima)
 · [A retrained 0.6B encoder in other models](#a-retrained-06b-encoder-in-other-models) · [Text LoRAs](#text-loras) · [Learning words by repetition](#learning-words-by-repetition) · [What that LoRA forgets](#what-that-lora-forgets)
 · [Style separation](#style-separation) · [Turbo LoRAs: which blocks do the work](#turbo-loras-which-blocks-do-the-work)
-· [What Aesthetic v1.1 changed](#what-aesthetic-v11-changed) · [Smaller checks](#smaller-checks) · [Not measured](#not-measured)
+· [What Aesthetic v1.1 changed](#what-aesthetic-v11-changed) · [Prompt weights](#prompt-weights-not-the-sdxl-scale) · [Smaller checks](#smaller-checks) · [Not measured](#not-measured)
 
 **How far to trust each part**
 
@@ -20,6 +20,7 @@ LoRA needs. Failed attempts are included. Block groups, schedulers, `flow_shift`
 | Second text LoRA does not generalise | 60 per model, texts fixed before training | Firm for that LoRA |
 | Anima learns words by repetition | 24 per group and checkpoint | Clear effect, one training run |
 | Turbo LoRAs work in blocks 16-27 | 6 prompts x 1 seed, three turbos | Screen; the three agree |
+| Prompt weights need higher values than SDXL and do not burn | 304, 2-3 seeds | Clear by eye, not blind; one SDXL model |
 
 ## Setup
 
@@ -305,6 +306,47 @@ Qwen3-0.6B only. Models: `anima-base-v1.0`, `Anima-2.9B-preview-v1` (`0b3020d1..
   at 1.0: the images barely change and "same change" moves by 0.03 at most, up or down. The suite leaves those blocks alone.
 - **Strength 1.5 helps some LoRAs:** pixel art goes from 0.41 to 0.79 and its pixels come back; the comic style stays at 0.75 with stronger ink.
   The realistic and semi-realistic ones get softer and worse (0.24 and 0.23), and the turbo overcooks, so keep it at 1.0.
+
+## Prompt weights: not the SDXL scale
+
+[Anima's model card](https://huggingface.co/circlestone-labs/Anima) says that prompt weighting works but needs higher values than SDXL, with `(chibi:2)` as its example. This looks at how much higher, and
+at what a weight does (2026-12-29, 304 images, judged by eye and not blind).
+
+![The same prompts at weight 1, 2, 3 and 6 on Anima and on an SDXL model](../docs/images/prompt_weights.webp)
+
+**Why it differs, from ComfyUI's code.** For SDXL, ComfyUI moves the encoder output of the word away from an empty prompt. For Anima it sets the Qwen weights to 1 and multiplies the
+output of the `llm_adapter` for that word. Anima's cross-attention then normalizes the keys (`k_norm`) and not the values, so the weight should change how much a word adds
+more than where the model looks. That last step is a reading of the code; no separate test was made.
+
+- **Anima:** `anima-base-v1.0`, `qwen_3_06b_base`; 896 x 1152, euler_ancestral / simple, 28 steps, CFG 5, shift 3. Weights 0.5, 1, 1.3, 1.6, 2, 2.5, 3 and the prompt without the word, seeds 101 / 202 / 303
+  (192 images). Four concepts (chibi, red umbrella, fog, watercolor) also at 4, 6 and 10, seeds 101 / 202 (24).
+- **Check on a finetune:** Anima Awakens Preview-2 with T200; chibi, red umbrella, crying and fog at 1, 1.6, 2, 3 and without the word, seeds 101 / 202 (40). It behaves the same.
+- **SDXL:** `Illustrious from HaDeS v1.0.12` with ComfyUI's own nodes, euler_ancestral / normal, 28 steps, CFG 5; the same four concepts at 1, 1.3, 1.6, 2, 3 and 6, seeds 101 / 202 (48). One SDXL model, and with another look:
+  compare how each one reacts, not the images.
+- **Prompts,** fixed before drawing, no image repeated or left out. `{}` is the word with its weight. Prefix and negative as in [Setup](#setup), plus `watermark, signature, blurry, jpeg artifacts` in the negative; SDXL without
+  `score_7, safe`.
+  1. `1boy, solo, adult man, knight, armor, {chibi}, castle, forest, day`
+  2. `1girl, solo, adult woman, black coat, {red umbrella}, city street, night, rain, neon lights`
+  3. `1girl, solo, adult woman, {green hair}, red dress, sunset, orange sky, field`
+  4. `no humans, lighthouse, sea, cliff, {watercolor}, clouds, scenery`
+  5. `1girl, solo, adult woman, {crying}, upper body, white shirt, cafe, window`
+  6. `1boy, solo, adult man, old man, fishing, {fog}, lake, boat, morning, mountain`
+  7. `1girl, solo, adult woman, {cat}, reading, library, bookshelf, sitting, lamp`
+  8. `A tall adult knight in silver armor stands on a stone bridge, with a {tiny blue dragon} on one shoulder, holding a spear. Autumn trees grow on both sides of the river.`
+
+| What the word is | What a higher weight does on Anima |
+|---|---|
+| Style, mood, weather (chibi, watercolor, crying, fog) | Grows with the weight. 1.3 is a small change; from 2 it is plain in most seeds |
+| An object already drawn (cat, umbrella) | Adds more of them: at 3 there are cats all over the shelves |
+| A colour or detail already right (green hair, the dragon) | Almost nothing |
+
+- **Lowering works too:** at 0.5 the fog is gone in the three seeds and the chibi knight has almost normal proportions. The umbrella and the cat stay.
+- **It does not burn.** At 3 the 24 images are clean. At 6 the scene is still there; at 10 the composition changes (the chibi knight turns into a sticker, the lighthouse into a vignette) without burnt colours.
+- **SDXL reacts sooner:** the knight is fully chibi at 1.6. At 3 parts of the scene change, and at 6 the fog erases the fisherman and the boat in both seeds.
+- **Side effect:** in one seed of three, `red umbrella` from 1.6 up is also written on a neon sign ("Redt ummar").
+- **A weight does not fix a missing thing elsewhere:** the dragon knight loses or misplaces the spear in two of three seeds at every weight.
+
+**Use:** start at 1.5-2 for style, mood and weather, and go to 3 if needed. For an object that is already there, describe it instead. A CLIP score of each concept was also tried; it was too noisy to rank the weights.
 
 ## Smaller checks
 
