@@ -20,6 +20,12 @@
 
 ## Your first image
 
+<a href="https://youtu.be/-G7uN2s08tA"><img src="https://raw.githubusercontent.com/Devildonia/HaDeS-Anima-Suite/main/docs/images/video_first_image.webp" alt="Video tutorial: your first Anima image, explained from zero" width="480"></a>
+
+**Video tutorial:** [Your first Anima image, explained from zero](https://youtu.be/-G7uN2s08tA). Five nodes from an empty canvas, with every value explained. Audio in English, Spanish, French, German and Italian; subtitles also in Chinese and Japanese. Its workflow is [`HaDeS Anima Suite - Anima Awakens Example.json`](examples).
+
+Or in four steps:
+
 1. **Install** the Suite from ComfyUI-Manager (search *HaDeS Anima Suite*) or with git, and restart ComfyUI:
 
    ```bash
