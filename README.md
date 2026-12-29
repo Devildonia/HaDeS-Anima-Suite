@@ -1,14 +1,101 @@
-# HaDeS Anima Suite v0.5.0
+<div align="center">
+
+<img src="https://raw.githubusercontent.com/Devildonia/HaDeS-Anima-Suite/main/docs/images/banner.webp" alt="HaDeS Anima Suite: ComfyUI nodes for Anima" width="100%">
+
+# HaDeS Anima Suite
+
+**ComfyUI nodes for the Anima model family: from your first image to your own merged model.**
+
+[![Comfy Registry](https://img.shields.io/badge/Comfy_Registry-hades--anima--suite-ff6a55)](https://registry.comfy.org/publishers/hades/nodes/hades-anima-suite)
+[![License: MIT](https://img.shields.io/badge/License-MIT-ff6a55)](LICENSE)
+[![Hugging Face models](https://img.shields.io/badge/Hugging_Face-models-ffcc33)](https://huggingface.co/DeVilDoNia)
+
+[Your first image](#your-first-image) · [What you can do](#what-you-can-do) · [Models](#hades-models-for-anima) · [Nodes](#nodes) · [Workflows](#example-workflows-examples) · [Changelog](CHANGELOG.md)
+
+</div>
+
+- **Simple to start:** six nodes make an image, and rarely used settings stay folded.
+- **Everything in one pack:** prompts, LoRAs, turbo, two- and three-pass sampling, merging and saving, with no extra dependencies.
+- **Measured, not assumed:** the tests behind the nodes and the models are in [tools/RESULTS.md](https://github.com/Devildonia/HaDeS-Anima-Suite/blob/main/tools/RESULTS.md).
+
+## Your first image
+
+1. **Install** the Suite from ComfyUI-Manager (search *HaDeS Anima Suite*) or with git, and restart ComfyUI:
+
+   ```bash
+   cd ComfyUI/custom_nodes
+   git clone https://github.com/Devildonia/HaDeS-Anima-Suite
+   ```
+
+2. **Download three files** from [circlestone-labs/Anima](https://huggingface.co/circlestone-labs/Anima/tree/main/split_files):
+   - `anima-base-v1.0.safetensors` in `models/diffusion_models`
+   - `qwen_3_06b_base.safetensors` in `models/text_encoders`
+   - `qwen_image_vae.safetensors` in `models/vae`
+3. **Open the Simple Pass example**: it is in ComfyUI's template browser under the Suite's name, or drag [`HaDeS Anima Suite - Simple Pass Generation Example.json`](examples) onto the canvas.
+4. **Write your prompt and press Run.** The image is saved in `output/Anima` with its settings inside the PNG.
+
+<img src="https://raw.githubusercontent.com/Devildonia/HaDeS-Anima-Suite/main/docs/images/workflow.webp" alt="The simple workflow, numbered: Anima Loader, Latent, Prompt Studio, KSampler, VAE Decode and Image Saver with the finished image" width="100%">
+
+| | Node | What it does |
+|---|---|---|
+| **1** | Anima Loader | Loads the model, the text encoder and the VAE. |
+| **2** | Anima Latent | Sets the size of the image. |
+| **3** | Anima Prompt Studio | Takes what you want to see and what you don't, and tidies up the tags. |
+| **4** | Anima KSampler | Draws the image, step by step. |
+| **5** | Anima VAE Decode | Turns the result into an image you can see. |
+| **6** | Anima Image Saver | Saves the PNG with its prompt, seed, model and LoRAs. |
+
+The picture shows the same six nodes with [Anima Awakens](#hades-models-for-anima) and its settings.
+
+<table>
+<tr>
+<td width="20%" align="center"><img src="https://raw.githubusercontent.com/Devildonia/HaDeS-Anima-Suite/main/docs/images/g_warrior.webp" alt="A warrior with a huge sword standing on a giant skull in the desert" width="100%"><br><sub>Warrior</sub></td>
+<td width="20%" align="center"><img src="https://raw.githubusercontent.com/Devildonia/HaDeS-Anima-Suite/main/docs/images/g_festival.webp" alt="An oni in a red kimono walking through a lantern festival" width="100%"><br><sub>Night festival</sub></td>
+<td width="20%" align="center"><img src="https://raw.githubusercontent.com/Devildonia/HaDeS-Anima-Suite/main/docs/images/g_shrine.webp" alt="A shrine maiden sweeping at night under the rain" width="100%"><br><sub>Shrine in the rain</sub></td>
+<td width="20%" align="center"><img src="https://raw.githubusercontent.com/Devildonia/HaDeS-Anima-Suite/main/docs/images/g_sunflowers.webp" alt="A cyclist on a road between sunflower fields" width="100%"><br><sub>Sunflowers</sub></td>
+<td width="20%" align="center"><img src="https://raw.githubusercontent.com/Devildonia/HaDeS-Anima-Suite/main/docs/images/g_cafe.webp" alt="A woman reading in a cafe on a rainy day" width="100%"><br><sub>Rainy cafe</sub></td>
+</tr>
+</table>
+
+<p align="center"><sub>Made with Anima Awakens Preview-1.</sub></p>
+
+## What you can do
+
+### Write prompts with artists and characters
+
+Pick artists and characters from a local catalog that you can search. **Prompt Studio** joins them with your text and writes the tags the way Anima reads them.
+
+<img src="https://raw.githubusercontent.com/Devildonia/HaDeS-Anima-Suite/main/docs/images/prompt.webp" alt="Artist and Character Picker connected to Prompt Studio" width="85%">
+
+What comes out of the nodes above:
+
+```text
+masterpiece, best quality, 1girl, solo, hatsune miku, vocaloid, (@ebifurya:1.2), @cougar \(cougar1404\), rain coat, neon sign "OPEN", She waits for the last train on an empty platform while the rain falls.
+```
+
+### Mix LoRAs, and use a turbo
+
+**Multi-LoRA** holds any number of LoRAs, each with its switch, its strength and, if you open it, a strength per group of blocks. **Turbo LoRA** reads the settings from its file and gives them to the KSampler: 8 steps with no values to copy.
+
+<img src="https://raw.githubusercontent.com/Devildonia/HaDeS-Anima-Suite/main/docs/images/loras.webp" alt="Multi-LoRA with four LoRAs, and Turbo LoRA setting the KSampler to 8 steps" width="100%">
+
+### Merge two models into your own
+
+Choose how much of each model goes into every group of blocks, try the result in the same workflow and save it as a model file.
+
+<img src="https://raw.githubusercontent.com/Devildonia/HaDeS-Anima-Suite/main/docs/images/merge.webp" alt="Two model loaders into the Block Merger and the Model Saver" width="100%">
+
+### Sample in two or three passes
+
+**Dual-Pass** and **Triple-Pass KSampler** compose at a small size and refine at a larger one, in a single node. See the [example workflows](#example-workflows-examples).
+
+---
+
+## What the suite does, in detail
 
 30 ComfyUI nodes for the **Anima** model family (CircleStone Labs / Comfy Org: `MiniTrainDIT` DiT + `Qwen3-0.6B` text encoder + 6-layer `llm_adapter` + 16-channel Wan 2.1 VAE): loaders, block, multi-model (TIES / DARE / Model Stock / SLERP) and LoRA mergers, a LoRA extractor and resizer, per-block LoRA strength, a model saver, prompt and pipeline helpers (including a local artist / character catalog), three samplers with a metadata reader for image savers and a telemetry node, with a shared canvas UI.
 
 Claims about what block groups, presets and schedulers do are measured with [`tools/anima_ablation.py`](tools/anima_ablation.py); results are in [`tools/ABLATION_RESULTS.md`](tools/ABLATION_RESULTS.md). Lettering, LoRA training, forgetting and turbo LoRA tests are in [`tools/RESULTS.md`](https://github.com/Devildonia/HaDeS-Anima-Suite/blob/main/tools/RESULTS.md).
-
-![Previews from the merge workflow](docs/images/merge_previews.webp)
-
----
-
-## What the suite does
 
 1. **Topology detection (`28L / 40L / 52L`).** Detects Anima-2.0B (28 DiT blocks), 2.9B (40) and 3.8B (52) plus the 6-layer `llm_adapter`, and maps any depth onto a 34-band index (`0..27` DiT, `28..33` adapter) used by every merger: 2.9B and 3.8B by their known block positions, other depths proportionally.
    - **Anima 28 + Anima-2.9B + Anima-3.8B.** 2.9B is Anima's 28 blocks with 12 new ones interleaved, and 3.8B is 2.9B with 12 more. The three model mergers and the LoRA loaders match the blocks both sides share, in every direction; blocks only one side has keep their own weights and get no LoRA. The result keeps the depth of `model1` (`base_model` in the Multi-Model Merger), so put the larger model there to keep its new blocks.
@@ -47,7 +134,7 @@ Claims about what block groups, presets and schedulers do are measured with [`to
 ## Nodes
 
 ```
-HaDeS Anima Suite v0.5.0
+HaDeS Anima Suite
 ├── HaDeS/Anima Loaders (5 Nodes)
 │   ├── 27. Anima Loader
 │   ├── 14. Anima Diffusion Model Loader
@@ -118,7 +205,7 @@ No group isolates one attribute: each moves composition, structure, texture and 
   - `ADAPTER_Text_Alignment` (`FLOAT`, default `0.00`): keeps Model 1's `llm_adapter`.
   - `recipe_override` (`STRING`, optional): 34-float CSV or the JSON export of the Predictive Merger.
 
-<img src="docs/images/block_merger.webp" alt="Anima Model Block Merger" width="480">
+<img src="https://raw.githubusercontent.com/Devildonia/HaDeS-Anima-Suite/main/docs/images/block_merger.webp" alt="Anima Model Block Merger" width="480">
 
 #### 2. `Anima Predictive Model Merger`
 - **Class:** `HaDeSAnimaPredictiveModelMerger`
@@ -322,7 +409,7 @@ No group isolates one attribute: each moves composition, structure, texture and 
 - **Purpose:** Three passes: composition at `1.0x`, an intermediate pass at ~`1.35x` (denoise ~0.38) and a low-denoise pass at ~`1.75x`–`2.0x` (denoise ~0.20), as an alternative to one large upscale step that must trade duplicated details (high denoise) against blur (low denoise). Optional `model_pass2` / `model_pass3`.
 - **Real noise depends on the shift:** a partial denoise is cut from the shifted schedule, so the same denoise starts at more noise with a higher shift. Denoise 0.48 at shift 3.5 on `beta` already starts at ~0.76 sigma and repaints the background. The defaults and the `Background-Safe` preset (pixel-space bridge, `euler` + `anima_beta57`, shift 3.0) keep Stage 2 at ~0.48 and Stage 3 at ~0.17; lower `denoise_stage2` toward 0.30 if a finetune still changes the background.
 
-<img src="docs/images/triple_pass.webp" alt="Anima Triple-Pass KSampler with the Background-Safe preset" width="494">
+<img src="https://raw.githubusercontent.com/Devildonia/HaDeS-Anima-Suite/main/docs/images/triple_pass.webp" alt="Anima Triple-Pass KSampler with the Background-Safe preset" width="494">
 
 #### 24. `Anima Sampler Metadata`
 - **Class:** `HaDeSAnimaSamplerMetadata`
@@ -372,7 +459,7 @@ ComfyUI's stock `ConditioningSetArea` / `ConditioningSetMask` work on Anima. In 
 
 The suite draws its own canvas widgets (`web/hades_widgets.js`): a neutral dark palette with one accent color (green / amber / red only signal state), quiet uppercase row labels, preset buttons that highlight the active preset, and a compact status panel per node. Every node enforces a minimum width so nothing clips or overlaps, and hover tooltips explain each control.
 
-![Anima KSampler with the HaDeS widgets (left) and the standard ComfyUI widgets (right)](docs/images/ui_hades_vs_standard.webp)
+![Anima KSampler with the HaDeS widgets (left) and the standard ComfyUI widgets (right)](https://raw.githubusercontent.com/Devildonia/HaDeS-Anima-Suite/main/docs/images/ui_hades_vs_standard.webp)
 
 To use the plain ComfyUI inputs instead, open **Settings → HaDeS Anima Suite → Appearance** and enable `Use standard ComfyUI widgets on HaDeS nodes` (setting id `HaDeS.ClassicUI`). It applies immediately to all 30 nodes; a single node can also be switched from its right-click menu (**HaDeS Suite → Use standard ComfyUI widgets**).
 
