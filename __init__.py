@@ -544,6 +544,8 @@ def _same_weight(a, b):
     """Exact equality of two get_key_patches() entries' stored weights, which may sit on different devices. The live
     state_dict will not do: a model loaded for an earlier merge holds that merge's weights in place."""
     a, b = a[0][0], b[0][0]
+    if a.dtype != b.dtype:
+        a, b = a.float(), b.float()  # torch does not compare fp8 with another dtype
     return torch.equal(a, b.to(a.device))
 
 
@@ -2173,7 +2175,7 @@ class HaDeSAnimaLoraResize:
             u_c, s_val, vh_c = torch.linalg.svd(u_r @ d_r.T * scale)
             energy = s_val.square()
             cum = torch.cumsum(energy, 0) / energy.sum().clamp(min=1e-12)
-            new_rank = min(target_rank, rank)
+            new_rank = min(target_rank, rank, s_val.shape[0])  # a rank above the layer's own size adds nothing
             if dynamic_energy > 0.0:
                 new_rank = min(new_rank, int(torch.searchsorted(cum, torch.tensor(dynamic_energy, device=device)).item()) + 1)
             energies.append(float(cum[new_rank - 1]))

@@ -442,7 +442,7 @@ Comfyui-HaDeS-Anima-BlockMerger/
 │   ├── RESULTS.md            # Lettering, training and turbo LoRA tests
 │   └── lab/                  # Scripts behind RESULTS.md (not in the Registry package)
 ├── tests/
-│   ├── test_hades_suite.py   # 40 test suites (standalone stubs or real ComfyUI)
+│   ├── test_hades_suite.py   # 41 test suites (standalone stubs or real ComfyUI)
 │   ├── smoke_test.py         # Boots a real ComfyUI server and runs graphs through it
 │   ├── frontend_test.py      # The HaDeS widgets in a headless browser (classic + Nodes 2.0)
 │   └── frontend_checks.js    # In-page checks used by frontend_test.py

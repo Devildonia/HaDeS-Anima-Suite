@@ -100,20 +100,23 @@ def remap_anima_diffusers_model_sd(sd: dict) -> tuple[dict, int]:
 
 def inject_external_llm_adapter_sd(base_sd: dict, adapter_sd: dict) -> tuple[dict, int]:
     """
-    Inject or replace an external AnimaTextConditioner / expanded_adapter state_dict under the 'llm_adapter.' prefix.
+    Inject or replace an external AnimaTextConditioner / expanded_adapter state_dict under the 'llm_adapter.' prefix, behind
+    the model's own prefix ('net.' in the official files): ComfyUI drops the keys that do not share it.
     Returns: (merged_sd, injected_tensor_count)
     """
     merged = base_sd.copy()
     injected = 0
+    base_prefix = next((p for p in ("net.", "model.diffusion_model.", "diffusion_model.") if any(k.startswith(p + "blocks.") for k in base_sd)), "")
+    is_bare_adapter = not any("llm_adapter." in k or "text_conditioner." in k for k in adapter_sd)
     for orig_k, tensor in adapter_sd.items():
         k = orig_k
-        for pfx in ("model.diffusion_model.", "diffusion_model.", "transformer."):
+        for pfx in ("net.", "model.diffusion_model.", "diffusion_model.", "transformer."):
             if k.startswith(pfx):
                 k = k[len(pfx):]
                 break
         if k.startswith("text_conditioner."):
             k = "llm_adapter." + k[len("text_conditioner."):]
-        elif not k.startswith("llm_adapter."):
+        elif is_bare_adapter:
             # Standalone text_conditioner/model.safetensors has keys like 'blocks.0...', 'embed.weight', 'out_proj.weight', 'norm.weight'
             if (
                 k.startswith("blocks.")
@@ -124,7 +127,7 @@ def inject_external_llm_adapter_sd(base_sd: dict, adapter_sd: dict) -> tuple[dic
             ):
                 k = "llm_adapter." + k
         if k.startswith("llm_adapter."):
-            merged[k] = tensor
+            merged[base_prefix + k] = tensor
             injected += 1
     return merged, injected
 

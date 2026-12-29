@@ -69,7 +69,7 @@ def is_link(value):
     return isinstance(value, list) and len(value) == 2 and isinstance(value[0], (str, int)) and isinstance(value[1], int)
 
 
-def walk_up(prompt, link, follow=lambda name: True):
+def walk_up(prompt, link, follow=lambda name, inputs, slot: True):
     """(node id, output slot) of every node upstream of a link, nearest first."""
     queue, seen = collections.deque([link]), set()
     while queue:
@@ -79,12 +79,20 @@ def walk_up(prompt, link, follow=lambda name: True):
             continue
         seen.add(node_id)
         yield node_id, slot
-        queue.extend(v for k, v in prompt[node_id].get("inputs", {}).items() if is_link(v) and follow(k))
+        inputs = prompt[node_id].get("inputs", {})
+        queue.extend(v for k, v in inputs.items() if is_link(v) and follow(k, inputs, slot))
+
+
+def same_side(name, inputs, slot):
+    """Nodes that take both conditionings (ControlNet, inpaint) return the positive first and the negative second."""
+    if slot > 1 or not (is_link(inputs.get("positive")) and is_link(inputs.get("negative"))):
+        return True
+    return name == ("positive", "negative")[slot]
 
 
 def read_text(prompt, link, records):
     """The prompt text behind a conditioning or text link: what the Prompt Studio wrote, or the text typed in another node."""
-    for node_id, slot in walk_up(prompt, link):
+    for node_id, slot in walk_up(prompt, link, follow=same_side):
         node = prompt[node_id]
         if node["class_type"] == "ConditioningZeroOut":
             return ""
@@ -100,7 +108,7 @@ def read_text(prompt, link, records):
 def read_models(prompt, link):
     """[(folder, file)] of the diffusion models behind a model link: one, or several when the workflow merges them."""
     found = []
-    for node_id, _ in walk_up(prompt, link, follow=lambda name: "model" in name.lower()):
+    for node_id, _ in walk_up(prompt, link, follow=lambda name, inputs, slot: "model" in name.lower()):
         inputs = prompt[node_id].get("inputs", {})
         if any(is_link(v) and "model" in k.lower() for k, v in inputs.items()):
             continue
@@ -210,18 +218,20 @@ def format_parameters(gen, with_hashes):
     if gen["denoise"] < 1.0:
         fields.append(("Denoising strength", f"{gen['denoise']:g}"))
     fields.append(("Shift", f"{gen['flow_shift']:g}"))
-    lora_hashes = {}
-    for name in gen["loras"]:
+    lora_tags, lora_hashes = {}, {}
+    for name, strength in gen["loras"].items():
+        label = stem(name) if stem(name) not in lora_tags else os.path.splitext(name)[0].replace("\\", "/")
+        # a strength that comes through a cable is not in the workflow
+        lora_tags[label] = f"<lora:{label}:{strength:g}>" if isinstance(strength, (int, float)) else f"<lora:{label}>"
         path = folder_paths.get_full_path("loras", name)
         if with_hashes and path:
-            label = stem(name) if stem(name) not in lora_hashes else os.path.splitext(name)[0].replace("\\", "/")
             lora_hashes[label] = hashes[f"lora:{label}"] = file_hash(path)
     if lora_hashes:
         fields.append(("Lora hashes", '"' + ", ".join(f"{k}: {v}" for k, v in lora_hashes.items()) + '"'))
     if hashes:
         fields.append(("Hashes", json.dumps(hashes)))
     fields.append(("Version", "ComfyUI, HaDeS Anima Suite"))
-    lines = [gen["positive"].strip()]
+    lines = [" ".join([gen["positive"].strip(), *lora_tags.values()]).strip()]
     if gen["negative"].strip():
         lines.append(f"Negative prompt: {gen['negative'].strip()}")
     return "\n".join([*lines, ", ".join(f"{k}: {v}" for k, v in fields)])

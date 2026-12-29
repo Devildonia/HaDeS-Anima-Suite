@@ -2756,6 +2756,76 @@ def test_40_multi_lora():
     print("[OK] Test 40: Multi-LoRA rows, block weights, switches and list errors verified")
 
 
+def test_41_second_audit_regressions():
+    # fp8 against another dtype: torch.equal refuses the pair
+    ones, fp8 = torch.ones(4), torch.float8_e4m3fn
+    stored = lambda t: [(t, lambda w, inplace=False: w)]
+    assert hades._same_weight(stored(ones.bfloat16()), stored(ones.to(fp8)))
+    assert not hades._same_weight(stored(ones.bfloat16()), stored((ones * 2).to(fp8)))
+
+    # LoRA Resize: a rank above the layer's size is cut to that size without loss
+    pfx = "diffusion_model.blocks.0.x"
+    up, down = torch.randn(64, 128), torch.randn(128, 32)
+    with tempfile.TemporaryDirectory() as tmpdir:
+        safetensors.torch.save_file({f"{pfx}.lora_up.weight": up, f"{pfx}.lora_down.weight": down}, os.path.join(tmpdir, "src.safetensors"))
+        orig_get_full_path = folder_paths.get_full_path_or_raise
+        folder_paths.get_full_path_or_raise = lambda folder, name: os.path.join(tmpdir, name)
+        try:
+            node = hades.HaDeSAnimaLoraResize()
+            node.output_dir = tmpdir
+            for target in (64, 128):
+                out = safetensors.torch.load_file(node.resize_lora("src.safetensors", target, f"r{target}")[0])
+                new_up, new_down = out[f"{pfx}.lora_up.weight"], out[f"{pfx}.lora_down.weight"]
+                assert new_down.shape == (32, 32) and float(out[f"{pfx}.alpha"]) == 32
+                assert torch.allclose(new_up @ new_down, up @ down, atol=1e-2)
+        finally:
+            folder_paths.get_full_path_or_raise = orig_get_full_path
+
+    # External adapter: under the model's own prefix, and from a whole model only its adapter
+    inject = hades.inject_external_llm_adapter_sd
+    base = {"net.blocks.0.a": 1, "net.llm_adapter.blocks.0.a": 1}
+    for adapter in ({"blocks.0.a": 2}, {"llm_adapter.blocks.0.a": 2}, {"net.blocks.0.a": 3, "net.llm_adapter.blocks.0.a": 2}):
+        assert inject(base, adapter) == ({"net.blocks.0.a": 1, "net.llm_adapter.blocks.0.a": 2}, 1), adapter
+
+    # Corner Shield: a flat image keeps its brightness up to the last pixel, with a mark or without
+    shield = hades.HaDeSAnimaCornerScribbleShield().shield_corners
+    marked = torch.full((1, 512, 512, 3), 0.8)
+    marked[:, -20:-6, -60:-6] = (torch.rand(1, 14, 54, 1) > 0.5).float()
+    for mode in ("Smart Edge-Inward Blend (Auto-Heal)", "Aggressive Corner Fill (Forced)"):
+        healed = shield(marked, 0.1, 0.75, "Bottom-Right Only", mode, 12)[0]
+        assert (healed[0, -5:, -5:] - 0.8).abs().max() < 0.01, (mode, healed[0, -5:, -5:, 0])
+        assert (healed - 0.8).abs().max() < (marked - 0.8).abs().max() * 0.5, mode
+    flat = torch.full((1, 512, 512, 3), 0.8)
+    for mode in ("Smart Edge-Inward Blend (Auto-Heal)", "Soft Corner Blur", "Aggressive Corner Fill (Forced)"):
+        assert torch.allclose(shield(flat, 0.1, 0.75, "All 4 Corners", mode, 12)[0], flat, atol=1e-4), mode
+
+    # Prompt Studio: Raw keeps the text as typed, with the artist and character in front
+    raw = "Red_Hair, masterpiece, 1girl, score_7"
+    fmt = lambda text, **tags: hades.anima_pipeline_nodes.format_anima_prompt_text(
+        text, "Anima Aesthetic (Strip score_* & Slop Guard)", "Raw Pass-Through", **{"artist_tag": "", "character_tag": "", **tags})[0]
+    assert fmt(raw) == raw
+    assert fmt(raw, artist_tag="some_artist", character_tag="hatsune_miku") == f"hatsune miku, @some artist, {raw}"
+    assert fmt("", artist_tag="some_artist") == "@some artist"
+
+    # Image Saver: the negative behind a node with both conditionings, and LoRAs without hashes
+    saver = hades.anima_image_saver_nodes
+    graph = {
+        "1": {"class_type": "HaDeSAnimaPromptStudio", "inputs": {}},
+        "2": {"class_type": "ControlNetApplyAdvanced", "inputs": {"positive": ["1", 0], "negative": ["1", 1], "control_net": ["9", 0]}},
+        "3": {"class_type": "ControlNetApplyAdvanced", "inputs": {"positive": ["2", 0], "negative": ["2", 1]}},
+        "4": {"class_type": "CLIPTextEncode", "inputs": {"text": "typed positive"}},
+        "5": {"class_type": "CLIPTextEncode", "inputs": {"text": "typed negative"}},
+        "6": {"class_type": "InpaintModelConditioning", "inputs": {"positive": ["4", 0], "negative": ["5", 0]}},
+    }
+    record = lambda nid: [None, None, "pos", "neg"]
+    assert [saver.read_text(graph, ["3", i], record) for i in (0, 1)] == ["pos", "neg"]
+    assert [saver.read_text(graph, ["6", i], record) for i in (0, 1)] == ["typed positive", "typed negative"]
+    gen = {"steps": 4, "sampler": "euler", "scheduler": "simple", "cfg": 1.0, "seed": 1, "width": 8, "height": 8, "models": [], "denoise": 1.0, "flow_shift": 3.0,
+           "loras": {"a/style.safetensors": 0.75, "b/style.safetensors": -0.5, "linked.safetensors": ["12", 0]}, "positive": "a cat", "negative": ""}
+    assert saver.format_parameters(gen, False).split("\n")[0] == "a cat <lora:style:0.75> <lora:b/style:-0.5> <lora:linked>"
+    print("[OK] Test 41: second audit (mixed fp8 merges, LoRA Resize rank, external adapter prefix, Corner Shield edges, Raw, Image Saver) verified")
+
+
 def test_39_image_saver():
     import copy
     import hashlib
@@ -2823,7 +2893,7 @@ def test_39_image_saver():
                 assert (torch.from_numpy(np.array(png)) == (image[1] * 255).to(torch.uint8)).all()
             assert text == result["result"][0]
             sha = {n: hashlib.sha256(f"{n}.safetensors".encode()).hexdigest()[:10] for n in ("base", "style", "turbo")}
-            assert text.split("\n")[:2] == ["as sampled", "Negative prompt: bad hands"], text
+            assert text.split("\n")[:2] == ["as sampled <lora:style:0.8> <lora:turbo:1>", "Negative prompt: bad hands"], text
             for part in ("Steps: 4, Sampler: euler, Schedule type: simple, CFG scale: 1, Seed: 7, Size: 832x1216", f"Model hash: {sha['base']}, Model: base", "Shift: 3",
                          f'Lora hashes: "style: {sha["style"]}, turbo: {sha["turbo"]}"', f'"lora:style": "{sha["style"]}"'):
                 assert part in text, (part, text)
@@ -2855,7 +2925,7 @@ def test_39_image_saver():
             merged["5"]["inputs"].update(positive=["10", 0], negative=["11", 0])
             sampled("5", merged, denoise=0.4, turbo="", turbo_strength=0.0)
             text = saver.format_parameters(saver.read_generation(merged, "9"), True)
-            assert text.startswith("an apple\nSteps: 4") and "Model: merge: base + other" in text and "Model hash" not in text and "Denoising strength: 0.4" in text, text
+            assert text.startswith("an apple <lora:style:0.8>\nSteps: 4") and "Model: merge: base + other" in text and "Model hash" not in text and "Denoising strength: 0.4" in text, text
             result = save(image[:1], "%model%_%seed%", True, True, True, prompt={"9": node("HaDeSAnimaImageSaver", images=["1", 0]), "1": node("LoadImage", image="x.png")}, unique_id="9")
             assert result["result"] == ("",) and result["ui"]["generation"] == [None] and result["ui"]["images"][0]["filename"] == "image_00001_.png"
 
@@ -2910,4 +2980,5 @@ if __name__ == "__main__":
     test_38_turbo_lora()
     test_39_image_saver()
     test_40_multi_lora()
-    print("\nALL 40 HADES ANIMA SUITE TEST SUITES PASSED!")
+    test_41_second_audit_regressions()
+    print("\nALL 41 HADES ANIMA SUITE TEST SUITES PASSED!")

@@ -21,6 +21,13 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 - **Anima Prompt Studio no longer breaks up prose:** with tags and sentences on the same line, the sentences were cut at their commas and part of them moved to the front. Now the tags go first and the sentences follow exactly as written. Descriptions over several lines and prompts with a ratio such as `3:4` are also kept as written. Prompts of this kind give a different image than before with the same seed.
 - **Sentences in the negative prompt** of Anima Prompt Studio reach the model. Before, a phrase such as `text written on the wall` was dropped without a warning.
 - **Lettering in quotes keeps its capitals** in Anima Prompt Studio (`neon sign "OPEN"`).
+- **Corner Scribble Shield no longer darkens the corner** it heals, and `Aggressive Corner Fill` covers the whole mark it detects instead of leaving part of it visible.
+- **`external_llm_adapter` in the Diffusion Model Loader** had no effect on models with the official key names, such as `anima-base-v1.0`: it was reported as injected and then dropped. A complete model can also be chosen, and only its adapter is used.
+- **Anima Image Saver** wrote the positive prompt as the negative when a ControlNet or inpaint conditioning node came before the KSampler.
+- **LoRA strengths in the saved images:** Anima Image Saver adds each LoRA to the prompt of `parameters` as `<lora:name:strength>`, also with `hashes` off. Before, the strength was missing, and with `hashes` off the LoRAs too.
+- **`Raw Pass-Through` in Anima Prompt Studio** keeps the prompt as typed when there is an artist or a character; they go in front of it. Before, the prompt was sorted and cleaned.
+- **Merging an fp8 model or text encoder with one of another precision** stopped with an error.
+- **LoRA Resize** stopped with an error on LoRAs whose rank is larger than a layer.
 
 ## [0.5.0] - 2026-12-23
 

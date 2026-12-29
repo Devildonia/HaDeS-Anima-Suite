@@ -299,9 +299,6 @@ def format_anima_prompt_text(raw_prompt, model_variant, style_mode, booru_saniti
                              header_mode="Canonical (1 Trigger + Title)",
                              header_trigger="ye-pop",
                              artwork_title=""):
-    if style_mode == "Raw Pass-Through" and not artist_tag.strip() and not character_tag.strip():
-        return raw_prompt, {"stripped_slop": 0, "tag_count": 0, "header_injected": False}
-
     is_aesthetic = "Aesthetic" in str(model_variant)
     keep_quality = is_aesthetic and "v1.0b" in str(model_variant)
     strip_slop = is_aesthetic and not keep_quality and not is_negative
@@ -346,6 +343,13 @@ def format_anima_prompt_text(raw_prompt, model_variant, style_mode, booru_saniti
                 seen_tags.add(dedup)
                 b_artist.append(norm_art)
                 total_tags += 1
+
+    if style_mode == "Raw Pass-Through":
+        injected = [*b_character, *b_artist]
+        raw_text = str(raw_prompt or "")
+        if injected:
+            raw_text = ", ".join([*injected, raw_text] if raw_text.strip() else injected)
+        return raw_text, {"stripped_slop": 0, "tag_count": total_tags, "header_injected": False}
 
     # 3. Process prompt body line by line
     raw_lines = [ln.strip() for ln in str(raw_prompt or "").splitlines() if ln.strip()]
@@ -1311,7 +1315,7 @@ class HaDeSAnimaCornerScribbleShield:
                     k_sz = max(3, (int(feather_radius) // 2) * 2 + 1)
                     pad_sz = k_sz // 2
                     # Feather outwards only: blurring alone would leave a half-healed ghost of thin strokes
-                    corner_mask = torch.maximum(corner_mask, F.avg_pool2d(corner_mask.unsqueeze(1), kernel_size=k_sz, stride=1, padding=pad_sz).squeeze(1))
+                    corner_mask = torch.maximum(corner_mask, F.avg_pool2d(corner_mask.unsqueeze(1), kernel_size=k_sz, stride=1, padding=pad_sz, count_include_pad=False).squeeze(1))
 
                 is_active_corner = detected or forced
                 if is_active_corner:
@@ -1343,23 +1347,15 @@ class HaDeSAnimaCornerScribbleShield:
 
                     def _blur4(t):
                         k = max(3, (int(feather_radius) // 2) * 2 + 1)
-                        return F.avg_pool2d(t.permute(0, -1, 1, 2), kernel_size=k, stride=1, padding=k // 2).permute(0, 2, 3, 1)
+                        return F.avg_pool2d(t.permute(0, -1, 1, 2), kernel_size=k, stride=1, padding=k // 2, count_include_pad=False).permute(0, 2, 3, 1)
 
                     clean_fill = _blur4(clean_fill)
 
-                    if heal_mode == "Aggressive Corner Fill (Forced)":
-                        alpha = spatial_env.unsqueeze(-1)
-                        if int(feather_radius) > 1:
-                            k = max(3, (int(feather_radius) // 4) * 2 + 1)
-                            alpha = F.avg_pool2d(alpha.permute(0, -1, 1, 2), kernel_size=k, stride=1, padding=k // 2).permute(0, 2, 3, 1)
-                        alpha = alpha.clamp(min=0.0, max=1.0)
-                    else:
-                        alpha = corner_mask.unsqueeze(-1)
-
+                    alpha = corner_mask.unsqueeze(-1)
                     out_img[b : b + 1, y0:y1, x0:x1, :3] = patch * (1.0 - alpha) + clean_fill * alpha
                 elif heal_mode == "Soft Corner Blur":
                     blur_k = max(5, (int(feather_radius) // 2) * 2 + 1)
-                    blurred = F.avg_pool2d(patch_chw, kernel_size=blur_k, stride=1, padding=blur_k // 2).permute(0, 2, 3, 1)
+                    blurred = F.avg_pool2d(patch_chw, kernel_size=blur_k, stride=1, padding=blur_k // 2, count_include_pad=False).permute(0, 2, 3, 1)
                     alpha = corner_mask.unsqueeze(-1)
                     out_img[b : b + 1, y0:y1, x0:x1, :3] = patch * (1.0 - alpha) + blurred * alpha
 
