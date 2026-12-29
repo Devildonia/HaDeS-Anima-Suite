@@ -476,6 +476,7 @@ Both the classic LiteGraph canvas and the Vue node renderer (*Nodes 2.0*, `Comfy
 5. **`HaDeS Anima Suite - LoRA Toolkit Example.json`:** `Anima Universal LoRA Remapper` and `Anima Multi-LoRA` (with a strength per block group) in the generation graph, plus a bypassed group with `Anima LoRA Extractor`, `Anima LoRA Resize` and `Anima LoRA Merger` (they write files to `models/loras`; enable a node with Ctrl+B).
 6. **`HaDeS Anima Suite - NAG, Corner Shield & Telemetry Example.json`:** `Anima Attention Guidance (NAG)` before the KSampler, `Anima Corner Shield` after the decode and `Anima Suite Telemetry` auditing the info outputs of 7 nodes.
 7. **`HaDeS - Anima Suite - Merge Workflow Example - Medium.json`:** two donors (`anima-base-v1.0`, `anima-aesthetic-v1.1`) through `Anima Model Block Merger`, `Anima Predictive Model Merger`, `Anima Multi-Model Merger` (SLERP of the two donors), `Anima CLIP Block Merger` and an empty `Anima Multi-LoRA` for your own LoRAs, with a preview per result, merge telemetry and a bypassed `Anima Model Saver`.
+8. **`HaDeS Anima Suite - Anima Awakens Example.json`:** the five-node workflow of the first tutorial, with the settings for Anima Awakens Preview-2 and its text encoder T200: 1152 x 1536, 28 steps, CFG 5, `euler_ancestral` / `simple`, shift 3.9.
 
 All examples use only HaDeS and core ComfyUI nodes. The generation examples save to `output/Anima`; the merge example only previews.
 

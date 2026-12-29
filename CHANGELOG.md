@@ -5,6 +5,13 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [Unreleased]
+
+### Added
+- **Example workflow for Anima Awakens** (`examples/HaDeS Anima Suite - Anima Awakens Example.json`): the five nodes of the first tutorial video, with their values.
+
+---
+
 ## [0.6.0] - 2026-12-29
 
 ### Added
