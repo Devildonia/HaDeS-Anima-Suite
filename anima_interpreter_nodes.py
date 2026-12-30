@@ -98,11 +98,21 @@ Request: """
 EDIT = """Below is the prompt a picture was painted from, and a change someone asks for. Write the prompt again with the change made, for a painter who knows nothing about the request and paints every thing he reads.
 Rules:
 - Copy the prompt word by word, in the same order and with the same commas, underscores, brackets and numbers. Touch only what the request asks for.
-- A new thing goes in a few plain English words, next to whoever has it, with its colour and where it is.
-- If the request changes or removes a thing, delete every word about the old one. Never write that it is absent.
+- A new thing is added in a few plain English words, next to whoever has it, with its colour and where it is. It takes the place of nothing else.
+- If the request changes a thing, write the new one in the place of the old one, everywhere.
+- If the request removes a thing, delete every tag and every phrase that names it, holds it or uses it, and add nothing. Never write that it is absent.
+- If the request asks for another style or technique, start the prompt with it and delete the words about the old style and its colours.
 - Keep the names of characters, series and people exactly as they are.
 - Never speak of the prompt, the picture, the change or the request.
 Answer only with the new prompt.
+
+Prompt: 1girl, solo, knight, silver armor, holding, holding shield, holding weapon, spear, blue shield, castle, night
+Request: sin escudo
+New prompt: 1girl, solo, knight, silver armor, holding, holding weapon, spear, castle, night
+
+Prompt: An old man with a pipe plays chess with a cat. A lamp hangs above them. Flat colors, anime style.
+Request: al óleo, y el gato con corona
+New prompt: An oil painting with thick brush strokes. An old man with a pipe plays chess with a cat wearing a golden crown. A lamp hangs above them.
 
 Prompt: {original}
 
@@ -214,6 +224,9 @@ def interpret(clip, request, mode, thinking, seed, image=None, original=""):
         if SPILLED.search(text):
             text = _ask(clip, INTERPRET + request, 160)
     text = text.strip() if original else tidy(text.strip())
+    # The 9B copies \(ff7\) as (ff7), which would be emphasis
+    for name in set(re.findall(r"\\\(([^()]+)\\\)", original)):
+        text = re.sub(rf"(?<!\\)\({re.escape(name)}\)", lambda m: rf"\({name}\)", text)
     for i, sign in enumerate(signs):
         text = re.sub(rf'"?\bTEXT{i + 1}\b"?', lambda m: f'"{sign}"', text)
     return text

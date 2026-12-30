@@ -3370,6 +3370,7 @@ def test_43_prompt_interpreter():
             assert 'Prompt: 1boy, no humans, (red hat:1.2), a "TEXT1" sign' in node.writer.asked[0], node.writer.asked[0]
             assert node.interpret("", "caption", thinking=0, **whole)["result"][0] == 'best quality, @wlop, 1boy, no humans, (red hat:1.2), a "SALE" sign'
             assert len(node.writer.asked) == 1, "without a request the prompt stays as it is"
+            assert node.interpret("cloud (ff7), a hat", "caption", thinking=0, **{**photo, "original": r"cloud \(ff7\)"})["result"][0] == r"best quality, cloud \(ff7\), a hat"
             node.interpret("a blue hat", "caption", thinking=0, image_use="use its style", **whole)
             assert not any("no humans" in x for x in node.writer.asked[1:]), "a style takes nothing from the prompt"
             node.writer_name = "blind.safetensors"
