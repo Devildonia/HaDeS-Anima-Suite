@@ -458,7 +458,7 @@ class HaDeSAnimaTurbo:
     RETURN_NAMES = ("turbo", "info")
     FUNCTION = "pick"
     CATEGORY = "HaDeS/Anima Samplers"
-    DESCRIPTION = "A few-step LoRA for the Anima KSampler's turbo input. The KSampler applies it and samples with the settings the LoRA asks for instead of its own."
+    DESCRIPTION = "A few-step LoRA for the turbo input of the Anima KSamplers (Dual and Triple-Pass have one per pass). The KSampler applies it and samples with the settings the LoRA asks for instead of its own."
 
     @classmethod
     def IS_CHANGED(cls, lora_name, **kwargs):
@@ -495,6 +495,17 @@ def apply_turbo_lora(model, turbo):
     if not patched.add_patches(patches, turbo["strength"]):
         raise ValueError(f"[HaDeS Anima Turbo LoRA] '{turbo['lora']}' has no layer of this Anima model. Select an Anima LoRA.")
     return patched
+
+
+def turbo_pass(model, turbo, steps, cfg, sampler_name, scheduler):
+    """Model and settings of one Dual / Triple-Pass pass, replaced by those of its turbo when it has one switched on."""
+    if turbo is None or not turbo["enabled"]:
+        return model, steps, cfg, sampler_name, scheduler
+    return apply_turbo_lora(model, turbo), turbo["steps"], turbo["cfg"], turbo["sampler"], turbo["scheduler"]
+
+
+def used_turbos(*turbos):
+    return {t["lora"]: t["strength"] for t in turbos if t is not None and t["enabled"]}
 
 
 # ==============================================================================
@@ -688,6 +699,8 @@ class HaDeSAnimaDualPassKSampler:
             "optional": {
                 "model_pass2": ("MODEL",),
                 "vae": ("VAE",),
+                "turbo_pass1": ("HADES_ANIMA_TURBO", {"tooltip": "Anima Turbo LoRA for the first pass: applied to its model, and its steps, CFG, sampler, scheduler and shift replace the pass's."}),
+                "turbo_pass2": ("HADES_ANIMA_TURBO", {"tooltip": "Anima Turbo LoRA for this pass: applied to its model, and its steps, CFG, sampler and scheduler replace the pass's. Denoise and shift stay here: they decide how much of the picture is redrawn."}),
             },
         }
 
@@ -720,6 +733,8 @@ class HaDeSAnimaDualPassKSampler:
         shift_pass2,
         model_pass2=None,
         vae=None,
+        turbo_pass1=None,
+        turbo_pass2=None,
         **kwargs,
     ):
         if model_pass2 is None:
@@ -732,6 +747,13 @@ class HaDeSAnimaDualPassKSampler:
                 upscale_method, upscale_factor,
                 steps_pass2, cfg_pass2, sampler_pass2, scheduler_pass2, denoise_pass2, shift_pass2,
             ) = preset
+
+        # A turbo replaces its own pass's settings only; a refining pass keeps its shift, which sets the starting noise of its denoise
+        model_p2 = model_pass2 if model_pass2 is not None else model
+        model, steps_pass1, cfg_pass1, sampler_pass1, scheduler_pass1 = turbo_pass(model, turbo_pass1, steps_pass1, cfg_pass1, sampler_pass1, scheduler_pass1)
+        if turbo_pass1 is not None and turbo_pass1["enabled"]:
+            shift_pass1 = turbo_pass1["flow_shift"] or shift_pass1
+        model_p2, steps_pass2, cfg_pass2, sampler_pass2, scheduler_pass2 = turbo_pass(model_p2, turbo_pass2, steps_pass2, cfg_pass2, sampler_pass2, scheduler_pass2)
 
         # Pass 1: Base Composition
         pass1_latent, _ = run_anima_ksampler_pass(
@@ -754,7 +776,6 @@ class HaDeSAnimaDualPassKSampler:
         )
 
         # Pass 2: HiRes / Style Refinement (uses seed + 1 so noise pattern does not reinforce Pass 1 artifacts)
-        model_p2 = model_pass2 if model_pass2 is not None else model
         final_latent, _ = run_anima_ksampler_pass(
             model=model_p2,
             seed=_pass_seed(seed, 1),
@@ -786,6 +807,7 @@ class HaDeSAnimaDualPassKSampler:
         info = format_info(
             info, "ksampler_dual", width=w2, height=h2, cfg=float(cfg_pass1), flow_shift=_resolve_flow_shift(model, shift_pass1),
             seed=int(seed), steps=int(steps_pass1), sampler=sampler_pass1, scheduler=scheduler_pass1, denoise=float(denoise_pass1),
+            turbos=used_turbos(turbo_pass1, turbo_pass2),
         )
         return (final_latent, pass1_latent, decoded_img, info)
 
@@ -877,6 +899,9 @@ class HaDeSAnimaTriplePassKSampler:
                 "model_pass2": ("MODEL",),
                 "model_pass3": ("MODEL",),
                 "vae": ("VAE",),
+                "turbo_pass1": ("HADES_ANIMA_TURBO", {"tooltip": "Anima Turbo LoRA for the first pass: applied to its model, and its steps, CFG, sampler, scheduler and shift replace the pass's."}),
+                "turbo_pass2": ("HADES_ANIMA_TURBO", {"tooltip": "Anima Turbo LoRA for this pass: applied to its model, and its steps, CFG, sampler and scheduler replace the pass's. Denoise and shift stay here: they decide how much of the picture is redrawn."}),
+                "turbo_pass3": ("HADES_ANIMA_TURBO", {"tooltip": "Anima Turbo LoRA for this pass: applied to its model, and its steps, CFG, sampler and scheduler replace the pass's. Denoise and shift stay here: they decide how much of the picture is redrawn."}),
             },
         }
 
@@ -917,6 +942,9 @@ class HaDeSAnimaTriplePassKSampler:
         model_pass2=None,
         model_pass3=None,
         vae=None,
+        turbo_pass1=None,
+        turbo_pass2=None,
+        turbo_pass3=None,
         **kwargs,
     ):
         if model_pass2 is None:
@@ -932,6 +960,15 @@ class HaDeSAnimaTriplePassKSampler:
                 scale_stage2, steps_stage2, cfg_stage2, sampler_stage2, scheduler_stage2, denoise_stage2, shift_stage2,
                 scale_stage3, steps_stage3, cfg_stage3, sampler_stage3, scheduler_stage3, denoise_stage3, shift_stage3,
             ) = preset
+
+        # A turbo replaces its own pass's settings only; a refining pass keeps its shift, which sets the starting noise of its denoise
+        model_s2 = model_pass2 if model_pass2 is not None else model
+        model_s3 = model_pass3 if model_pass3 is not None else model_s2
+        model, steps_stage1, cfg_stage1, sampler_stage1, scheduler_stage1 = turbo_pass(model, turbo_pass1, steps_stage1, cfg_stage1, sampler_stage1, scheduler_stage1)
+        if turbo_pass1 is not None and turbo_pass1["enabled"]:
+            shift_stage1 = turbo_pass1["flow_shift"] or shift_stage1
+        model_s2, steps_stage2, cfg_stage2, sampler_stage2, scheduler_stage2 = turbo_pass(model_s2, turbo_pass2, steps_stage2, cfg_stage2, sampler_stage2, scheduler_stage2)
+        model_s3, steps_stage3, cfg_stage3, sampler_stage3, scheduler_stage3 = turbo_pass(model_s3, turbo_pass3, steps_stage3, cfg_stage3, sampler_stage3, scheduler_stage3)
 
         # Stage 1: Base Composition & Anatomy Lock (1.0x)
         stage1_latent, _ = run_anima_ksampler_pass(
@@ -954,7 +991,6 @@ class HaDeSAnimaTriplePassKSampler:
         )
 
         # Stage 2: Structural & Aesthetic Bridge
-        model_s2 = model_pass2 if model_pass2 is not None else model
         stage2_latent, _ = run_anima_ksampler_pass(
             model=model_s2,
             seed=_pass_seed(seed, 1),
@@ -975,7 +1011,6 @@ class HaDeSAnimaTriplePassKSampler:
         )
 
         # Stage 3: Micro-Lineart & Surface Polish
-        model_s3 = model_pass3 if model_pass3 is not None else model_s2
         final_latent, _ = run_anima_ksampler_pass(
             model=model_s3,
             seed=_pass_seed(seed, 2),
@@ -1006,6 +1041,7 @@ class HaDeSAnimaTriplePassKSampler:
         info = format_info(
             info, "ksampler_triple", width=w3, height=h3, cfg=float(cfg_stage1), flow_shift=_resolve_flow_shift(model, shift_stage1),
             seed=int(seed), steps=int(steps_stage1), sampler=sampler_stage1, scheduler=scheduler_stage1, denoise=float(denoise_stage1),
+            turbos=used_turbos(turbo_pass1, turbo_pass2, turbo_pass3),
         )
         return (final_latent, stage1_latent, stage2_latent, decoded_img, info)
 

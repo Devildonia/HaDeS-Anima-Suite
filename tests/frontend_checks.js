@@ -281,6 +281,34 @@ async (mode) => {
     expectSettings("with 6 steps set on the turbo", "6", "3.50", "9.00", "euler", true);
     widgetsModule.setWidgetValue(turbo.widgets.find((w) => w.name === "enabled"), false, turbo);
     expectSettings("with the turbo off", "32", "4.50", "INHERIT", "er_sde", false);
+
+    // Dual / Triple-Pass: a turbo per pass; only the first one takes the turbo's shift
+    widgetsModule.setWidgetValue(turbo.widgets.find((w) => w.name === "enabled"), true, turbo);
+    for (const [type, suffix, count] of [["HaDeSAnimaDualPassKSampler", "pass", 2], ["HaDeSAnimaTriplePassKSampler", "stage", 3]]) {
+        const passSampler = LiteGraph.createNode(type);
+        app.graph.add(passSampler);
+        const drawnRow = (name) => {
+            const texts = [];
+            const ctx = document.createElement("canvas").getContext("2d");
+            ctx.fillText = (text) => texts.push(text);
+            passSampler.widgets.find((w) => w.name === name).draw(ctx, passSampler, 460, 0);
+            return texts;
+        };
+        const native = (name) => passSampler.widgets.find((w) => w.name === name);
+        for (let pass = 1; pass <= count; pass++) {
+            const steps = `steps_${suffix}${pass}`;
+            const shift = `shift_${suffix}${pass}`;
+            turbo.connect(0, passSampler, `turbo_pass${pass}`);
+            if (!drawnRow(`hades_slider_${steps}`).includes("6") || !native(steps).disabled) fail(`${type}: turbo_pass${pass} does not set the steps, draws ${drawnRow(`hades_slider_${steps}`)}`);
+            if (drawnRow(`hades_slider_${shift}`).includes("9.00") !== (pass === 1) || Boolean(native(shift).disabled) !== (pass === 1)) fail(`${type}: wrong shift in pass ${pass}`);
+            for (let other = 1; other <= count; other++) {
+                if (other !== pass && native(`steps_${suffix}${other}`).disabled) fail(`${type}: turbo_pass${pass} holds pass ${other} too`);
+            }
+            passSampler.disconnectInput(passSampler.inputs.findIndex((i) => i.name === `turbo_pass${pass}`));
+            if (native(steps).disabled) fail(`${type}: pass ${pass} stays held without its turbo`);
+        }
+        app.graph.remove(passSampler);
+    }
     loraOptions.recipes = savedRecipes;
 
     // Diffusion Model Loader: the shift row shows only in a workflow saved with a value of its own

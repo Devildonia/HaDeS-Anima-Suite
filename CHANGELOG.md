@@ -10,6 +10,7 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 ### Added
 - **Example workflow for Anima Awakens** (`examples/HaDeS Anima Suite - Anima Awakens Example.json`): the five nodes of the first tutorial video, with their values.
 - **Prompt weights on Anima, measured** (`tools/RESULTS.md`): 304 images, with an SDXL model beside it.
+- **Turbo inputs in Dual-Pass and Triple-Pass:** `turbo_pass1`, `turbo_pass2` and, in Triple-Pass, `turbo_pass3` take the `Anima Turbo LoRA` node, so any pass can run in few steps without loading the LoRA apart or copying its values. The Image Saver lists those LoRAs too.
 
 ### Fixed
 - **Weights inside a sentence** in Anima Prompt Studio: `A woman holds a (red umbrella:2) in the rain, under a bridge.` was cut at its commas and reordered, because any weight made the line count as a tag list. The sentence now stays as written.

@@ -162,6 +162,8 @@ def read_generation(prompt, node_id):
             continue
         if meta.get("turbo"):
             loras.setdefault(meta["turbo"], meta["turbo_strength"])
+        for name, strength in meta.get("turbos", {}).items():
+            loras.setdefault(name, strength)
         if generation is None:
             inputs = prompt[nid]["inputs"]
             generation = {

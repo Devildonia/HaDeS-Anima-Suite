@@ -397,7 +397,7 @@ No group isolates one attribute: each moves composition, structure, texture and 
 
 #### 28. `Anima Turbo LoRA`
 - **Class:** `HaDeSAnimaTurbo`
-- **Purpose:** Few-step sampling with one cable. Pick the LoRA and connect `turbo` to the `Anima KSampler`: it applies the LoRA and samples with the settings the file asks for. The KSampler shows them greyed out in place of its own; seed and denoise stay there.
+- **Purpose:** Few-step sampling with one cable. Pick the LoRA and connect `turbo` to the `Anima KSampler`: it applies the LoRA and samples with the settings the file asks for. The KSampler shows them greyed out in place of its own; seed and denoise stay there. Dual-Pass and Triple-Pass have one turbo input per pass.
 - **HaDeS turbo LoRAs:** Faithful (CFG 3.5, closest to Anima base) and DMD (CFG 1, the fastest), 8 steps each, on [Hugging Face](https://huggingface.co/DeVilDoNia/HaDeS-Anima-Turbo) and [Civitai](https://civitai.com/models/3092444/hades-anima-turbo-loras). Put them in `models/loras`.
 - **Settings:** read from the file's metadata, key `settings` (e.g. `8 steps, euler / simple, CFG 3.5, shift 9`), or from `N steps` in its name at CFG 1. Few-step Anima LoRAs with settings come first in the list. A LoRA that names none asks for `steps` and `cfg`.
 - **Inputs:** `lora_name`, `strength`, `enabled` (off: the KSampler goes back to its own settings, as with the node bypassed). Advanced: `steps`, `cfg`, `flow_shift`, `sampler_name` and `scheduler`, to override what the file asks for.
@@ -409,10 +409,11 @@ No group isolates one attribute: each moves composition, structure, texture and 
 - **Features:**
   - **Bridge between passes:** `Pixel-Space VAE Round-Trip (Lanczos 32px)`, the default, enlarges the decoded picture: connect the `vae`. The two latent methods skip the VAE but leave rough edges and blotchy skin that pass 2 redraws as they are; without a `vae` the node falls back to the latent and says so in the console.
   - **`model_pass2`:** optional different model for the refinement pass, e.g. composition with a character LoRA, detail with Anima-Aesthetic or Turbo. This is also the way to get Model 2 detail on Model 1's composition.
+  - **`turbo_pass1`, `turbo_pass2`:** an `Anima Turbo LoRA` for that pass alone, also on top of `model_pass2`. It sets the pass's steps, CFG, sampler and scheduler, with or without a preset. Pass 1 takes the LoRA's shift too; pass 2 keeps its own, because shift and denoise decide how much of the picture is redrawn. In three test scenes, the HaDeS DMD turbo in the refining passes kept the picture and its lines in about 60 % of the time; Faithful leaves more loose specks there.
 
 #### 13. `Anima Triple-Pass KSampler`
 - **Class:** `HaDeSAnimaTriplePassKSampler`
-- **Purpose:** Three passes: composition at `1.0x`, an intermediate pass at ~`1.35x` (denoise ~0.38) and a low-denoise pass at ~`1.75x`–`2.0x` (denoise ~0.20), as an alternative to one large upscale step that must trade duplicated details (high denoise) against blur (low denoise). Optional `model_pass2` / `model_pass3`.
+- **Purpose:** Three passes: composition at `1.0x`, an intermediate pass at ~`1.35x` (denoise ~0.38) and a low-denoise pass at ~`1.75x`–`2.0x` (denoise ~0.20), as an alternative to one large upscale step that must trade duplicated details (high denoise) against blur (low denoise). Optional `model_pass2` / `model_pass3`, and a turbo LoRA per pass (`turbo_pass1`, `turbo_pass2`, `turbo_pass3`) as in Dual-Pass.
 - **Real noise depends on the shift:** a partial denoise is cut from the shifted schedule, so the same denoise starts at more noise with a higher shift. Denoise 0.48 at shift 3.5 on `beta` already starts at ~0.76 sigma and repaints the background. The defaults and the `Background-Safe` preset (pixel-space bridge, `euler` + `anima_beta57`, shift 3.0) keep Stage 2 at ~0.48 and Stage 3 at ~0.17; lower `denoise_stage2` toward 0.30 if a finetune still changes the background.
 
 <img src="https://raw.githubusercontent.com/Devildonia/HaDeS-Anima-Suite/main/docs/images/triple_pass.webp" alt="Anima Triple-Pass KSampler with the Background-Safe preset" width="494">

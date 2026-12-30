@@ -196,9 +196,9 @@ const syncTurboInputs = () => {
 // Muting or bypassing the turbo node calls no hook of its own, only ComfyUI's "the workflow changed"
 api.addEventListener("graphChanged", syncTurboInputs);
 
-// What the KSampler's turbo input imposes, or null when it is free, off, muted or bypassed
-function readTurboInput(node) {
-    const slot = node.inputs?.findIndex((i) => i.name === "turbo") ?? -1;
+// What a KSampler's turbo input imposes, or null when it is free, off, muted or bypassed
+function readTurboInput(node, inputName = "turbo") {
+    const slot = node.inputs?.findIndex((i) => i.name === inputName) ?? -1;
     if (slot < 0 || node.inputs[slot].link == null) return null;
     let source = node.getInputNode(slot);
     while (source?.type === "Reroute") source = source.getInputNode(0);
@@ -208,6 +208,36 @@ function readTurboInput(node) {
     const settings = turboSettings(source);
     return settings.active && source.mode !== 2 && source.mode !== 4 ? settings : null;
 }
+
+// ComfyUI's own widgets, for the vanilla view: greyed out while a turbo input replaces them
+function bindTurboSync(node, sync) {
+    node._hadesSyncTurbo = () => {
+        sync();
+        node.setDirtyCanvas(true, true);
+    };
+    for (const event of ["onConnectionsChange", "onAfterGraphConfigured"]) {
+        const original = node[event];
+        node[event] = function () {
+            original?.apply(this, arguments);
+            this._hadesSyncTurbo();
+        };
+    }
+}
+
+// Dual / Triple-Pass: one turbo input per pass. Only the first pass takes the turbo's shift.
+function bindPassTurbos(node, passes) {
+    const turbos = passes.map((_, i) => () => readTurboInput(node, `turbo_pass${i + 1}`));
+    bindTurboSync(node, () => {
+        passes.forEach(({ settings, shift }, i) => {
+            const t = turbos[i]();
+            for (const w of settings) w.disabled = t !== null;
+            if (shift) shift.disabled = Boolean(t?.shift);
+        });
+    });
+    return turbos;
+}
+
+const shownNumber = (value, digits) => (typeof value === "number" ? value.toFixed(digits) : value);
 
 export function setupAnimaTurboUI(node) {
     applyNodeFrameStyle(node);
@@ -508,20 +538,11 @@ export function setupAnimaKSamplerUI(node) {
     };
     sanitizeSinglePassValues();
 
-    // ComfyUI's own widgets, for the vanilla view: greyed out while the turbo input replaces them
-    node._hadesSyncTurbo = () => {
+    bindTurboSync(node, () => {
         const t = turbo();
         for (const w of [wProfile, wSteps, wCfg, wSampler, wSched]) w.disabled = t !== null;
         wShift.disabled = Boolean(t?.shift);
-        node.setDirtyCanvas(true, true);
-    };
-    for (const event of ["onConnectionsChange", "onAfterGraphConfigured"]) {
-        const original = node[event];
-        node[event] = function () {
-            original?.apply(this, arguments);
-            this._hadesSyncTurbo();
-        };
-    }
+    });
 
     finalizeHadesNode(node, 440);
 }
@@ -608,6 +629,10 @@ export function setupAnimaDualPassKSamplerUI(node) {
         wSteps2, wCfg2, wSamp2, wSched2, wDen2, wShift2,
     ];
     [wPreset, ...ordered].forEach(hideBackingWidget);
+    const [turbo1, turbo2] = bindPassTurbos(node, [
+        { settings: [wSteps1, wCfg1, wSamp1, wSched1], shift: wShift1 },
+        { settings: [wSteps2, wCfg2, wSamp2, wSched2] },
+    ]);
 
     const applyPreset = bindPresetSync(node, wPreset, DUAL_PROFILES, ordered);
 
@@ -618,10 +643,10 @@ export function setupAnimaDualPassKSamplerUI(node) {
             customHeight: 52,
             tooltip: `<strong>Dual-Pass Pipeline Monitor</strong><br>Telemetry showing Pass 1 steps/CFG, 16ch bridge scale factor, and Pass 2 steps/denoise/shift.`,
             drawCustomHUD(ctx, rect) {
-                const s1 = Number(wSteps1?.value ?? 30);
-                const c1 = Number(wCfg1?.value ?? 4.5);
+                const s1 = turbo1()?.steps ?? Number(wSteps1?.value ?? 30);
+                const c1 = shownNumber(turbo1()?.cfg ?? Number(wCfg1?.value ?? 4.5), 1);
                 const scale = Number(wScale?.value ?? 1.5);
-                const s2 = Number(wSteps2?.value ?? 16);
+                const s2 = turbo2()?.steps ?? Number(wSteps2?.value ?? 16);
                 const c2 = Number(wCfg2?.value ?? 4.0);
                 const d2 = Number(wDen2?.value ?? 0.42);
                 const sh2 = Number(wShift2?.value ?? 3.6);
@@ -654,9 +679,9 @@ export function setupAnimaDualPassKSamplerUI(node) {
                 ctx.textBaseline = "middle";
                 ctx.fillStyle = HADES_THEME.textPrimary;
 
-                let p1Text = `PASS 1: 1.0x (${s1}s | CFG ${c1.toFixed(1)})`;
+                let p1Text = `PASS 1: 1.0x (${s1}s | CFG ${c1})`;
                 if (ctx.measureText(p1Text).width > boxW - 4) {
-                    p1Text = `P1: ${s1}s · C${c1.toFixed(1)}`;
+                    p1Text = `P1: ${s1}s · C${c1}`;
                 }
                 if (ctx.measureText(p1Text).width > boxW - 4) {
                     p1Text = `P1 (${s1}s)`;
@@ -755,6 +780,7 @@ export function setupAnimaDualPassKSamplerUI(node) {
     // Pass 1 Controls
     const samp1Widget = node.addCustomWidget(
         createStyledComboWidget(node, wSamp1, {
+            override: () => turbo1()?.sampler,
             tag: "PASS 1", label: "Sampler",
             tagColor: HADES_THEME.blue,
             tooltip: `<strong>Pass 1 Sampler</strong><br>Sampling algorithm for initial composition (er_sde recommended for Anima).`,
@@ -762,6 +788,7 @@ export function setupAnimaDualPassKSamplerUI(node) {
     );
     const sched1Widget = node.addCustomWidget(
         createStyledComboWidget(node, wSched1, {
+            override: () => turbo1()?.scheduler,
             tag: "PASS 1", label: "Scheduler",
             tagColor: HADES_THEME.blue,
             tooltip: `<strong>Pass 1 Scheduler</strong><br>Noise schedule curve for Pass 1 (normal or beta).`,
@@ -769,6 +796,7 @@ export function setupAnimaDualPassKSamplerUI(node) {
     );
     const steps1Widget = node.addCustomWidget(
         createSpectralSliderWidget(node, wSteps1, {
+            override: () => turbo1()?.steps,
             tag: "PASS 1", label: "Pass 1 Steps",
             color: HADES_THEME.blue, min: 1, max: 200, visMin: 4, visMax: 50, step: 1, defaultVal: 30, isInt: true,
             tooltip: `<strong>Pass 1 Steps</strong><br>Number of denoising iterations for the base composition pass (28–32 steps).`,
@@ -776,6 +804,7 @@ export function setupAnimaDualPassKSamplerUI(node) {
     );
     const cfg1Widget = node.addCustomWidget(
         createSpectralSliderWidget(node, wCfg1, {
+            override: () => turbo1()?.cfg,
             tag: "PASS 1", label: "Pass 1 CFG",
             color: HADES_THEME.blue, min: 1.0, max: 20.0, visMin: 1.0, visMax: 8.0, step: 0.1, defaultVal: 4.5,
             tooltip: `<strong>Pass 1 CFG Scale</strong><br>Classifier-Free Guidance scale for prompt adherence in Pass 1 (4.0–5.0 recommended).`,
@@ -790,6 +819,7 @@ export function setupAnimaDualPassKSamplerUI(node) {
     );
     const shift1Widget = node.addCustomWidget(
         createSpectralSliderWidget(node, wShift1, {
+            override: () => turbo1()?.shift,
             tag: "PASS 1", label: "Pass 1 Flow Shift",
             color: HADES_THEME.blue, min: 0.0, max: 10.0, visMin: 0.0, visMax: 10.0, step: 0.05, defaultVal: 0.0, zeroLabel: "INHERIT",
             tooltip: `<strong>Pass 1 Flow Shift</strong><br>Time-step warping parameter for Anima's Rectified Flow (multiplier=1.0). 0 = inherit the model's shift (Model Loader / ModelSampling).`,
@@ -815,6 +845,7 @@ export function setupAnimaDualPassKSamplerUI(node) {
     // Pass 2 Controls
     const samp2Widget = node.addCustomWidget(
         createStyledComboWidget(node, wSamp2, {
+            override: () => turbo2()?.sampler,
             tag: "PASS 2", label: "Sampler",
             tagColor: HADES_THEME.emerald,
             tooltip: `<strong>Pass 2 Refiner Sampler</strong><br>Sampling algorithm for the high-resolution refinement pass.`,
@@ -822,6 +853,7 @@ export function setupAnimaDualPassKSamplerUI(node) {
     );
     const sched2Widget = node.addCustomWidget(
         createStyledComboWidget(node, wSched2, {
+            override: () => turbo2()?.scheduler,
             tag: "PASS 2", label: "Scheduler",
             tagColor: HADES_THEME.emerald,
             tooltip: `<strong>Pass 2 Refiner Scheduler</strong><br>Noise schedule for Pass 2. anima_beta57 puts more steps at low noise; from full noise it converges slower than stock beta (tools/ABLATION_RESULTS.md).`,
@@ -829,6 +861,7 @@ export function setupAnimaDualPassKSamplerUI(node) {
     );
     const steps2Widget = node.addCustomWidget(
         createSpectralSliderWidget(node, wSteps2, {
+            override: () => turbo2()?.steps,
             tag: "PASS 2", label: "Pass 2 Refiner Steps",
             color: HADES_THEME.emerald, min: 1, max: 200, visMin: 4, visMax: 40, step: 1, defaultVal: 16, isInt: true,
             tooltip: `<strong>Pass 2 Refiner Steps</strong><br>Number of denoising steps in the refinement pass (12–18 steps typical).`,
@@ -836,6 +869,7 @@ export function setupAnimaDualPassKSamplerUI(node) {
     );
     const cfg2Widget = node.addCustomWidget(
         createSpectralSliderWidget(node, wCfg2, {
+            override: () => turbo2()?.cfg,
             tag: "PASS 2", label: "Pass 2 Refiner CFG",
             color: HADES_THEME.emerald, min: 1.0, max: 20.0, visMin: 1.0, visMax: 8.0, step: 0.1, defaultVal: 4.0,
             tooltip: `<strong>Pass 2 Refiner CFG</strong><br>Guidance scale during refinement (lower than Pass 1 to prevent contrast burns).`,
@@ -1023,6 +1057,11 @@ export function setupAnimaTriplePassKSamplerUI(node) {
         wScale3, wSteps3, wCfg3, wSamp3, wSched3, wDen3, wShift3,
     ];
     [wPreset, ...ordered].forEach(hideBackingWidget);
+    const [turbo1, turbo2, turbo3] = bindPassTurbos(node, [
+        { settings: [wSteps1, wCfg1, wSamp1, wSched1], shift: wShift1 },
+        { settings: [wSteps2, wCfg2, wSamp2, wSched2] },
+        { settings: [wSteps3, wCfg3, wSamp3, wSched3] },
+    ]);
 
     const applyPreset = bindPresetSync(node, wPreset, TRIPLE_PROFILES, ordered);
 
@@ -1038,9 +1077,9 @@ export function setupAnimaTriplePassKSamplerUI(node) {
                 const d1 = Number(wDen1?.value ?? 1.0);
                 const d2 = Number(wDen2?.value ?? 0.38);
                 const d3 = Number(wDen3?.value ?? 0.2);
-                const s1 = Number(wSteps1?.value ?? 28);
-                const s2 = Number(wSteps2?.value ?? 16);
-                const s3 = Number(wSteps3?.value ?? 12);
+                const s1 = turbo1()?.steps ?? Number(wSteps1?.value ?? 28);
+                const s2 = turbo2()?.steps ?? Number(wSteps2?.value ?? 16);
+                const s3 = turbo3()?.steps ?? Number(wSteps3?.value ?? 12);
 
                 const padX = 6;
                 const gap = 4;
@@ -1146,6 +1185,7 @@ export function setupAnimaTriplePassKSamplerUI(node) {
     // Stage 1
     const samp1Widget = node.addCustomWidget(
         createStyledComboWidget(node, wSamp1, {
+            override: () => turbo1()?.sampler,
             tag: "STAGE 1", label: "Sampler",
             tagColor: HADES_THEME.blue,
             tooltip: `<strong>Stage 1 Draft Sampler</strong><br>Sampling algorithm for draft layout and character pose lock.`,
@@ -1153,6 +1193,7 @@ export function setupAnimaTriplePassKSamplerUI(node) {
     );
     const sched1Widget = node.addCustomWidget(
         createStyledComboWidget(node, wSched1, {
+            override: () => turbo1()?.scheduler,
             tag: "STAGE 1", label: "Scheduler",
             tagColor: HADES_THEME.blue,
             tooltip: `<strong>Stage 1 Draft Scheduler</strong><br>Noise schedule for initial base stage (normal standard).`,
@@ -1160,6 +1201,7 @@ export function setupAnimaTriplePassKSamplerUI(node) {
     );
     const steps1Widget = node.addCustomWidget(
         createSpectralSliderWidget(node, wSteps1, {
+            override: () => turbo1()?.steps,
             tag: "STAGE 1", label: "Stage 1 Draft Steps",
             color: HADES_THEME.blue, min: 1, max: 200, visMin: 4, visMax: 50, step: 1, defaultVal: 28, isInt: true,
             tooltip: `<strong>Stage 1 Draft Steps</strong><br>Denoising iterations for base composition (24–32 steps).`,
@@ -1167,6 +1209,7 @@ export function setupAnimaTriplePassKSamplerUI(node) {
     );
     const cfg1Widget = node.addCustomWidget(
         createSpectralSliderWidget(node, wCfg1, {
+            override: () => turbo1()?.cfg,
             tag: "STAGE 1", label: "Stage 1 CFG",
             color: HADES_THEME.blue, min: 1.0, max: 20.0, visMin: 1.0, visMax: 8.0, step: 0.1, defaultVal: 4.5,
             tooltip: `<strong>Stage 1 CFG Scale</strong><br>Prompt guidance for the draft stage (4.0–4.8).`,
@@ -1181,6 +1224,7 @@ export function setupAnimaTriplePassKSamplerUI(node) {
     );
     const shift1Widget = node.addCustomWidget(
         createSpectralSliderWidget(node, wShift1, {
+            override: () => turbo1()?.shift,
             tag: "STAGE 1", label: "Stage 1 Flow Shift",
             color: HADES_THEME.blue, min: 0.0, max: 10.0, visMin: 0.0, visMax: 10.0, step: 0.05, defaultVal: 0.0, zeroLabel: "INHERIT",
             tooltip: `<strong>Stage 1 Flow Shift</strong><br>Rectified Flow shift for base resolution. 0 = inherit the model's shift (Model Loader / ModelSampling).`,
@@ -1197,6 +1241,7 @@ export function setupAnimaTriplePassKSamplerUI(node) {
     );
     const samp2Widget = node.addCustomWidget(
         createStyledComboWidget(node, wSamp2, {
+            override: () => turbo2()?.sampler,
             tag: "STAGE 2", label: "Sampler",
             tagColor: HADES_THEME.cyan,
             tooltip: `<strong>Stage 2 Bridge Sampler</strong><br>Sampler for structural refinement and color harmony.`,
@@ -1204,6 +1249,7 @@ export function setupAnimaTriplePassKSamplerUI(node) {
     );
     const sched2Widget = node.addCustomWidget(
         createStyledComboWidget(node, wSched2, {
+            override: () => turbo2()?.scheduler,
             tag: "STAGE 2", label: "Scheduler",
             tagColor: HADES_THEME.cyan,
             tooltip: `<strong>Stage 2 Bridge Scheduler</strong><br>Scheduler for intermediate bridge pass. anima_beta57 starts a partial denoise at lower real noise than beta or normal.`,
@@ -1211,6 +1257,7 @@ export function setupAnimaTriplePassKSamplerUI(node) {
     );
     const steps2Widget = node.addCustomWidget(
         createSpectralSliderWidget(node, wSteps2, {
+            override: () => turbo2()?.steps,
             tag: "STAGE 2", label: "Stage 2 Bridge Steps",
             color: HADES_THEME.cyan, min: 1, max: 200, visMin: 4, visMax: 40, step: 1, defaultVal: 16, isInt: true,
             tooltip: `<strong>Stage 2 Bridge Steps</strong><br>Iterations for the intermediate structural bridge (14–18 steps).`,
@@ -1218,6 +1265,7 @@ export function setupAnimaTriplePassKSamplerUI(node) {
     );
     const cfg2Widget = node.addCustomWidget(
         createSpectralSliderWidget(node, wCfg2, {
+            override: () => turbo2()?.cfg,
             tag: "STAGE 2", label: "Stage 2 Bridge CFG",
             color: HADES_THEME.cyan, min: 1.0, max: 20.0, visMin: 1.0, visMax: 8.0, step: 0.1, defaultVal: 4.0,
             tooltip: `<strong>Stage 2 Bridge CFG</strong><br>Guidance scale during intermediate stage.`,
@@ -1248,6 +1296,7 @@ export function setupAnimaTriplePassKSamplerUI(node) {
     );
     const samp3Widget = node.addCustomWidget(
         createStyledComboWidget(node, wSamp3, {
+            override: () => turbo3()?.sampler,
             tag: "STAGE 3", label: "Sampler",
             tagColor: HADES_THEME.purple,
             tooltip: `<strong>Stage 3 Polish Sampler</strong><br>Fast high-frequency sampler for final polish (euler or er_sde).`,
@@ -1255,6 +1304,7 @@ export function setupAnimaTriplePassKSamplerUI(node) {
     );
     const sched3Widget = node.addCustomWidget(
         createStyledComboWidget(node, wSched3, {
+            override: () => turbo3()?.scheduler,
             tag: "STAGE 3", label: "Scheduler",
             tagColor: HADES_THEME.purple,
             tooltip: `<strong>Stage 3 Polish Scheduler</strong><br>Noise schedule for Stage 3. anima_beta57 puts more steps at low noise; from full noise it converges slower than stock beta (tools/ABLATION_RESULTS.md).`,
@@ -1262,6 +1312,7 @@ export function setupAnimaTriplePassKSamplerUI(node) {
     );
     const steps3Widget = node.addCustomWidget(
         createSpectralSliderWidget(node, wSteps3, {
+            override: () => turbo3()?.steps,
             tag: "STAGE 3", label: "Stage 3 Polish Steps",
             color: HADES_THEME.purple, min: 1, max: 200, visMin: 4, visMax: 30, step: 1, defaultVal: 12, isInt: true,
             tooltip: `<strong>Stage 3 Polish Steps</strong><br>Final micro-lineart and texture polish steps (10–14 steps).`,
@@ -1269,6 +1320,7 @@ export function setupAnimaTriplePassKSamplerUI(node) {
     );
     const cfg3Widget = node.addCustomWidget(
         createSpectralSliderWidget(node, wCfg3, {
+            override: () => turbo3()?.cfg,
             tag: "STAGE 3", label: "Stage 3 Polish CFG",
             color: HADES_THEME.purple, min: 1.0, max: 20.0, visMin: 1.0, visMax: 8.0, step: 0.1, defaultVal: 3.2,
             tooltip: `<strong>Stage 3 Polish CFG</strong><br>Final polish guidance scale (3.0–3.5 to avoid over-saturation).`,

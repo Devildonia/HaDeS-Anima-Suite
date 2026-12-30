@@ -2546,7 +2546,7 @@ def test_38_turbo_lora():
             return f.read(struct.unpack("<Q", f.read(8))[0])
 
     owners = [(folder_paths, "get_filename_list"), (folder_paths, "get_full_path"), (ks.comfy.utils, "safetensors_header"),
-              (ks, "load_anima_lora_patches"), (ks, "run_anima_ksampler_pass")]
+              (ks, "load_anima_lora_patches"), (ks, "run_anima_ksampler_pass"), (ks, "upscale_anima_latent_32px")]
     originals = [(owner, name, getattr(owner, name, None)) for owner, name in owners]
     with tempfile.TemporaryDirectory() as tmp:
         for name, (keys, settings) in files.items():
@@ -2594,6 +2594,29 @@ def test_38_turbo_lora():
             for off in (None, {**turbo, "enabled": False}):
                 used, meta, model = sample(off)
                 assert used["steps"] == 35 and used["model"] is model and meta["turbo"] == "", "without a turbo the KSampler's profile rules"
+
+            # Dual / Triple-Pass: each turbo changes its own pass; a refining pass keeps its denoise and shift, and never inherits pass 1's LoRA
+            ks.upscale_anima_latent_32px = lambda latent, *args, **kwargs: (latent, (512, 512), (768, 768))
+            model, latent = DummyModelPatcher({"diffusion_model.w": torch.zeros(2, 2)}), {"samples": torch.zeros(1, 16, 8, 8)}
+            safe = next(k for k in hades.HaDeSAnimaTriplePassKSampler.TRIPLE_PRESETS if k.startswith("Background-Safe"))
+
+            def passes(node, method, preset_name, **turbos):
+                inputs = node.INPUT_TYPES()["required"]
+                values = {k: v[1]["default"] for k, v in inputs.items() if len(v) > 1 and "default" in v[1]}
+                info = getattr(node(), method)(**{**values, "model": model, "positive": [], "negative": [], "latent_image": latent, **preset_name}, **turbos)[-1]
+                used, ran[:] = list(ran), []
+                return [(u["steps"], u["cfg"], u["sampler_name"], u["denoise"], u["flow_shift"], u["model"] is not model) for u in used], hades.parse_info_meta(info)["turbos"]
+
+            dual, triple = (hades.HaDeSAnimaDualPassKSampler, "sample_dual_pass", {}), (hades.HaDeSAnimaTriplePassKSampler, "sample_triple_pass", {"triple_preset": safe})
+            plain = [(30, 4.5, "er_sde", 1.0, 0.0, False), (16, 4.0, "er_sde", 0.42, 3.6, False)]
+            assert passes(*dual) == (plain, {}) and passes(*dual, turbo_pass2={**turbo, "enabled": False}) == (plain, {})
+            assert passes(*dual, turbo_pass1=turbo) == ([(8, 3.5, "euler", 1.0, 9.0, True), plain[1]], {"my_turbo.safetensors": 1.0})
+            assert passes(*dual, turbo_pass2=turbo)[0] == [plain[0], (8, 3.5, "euler", 0.42, 3.6, True)]
+            stages = [(28, 4.5, "er_sde", 1.0, 0.0, False), (16, 4.0, "euler", 0.38, 3.0, False), (12, 3.2, "euler", 0.20, 3.0, False)]
+            assert passes(*triple)[0] == stages
+            assert passes(*triple, turbo_pass2=turbo)[0] == [stages[0], (8, 3.5, "euler", 0.38, 3.0, True), stages[2]]
+            assert passes(*triple, turbo_pass3=turbo)[0] == [*stages[:2], (8, 3.5, "euler", 0.20, 3.0, True)]
+
             ks.load_anima_lora_patches = lambda *args, **kwargs: ({}, "")
             try:
                 sample(turbo)
@@ -2606,7 +2629,7 @@ def test_38_turbo_lora():
                     delattr(owner, name)
                 else:
                     setattr(owner, name, value)
-    print("[OK] Test 38: Anima Turbo LoRA reads each file's settings, and the KSampler uses them unless it is off")
+    print("[OK] Test 38: Anima Turbo LoRA reads each file's settings, and the KSampler and each Dual / Triple-Pass pass use them unless it is off")
 
 
 def test_37_all_in_one_saver():
@@ -3015,6 +3038,12 @@ def test_39_image_saver():
                          f'Lora hashes: "style: {sha["style"]}, turbo: {sha["turbo"]}"', f'"lora:style": "{sha["style"]}"'):
                 assert part in text, (part, text)
             assert "off" not in text and "Denoising" not in text
+
+            # Dual / Triple-Pass name the turbo of every pass
+            values = {"width": 832, "height": 1216, "steps": 30, "cfg": 4.5, "flow_shift": 3.0, "sampler": "er_sde", "scheduler": "normal", "seed": 7, "denoise": 1.0}
+            saver._RECORDS[saver.node_signature(prompt, "5", {})] = [None, None, hades.format_info("x", "ksampler_dual", **values, turbos={"turbo.safetensors": 0.9})]
+            assert saver.read_generation(prompt, "9")["loras"] == {"style.safetensors": 0.8, "turbo.safetensors": 0.9}
+            sampled("5", prompt)
 
             # What each switch leaves out, and a workflow changed since the run is not answered with old settings
             save(image[:1], "plain", False, False, True, prompt=prompt, extra_pnginfo=workflow, unique_id="9")
