@@ -188,6 +188,16 @@ export function setupPromptInterpreterUI(node) {
         this.setDirtyCanvas(true, true);
     };
     finalizeHadesNode(node, 440);
+
+    // Nodes saved before image_use hold the prompt, which is last, in its place
+    const origConfigure = node.configure;
+    node.configure = function (info) {
+        const values = info.widgets_values;
+        if (values?.length && !wImageUse.options.values.includes(values[9])) {
+            info = { ...info, widgets_values: [...values.slice(0, 9), wImageUse.options.values[0], values[values.length - 1]] };
+        }
+        return origConfigure.call(this, info);
+    };
 }
 
 export function setupPromptPreviewUI(node) {

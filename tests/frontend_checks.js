@@ -459,6 +459,17 @@ async (mode) => {
         if (cfg.value !== clicked) fail("a right click changes a row's value");
     }
 
+    // A 9B Interpreter saved before image_use keeps its prompt, and so does a new one
+    const savedWriter = LiteGraph.createNode("HaDeSAnimaPromptInterpreter").serialize();
+    delete savedWriter.widgets_values_named;
+    for (const [use, values] of [["change it", []], ["use its style", ["use its style"]]]) {
+        const writer = LiteGraph.createNode("HaDeSAnimaPromptInterpreter");
+        app.graph.add(writer);
+        writer.configure({ ...savedWriter, id: writer.id, widgets_values: [...savedWriter.widgets_values.slice(0, 9), ...values, "my prompt"] });
+        const got = ["image_use", "prompt", "negative_from_anima"].map((name) => writer.widgets.find((w) => w.name === name).value);
+        if (got.join() !== `${use},my prompt,true`) fail(`9B Interpreter loads saved values as '${got}'`);
+    }
+
     const imageSaver = LiteGraph.createNode("HaDeSAnimaImageSaver");
     app.graph.add(imageSaver);
     const saverBanner = () => {
