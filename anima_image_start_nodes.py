@@ -1,6 +1,7 @@
 """Anima Image Start: a picture ready for image to image and for the 9B Interpreter, at a size Anima draws well."""
 import json
 import os
+import re
 
 import torch
 from PIL import Image
@@ -11,7 +12,7 @@ import nodes
 from comfy_execution.graph import ExecutionBlocker
 
 from .anima_image_saver_nodes import is_link, read_text
-from .anima_pipeline_nodes import HaDeSAnimaLatentPipelineGuard, check_anima_vae
+from .anima_pipeline_nodes import HaDeSAnimaLatentPipelineGuard, _split_tags_preserving_parens, check_anima_vae
 
 AUTO_SIZE = "Auto (shape of the image)"
 SIZES = {
@@ -22,6 +23,16 @@ SIZES = {
     "1792x1344 (4:3 Landscape - 2.41 MP)": (1792, 1344),
 }
 CROP, WHOLE = "crop the edges", "keep it whole"
+
+
+# Praise only: anime screencap, cinematic lighting or safe say something about the picture
+QUALITY_TAG = re.compile(
+    r"^\(*(?:score[_ ]\d+(?:[_ ]up)?|masterpiece|(?:best|amazing|great|high|good|normal) quality|(?:incredibly )?absurdres|highres|(?:very )?aesthetic|"
+    r"(?:best|perfect) anatomy|(?:very|finely|highly|extremely|insanely|incredibly|ultra)[ -]detailed|[48]k)(?::[\d.]+)?\)*$", re.I)
+
+
+def drop_quality(prompt):
+    return "\n".join(", ".join(tag for tag in _split_tags_preserving_parens(line) if not QUALITY_TAG.match(tag)) for line in prompt.split("\n")).strip()
 
 
 def auto_size(width, height, megapixels):
@@ -93,7 +104,7 @@ class HaDeSAnimaImageStart:
         else:
             check_anima_vae(vae)
             latent = nodes.VAEEncode().encode(vae, picture)[0]
-        prompt = read_prompt(folder_paths.get_annotated_filepath(image))
+        prompt = drop_quality(read_prompt(folder_paths.get_annotated_filepath(image)))
         return {"ui": {"sizes": [[width, height, w, h, bool(prompt)]]}, "result": (picture, latent, w, h, prompt)}
 
     @classmethod

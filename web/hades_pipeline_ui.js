@@ -136,7 +136,7 @@ export function setupPromptInterpreterUI(node) {
     const hasAdapter = () => wAdapter.value !== "off";
     // As in Python: caption thinks about a request of up to 60 words, detailed about a longer one
     const thinks = () => {
-        if (isInputLinked(node, "prompt") || isInputLinked(node, "image")) return true;
+        if (["prompt", "image", "original"].some((name) => isInputLinked(node, name))) return true;
         const words = String(wPrompt.value).split(",").filter((part) => !part.trim().startsWith("@")).join(" ").split(/\s+/).filter(Boolean);
         return (wMode.value === "caption") === (words.length <= 60);
     };

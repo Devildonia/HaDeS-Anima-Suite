@@ -3202,6 +3202,8 @@ def test_45_image_start():
                      "2": {"class_type": "CLIPTextEncode", "inputs": {"text": "a red fox"}}, "3": {"class_type": "CLIPTextEncode", "inputs": {"text": "blurry"}}}
             path = save(prompt=json.dumps(graph))
             assert mod.read_prompt(path) == "a red fox"
+            assert mod.drop_quality("masterpiece, (best quality:1.2), score_9, highly detailed, 1boy, anime screencap, (red, blue:1.1)") == "1boy, anime screencap, (red, blue:1.1)"
+            assert mod.drop_quality("A masterpiece hangs on a wall, highly detailed frame.") == "A masterpiece hangs on a wall, highly detailed frame."
 
             class Load:
                 def load_image(self, image):
@@ -3360,6 +3362,16 @@ def test_43_prompt_interpreter():
             assert len(seen) == 2 and seen[1].shape == (1, 64, 64, 3), "a small picture stays as it is"
             node.interpret("a red hat", "caption", thinking=0, image_use="use its style", **photo)
             assert seen[2] is not None and seen[3] is None, "the new scene is written without seeing the picture"
+            # With the prompt of the picture: its artists and brackets stay, the words already fixed do not come twice
+            whole = {**photo, "original": 'Best_Quality, 1boy, @wlop, no humans, (red hat:1.2), a "SALE" sign'}
+            node.writer.asked.clear()
+            text = node.interpret("a blue hat", "caption", thinking=0, **whole)["result"][0]
+            assert text == "best quality, @wlop, a blue hat", text
+            assert 'Prompt: 1boy, no humans, (red hat:1.2), a "TEXT1" sign' in node.writer.asked[0], node.writer.asked[0]
+            assert node.interpret("", "caption", thinking=0, **whole)["result"][0] == 'best quality, @wlop, 1boy, no humans, (red hat:1.2), a "SALE" sign'
+            assert len(node.writer.asked) == 1, "without a request the prompt stays as it is"
+            node.interpret("a blue hat", "caption", thinking=0, image_use="use its style", **whole)
+            assert not any("no humans" in x for x in node.writer.asked[1:]), "a style takes nothing from the prompt"
             node.writer_name = "blind.safetensors"
             try:
                 node.interpret("a red hat", "caption", thinking=0, **{**photo, "writer": "blind.safetensors"})

@@ -95,6 +95,18 @@ Rules:
 - At most 90 words, in plain sentences. Answer only with the description.
 
 Request: """
+EDIT = """Below is the prompt a picture was painted from, and a change someone asks for. Write the prompt again with the change made, for a painter who knows nothing about the request and paints every thing he reads.
+Rules:
+- Copy the prompt word by word, in the same order and with the same commas, underscores, brackets and numbers. Touch only what the request asks for.
+- A new thing goes in a few plain English words, next to whoever has it, with its colour and where it is.
+- If the request changes or removes a thing, delete every word about the old one. Never write that it is absent.
+- Keep the names of characters, series and people exactly as they are.
+- Never speak of the prompt, the picture, the change or the request.
+Answer only with the new prompt.
+
+Prompt: {original}
+
+Request: """
 # Asked for the style and the new scene at once, it dressed the new people with the clothes of the picture
 STYLE = """Look only at how this picture is made. Describe its style for a painter who will use it for something else, in plain English.
 - Begin with the technique, as one names it at a glance: "A watercolor painting", "A flat cartoon with bold ink outlines", "Anime cel shading", "A dark oil painting", "A pencil sketch".
@@ -151,6 +163,10 @@ def split_request(prompt):
     return artists, ", ".join(rest)
 
 
+def tag_name(tag):
+    return tag.strip().lower().replace("_", " ")
+
+
 def count_pieces(text):
     return sum(len(batch) for batch in T5XXLTokenizer().tokenize_with_weights(text))
 
@@ -173,16 +189,17 @@ def _ask(clip, text, length, seed=0, sample=False, thinking=0, image=None):
     return " ".join(answer.split("</think>")[-1].split())
 
 
-def interpret(clip, request, mode, thinking, seed, image=None):
+def interpret(clip, request, mode, thinking, seed, image=None, original=""):
     # The words of a sign are set aside: read as part of the request, "NO ENTRY" became "ENTRY"
-    signs = re.findall(r'"([^"]+)"', request)
+    signs = re.findall(r'"([^"]+)"', f"{original}\n{request}")
     for i, sign in enumerate(signs):
-        request = request.replace(f'"{sign}"', f'"TEXT{i + 1}"')
+        original, request = (x.replace(f'"{sign}"', f'"TEXT{i + 1}"') for x in (original, request))
     words = len(request.split())
-    if image is not None:
-        text = _ask(clip, CHANGE + request, 200, thinking=thinking, image=image)
+    if image is not None or original:
+        ask, length = (EDIT.replace("{original}", original), count_pieces(original) + 100) if original else (CHANGE, 200)
+        text = _ask(clip, ask + request, length, thinking=thinking, image=image)
         if SPILLED.search(text):
-            text = _ask(clip, CHANGE + request, 200, image=image)
+            text = _ask(clip, ask + request, length, image=image)
     else:
         text = _ask(clip, CLEAN + request, words * 3) if words > SHORT_REQUEST else ""
     if mode == "detailed":
@@ -196,7 +213,7 @@ def interpret(clip, request, mode, thinking, seed, image=None):
         text = _ask(clip, INTERPRET + request, 160, thinking=thinking)
         if SPILLED.search(text):
             text = _ask(clip, INTERPRET + request, 160)
-    text = tidy(text.strip())
+    text = text.strip() if original else tidy(text.strip())
     for i, sign in enumerate(signs):
         text = re.sub(rf'"?\bTEXT{i + 1}\b"?', lambda m: f'"{sign}"', text)
     return text
@@ -279,6 +296,7 @@ class HaDeSAnimaPromptInterpreter:
                 "clip": ("CLIP", {"tooltip": "Anima's own text encoder. Only for the clip output."}),
                 "model": ("MODEL", {"tooltip": "The Anima model. Only to mix the 9B's reading with the 0.6B's."}),
                 "image": ("IMAGE", {"tooltip": "A picture for the 9B to look at. It needs a writer with vision, such as qwen3.5_9b_anima_vision."}),
+                "original": ("STRING", {"forceInput": True, "tooltip": "The prompt a picture was made with, such as the prompt output of Anima Image Start. The 9B copies it and makes only the change you ask for. Not used with use its style."}),
                 "image_use": (IMAGE_USES, {"tooltip": "change it: describes the picture with the change you ask for. Without a request, it describes the picture as it is. use its style: describes your request in the style of the picture."}),
             },
         }
@@ -289,7 +307,7 @@ class HaDeSAnimaPromptInterpreter:
     CATEGORY = "HaDeS/Anima Pipeline"
     DESCRIPTION = "Qwen3.5-9B turns your request, in any language, into a clear description for Anima. Connect text to the prompt."
 
-    def interpret(self, prompt, mode, fixed_words, writer, seed, thinking, adapter, adapter_amount, negative_from_anima, clip=None, model=None, image=None, image_use="change it"):
+    def interpret(self, prompt, mode, fixed_words, writer, seed, thinking, adapter, adapter_amount, negative_from_anima, clip=None, model=None, image=None, original="", image_use="change it"):
         reads = adapter != NO_ADAPTER and adapter_amount > 0
         if reads and clip is None:
             raise ValueError("Anima 9B Interpreter: the adapter needs Anima's text encoder on the clip input.")
@@ -311,9 +329,9 @@ class HaDeSAnimaPromptInterpreter:
                 image = comfy.utils.common_upscale(image.movedim(-1, 1), round(width * scale), round(height * scale), "area", "disabled").movedim(1, -1)
             seen = (hashlib.sha256(image.cpu().numpy().tobytes()).digest(), image_use)
         # The same settings give the same text: tiny differences in the 9B's numbers between runs can change a word, and the rest after it
-        asked = (prompt, mode, fixed_words, thinking, seed if mode == "detailed" else 0, seen)
+        asked = (prompt, mode, fixed_words, thinking, seed if mode == "detailed" else 0, seen, original)
         if asked not in self.written:
-            self.written[asked] = self.write(prompt, mode, fixed_words, thinking, seed, image, image_use)
+            self.written[asked] = self.write(prompt, mode, fixed_words, thinking, seed, image, image_use, original)
         text = self.written[asked]
         if reads:
             clip = NineBClip(self.reader(adapter), adapter_amount, clip, model, negative_from_anima)
@@ -321,18 +339,24 @@ class HaDeSAnimaPromptInterpreter:
             clip = ExecutionBlocker("Anima 9B Interpreter: the clip output needs the clip input connected.")
         return {"ui": {"written": [text], "pieces": [count_pieces(text)]}, "result": (text, clip)}
 
-    def write(self, prompt, mode, fixed_words, thinking, seed, image, image_use):
+    def write(self, prompt, mode, fixed_words, thinking, seed, image, image_use, original):
         artists, request = split_request(prompt)
         style = ""
-        if image is not None and image_use == "change it":
-            request = request or "the same picture"
-        elif image is not None:
+        if image is not None and image_use != "change it":
+            original = ""
             style, image = _ask(self.writer, STYLE, 90, image=image), None
+        if original:
+            fixed = {tag_name(x) for x in fixed_words.split(",")}
+            own_artists, original = split_request(original)
+            artists = list(dict.fromkeys(own_artists + artists))
+            original = ", ".join(x for x in original.split(", ") if tag_name(x) not in fixed)
+        elif image is not None:
+            request = request or "the same picture"
 
         def join(mode):
-            text = interpret(self.writer, request, mode, thinking, seed, image) if request else ""
+            text = interpret(self.writer, request, mode, thinking, seed, image, original) if request else ""
             if not text or REFUSED.match(text):
-                text = request
+                text = original or request
             text = f"{style} {text}"
             return ", ".join(x.strip().strip(",") for x in (fixed_words, *artists, text) if x.strip())
 
