@@ -454,6 +454,9 @@ async (mode) => {
         cfgRow.mouse({ type: "pointerdown", target: el }, [el.width - 22, 14], sampler);
         cfgRow.mouse({ type: "pointerup", target: el }, [el.width - 22, 14], sampler);
         if (cfg.value <= before) fail(`a click on + does nothing on a ${el.width} px row while another canvas shows it too`);
+        const clicked = cfg.value;
+        cfgRow.mouse({ type: "pointerdown", button: 2, target: el }, [el.width - 22, 14], sampler);
+        if (cfg.value !== clicked) fail("a right click changes a row's value");
     }
 
     const imageSaver = LiteGraph.createNode("HaDeSAnimaImageSaver");

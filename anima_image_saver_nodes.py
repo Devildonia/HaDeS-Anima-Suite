@@ -92,7 +92,8 @@ def same_side(name, inputs, slot):
 
 def read_text(prompt, link, records):
     """The prompt text behind a conditioning or text link: what the Prompt Studio wrote, or the text typed in another node."""
-    for node_id, slot in walk_up(prompt, link, follow=same_side):
+    # A clip cable carries no text, and may come from the node that wrote it; "original" is what was typed before it
+    for node_id, slot in walk_up(prompt, link, follow=lambda name, inputs, slot: name not in ("clip", "original") and same_side(name, inputs, slot)):
         node = prompt[node_id]
         if node["class_type"] == "ConditioningZeroOut":
             return ""

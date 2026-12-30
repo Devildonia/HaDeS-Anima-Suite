@@ -44,6 +44,8 @@ _AESTHETIC_SLOP_TAGS = {
     "masterpiece", "best quality", "ultra-detailed", "ultra detailed", "8k", "4k",
     "extremely detailed", "insanely detailed", "trending on artstation"
 }
+# (blue coat:1.4) inside a phrase; a ratio or an hour such as (3:4) is not a weight
+_WEIGHT_IN_PHRASE_RE = re.compile(r"(?<!\\)\([^()]*(?:[^\W\d]\s*:[+-]?\d+(?:\.\d+)?|\d\s*:[+-]?\d+\.\d+)\)")
 _WEIGHTED_TAG_RE = re.compile(r"^\((.+):([+-]?\d+(?:\.\d+)?)\)$")
 
 # Canonical Bucket Classifier Sets
@@ -258,7 +260,8 @@ def _clean_single_anima_tag(raw_tag, booru_sanitizer=True, strip_aesthetic_slop=
 
     weight_suffix = ""
     m = _WEIGHTED_TAG_RE.match(tag)
-    if m:
+    first = _WEIGHT_IN_PHRASE_RE.match(tag)
+    if m and not (first and first.end() < len(tag)):  # not '(silver hair:1.2) and (blue eyes:1.3)'
         inner = m.group(1).strip()
         weight_suffix = f":{m.group(2)}"
     else:
@@ -303,7 +306,7 @@ def _clean_single_anima_tag(raw_tag, booru_sanitizer=True, strip_aesthetic_slop=
         return None, 1
 
     if booru_sanitizer and ("(" in inner or ")" in inner):
-        inner = _UNESCAPED_PAREN_RE.sub(r"\\\1", inner)
+        inner = re.sub(f"{_WEIGHT_IN_PHRASE_RE.pattern}|{_UNESCAPED_PAREN_RE.pattern}", lambda p: p[0] if len(p[0]) > 1 else "\\" + p[0], inner)
 
     if weight_suffix:
         return f"({inner}{weight_suffix})", 0

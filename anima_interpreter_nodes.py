@@ -15,6 +15,8 @@ from comfy_execution.graph import ExecutionBlocker
 
 _CATALOG_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web", "data")
 NO_ADAPTER = "off"
+NO_WRITER = "no qwen3.5_9b file in models/text_encoders"
+IS_WRITER = re.compile(r"qwen.?3\.5.?9b", re.I)
 # Up to this many words a request is an idea to interpret; a longer one is already a description, and is copied
 SHORT_REQUEST = 60
 
@@ -93,8 +95,14 @@ EMPTY = re.compile(r"^(\w+ (objects?|items?|things?|figures?|animals?|characters
 SPILLED = re.compile(r"\bwait,|\brule \d|constraint|\bthe request\b", re.I)
 
 
+# ", no hat" and "and no hat or gloves", up to where the sentence goes on: "a woman with dark hair and no jewelry stands near the window"
+DENIED = re.compile(
+    r"(?:,| and| or) no (?!longer\b)[\w'’-]+(?: (?!or\b)[\w'’-]+){0,3}?(?: or [\w'’-]+)*"
+    r"(?=\s*[,.;:!?]|$| (?:and|who|that|which|while|as|with|in|on|at|near|by|under|over|behind|beside|from|to|of|is|are|has|have|holds?|wears?|stands?|sits?|walks?|runs?|looks?|leans?|lies|waits?|watch(?:es)?|smiles?|kneels?|\w+ing)\b)", re.I)
+
+
 def tidy(plan):
-    kept = [re.sub(r"(,| and| or) no [^,.]*", "", x) for x in re.split(r"(?<=[.!?]) +", plan) if not EMPTY.match(x)]
+    kept = [DENIED.sub("", x) for x in re.split(r"(?<=[.!?]) +", plan) if not EMPTY.match(x)]
     return " ".join(kept) or plan
 
 
@@ -189,6 +197,9 @@ class NineBClip:
         self.read, self.amount, self.clip, self.model = read, amount, clip, model
         self.negative_clip = clip if negative_from_anima else self
 
+    def __getattr__(self, name):
+        raise AttributeError(f"Anima 9B Interpreter: with an adapter, its clip output only encodes prompts (a node asked it for '{name}'). Connect LoRA loaders and mergers before it, on its clip input.")
+
     def tokenize(self, text, **kwargs):
         return {**self.clip.tokenize(text, **kwargs), "text": text}
 
@@ -221,13 +232,13 @@ class HaDeSAnimaPromptInterpreter:
     def INPUT_TYPES(s):
         files = folder_paths.get_filename_list("text_encoders")
         adapters = [f for f in files if "9b_adapter" in f.lower()]
-        writers = sorted((f for f in files if f not in adapters), key=lambda f: "qwen3.5_9b" not in f.lower())
+        writers = [f for f in files if IS_WRITER.search(f) and f not in adapters] or [NO_WRITER]
         return {
             "required": {
                 "prompt": ("STRING", {"multiline": True, "default": "a pirate without an eyepatch or a beard, two parrots on his shoulder", "tooltip": "Say it your way, in any language. Artists with @ go through untouched."}),
                 "mode": (["caption", "detailed"], {"tooltip": "caption: what you ask for, said clearly, with only the details that make it easy to recognize. detailed: keeps what you ask for and adds pose, setting, light and textures, within the length Anima reads well."}),
                 "fixed_words": ("STRING", {"default": "masterpiece, best quality, score_7, safe", "tooltip": "Quality tags and LoRA trigger words. They go first, exactly as written."}),
-                "writer": (writers, {"tooltip": "Qwen3.5-9B, the text encoder of MOSS-Image."}),
+                "writer": (writers, {"tooltip": "Qwen3.5-9B, the text encoder of MOSS-Image. A file with qwen3.5_9b in its name, in models/text_encoders."}),
                 "seed": ("INT", {"default": 0, "min": 0, "max": 0xFFFFFFFFFFFFFFFF, "control_after_generate": "fixed", "tooltip": "Another seed, other details for the same request. Only for detailed."}),
                 "thinking": ("INT", {"advanced": True, "default": 500, "min": 0, "max": 2000, "step": 50, "tooltip": "How many tokens the 9B may think before it writes; 0 writes at once. More takes longer and does not make the text longer. Used in caption up to 60 words and in detailed above 60."}),
                 "adapter": ([NO_ADAPTER] + adapters, {"advanced": True, "tooltip": "Experimental. off: the 9B only writes and Anima reads the text with its own encoder. A file with 9b_adapter in its name, in models/text_encoders: the clip output reads the prompt with the 9B."}),

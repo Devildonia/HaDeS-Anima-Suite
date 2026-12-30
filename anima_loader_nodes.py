@@ -358,6 +358,10 @@ class HaDeSAnimaModelLoader:
                 for k in sd.keys()
             )
             if has_diffusers_keys:
+                # The metadata names the quantized layers with the keys of the file, so it is applied before they are renamed
+                if "_quantization_metadata" in (metadata or {}):
+                    sd, _ = comfy.utils.convert_old_quants(sd, "", metadata=metadata)
+                    metadata = {k: v for k, v in metadata.items() if k != "_quantization_metadata"}
                 sd, remapped_count = remap_anima_diffusers_model_sd(sd)
 
         injected_count = 0

@@ -207,6 +207,8 @@ function wrapVueWidgetDraw(widget) {
         draw.call(this, measureCtx, node, ...args);
     };
     if (mouse) widget.mouse = function (event, pos, node) {
+        // Nodes 2.0 also sends the right click, which opens the node's menu
+        if (event.button === 2) return false;
         this._useCanvas(event.target, node);
         return mouse.call(this, event, pos, node);
     };
@@ -1490,11 +1492,6 @@ export function createSpectralSliderWidget(node, backingWidget, config = {}) {
                 if (my < z.rowY || my > z.rowY + z.h) return false;
                 if ((override?.() ?? null) !== null) return true;
 
-                if (event.button === 2) {
-                    setWidgetValue(backingWidget, defaultVal, n);
-                    return true;
-                }
-
                 if (mx >= z.dec.x && mx <= z.dec.x + z.dec.w) {
                     const next = clampNum(Number(backingWidget.value) - step, min, max, isInt ? 0 : decimals);
                     setWidgetValue(backingWidget, next, n);
@@ -1982,10 +1979,6 @@ export function createSlotRowWidget(node, slotIndex, wOn, wLora, wStrength, wEna
                 }
 
                 if (mx >= zones.strCenter.x && mx <= zones.strCenter.x + zones.strCenter.w) {
-                    if (event.button === 2) {
-                        if (wStrength) setWidgetValue(wStrength, 1.0, n);
-                        return true;
-                    }
                     this._dragStartX = mx;
                     this._dragStartVal = clampNum(wStrength?.value ?? 1.0, -10.0, 10.0, 2);
                     this._didDrag = false;

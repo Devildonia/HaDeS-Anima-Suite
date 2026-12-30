@@ -1381,6 +1381,21 @@ def test_14_anima_model_loader_diffusers_and_external_adapter():
     assert "llm_adapter.blocks.0.self_attn.o_proj.weight" in merged_sd
     assert "llm_adapter.embed.weight" in merged_sd
     assert hades.HaDeSAnimaModelLoader.RETURN_NAMES == ("model", "info")
+
+    # Quantized layers are named in the metadata with the keys of the file: they follow the rename
+    if hasattr(comfy.utils, "convert_old_quants"):
+        import json
+        meta = {"_quantization_metadata": json.dumps({"layers": {"model.diffusion_model.blocks.0.self_attn.q_proj": {"format": "int8_tensorwise"}}}), "title": "x"}
+        got = {}
+        old = comfy.sd.load_diffusion_model_state_dict
+        comfy.sd.load_diffusion_model_state_dict = lambda sd, model_options, metadata: got.update(sd=sd, metadata=metadata)
+        try:
+            hades.HaDeSAnimaModelLoader().build({"model.diffusion_model.blocks.0.self_attn.q_proj.weight": torch.ones(2, 2)}, meta, "x", "x", "default", True)
+        except RuntimeError:
+            pass
+        finally:
+            comfy.sd.load_diffusion_model_state_dict = old
+        assert set(got["sd"]) == {"blocks.0.self_attn.q_proj.weight", "blocks.0.self_attn.q_proj.comfy_quant"} and got["metadata"] == {"title": "x"}, got
     print("[OK] Test 14: HaDeSAnimaModelLoader (24-rule Diffusers checkpoint remap & external llm_adapter injection) verified")
 
 
@@ -1951,6 +1966,14 @@ def test_23_anima_model_saver():
         with safe_open(out_path3, framework="pt") as f:
             assert f.get_tensor("blocks.0.cross_attn.q_proj.weight").dtype == torch.float8_e4m3fn
             assert not any(k.endswith(".scale") for k in f.keys())
+            stored = f.get_tensor("blocks.0.cross_attn.q_proj.weight")
+        # and a model that is already fp8 is saved again as it is
+        fp8_model = DummyModelPatcher({"diffusion_model.blocks.0.cross_attn.q_proj.weight": stored})
+        fp8_model.model_state_dict_for_saving = lambda *a: {"blocks.0.cross_attn.q_proj.weight": stored}
+        _, path, _ = _exec_saver(model=fp8_model, filename_prefix=f"{test_prefix_base}_c4", precision="fp8_e4m3fn (ComfyUI Native FP8)")
+        created_files.append(path)
+        with safe_open(path, framework="pt") as f:
+            assert torch.equal(f.get_tensor("blocks.0.cross_attn.q_proj.weight").float(), stored.float())
 
         # Case 5: Strip LLM Adapter
         prefix_5 = f"{test_prefix_base}_c5"
@@ -2289,6 +2312,16 @@ def test_30_audit_regressions():
             raise AssertionError("quantized weights must raise")
         except ValueError as e:
             assert "quantized" in str(e)
+    # also when only the model that gives the structure is quantized
+    q, f = DummyModelPatcher(sd_q), DummyModelPatcher(sd_f)
+    clip = lambda patcher: types.SimpleNamespace(patcher=patcher, clone=lambda: clip(patcher))
+    for call in (lambda: hades.HaDeSAnimaMultiModelMerger().merge_models(f, f, "TIES", 0.5, 1.0, 0, 1.0, 1.0, base_model=q),
+                 lambda: hades.HaDeSAnimaCLIPBlockMerger().merge_clips(clip(q), clip(f), 0.5, 0.5, 0.5, 0.5, 0.5, 0.5)):
+        try:
+            call()
+            raise AssertionError("a quantized anchor must raise")
+        except ValueError as e:
+            assert "quantized" in str(e), e
 
     # 2. Picker seed defaults to fixed (randomize re-ran the whole downstream graph every queue); listed artists are never redrawn
     seed_opts = hades.anima_pipeline_nodes.HaDeSAnimaArtistCharacterPicker.INPUT_TYPES()["required"]["seed"][1]
@@ -2926,6 +2959,9 @@ def test_42_audit_minor_fixes():
     fmt = lambda text, **tags: pipe.format_anima_prompt_text(text, "Anima Base 2B (Keep Quality Tags)", "Standard Anime / Illustration", **tags)[0]
     assert fmt("1girl, (silver_hair), ((red eyes)), (hat, scarf), saber (fate)") == r"1girl, (silver hair), ((red eyes)), (hat, scarf), saber \(fate\)"
     assert fmt("1girl, (masterpiece)") == "(masterpiece), 1girl"
+    # Weights inside a phrase stay weights; names, hours and ratios are still escaped
+    assert fmt("1girl, wearing a (blue_coat:1.4), (silver hair:1.2) and (blue eyes:1.3)") == "1girl, wearing a (blue coat:1.4), (silver hair:1.2) and (blue eyes:1.3)"
+    assert fmt("1girl, saber (fate) (red armor:1.2), clock (3:45)") == r"1girl, saber \(fate\) (red armor:1.2), clock \(3:45\)"
     assert fmt("1girl", artist_tag="(@a_b, c:1.2), (@d), e") == "1girl, (@a b:1.2), (@c:1.2), (@d), @e"
     assert pipe._emphasis_inner("(a) and (b)") is None and pipe._emphasis_inner(r"\(a\)") is None
 
@@ -3160,6 +3196,10 @@ def test_44_prompt_preview():
     images = hades.anima_image_saver_nodes
     prompt["10"] = node("CLIPTextEncode", text=["7", 0])
     assert images.read_text(prompt, ["10", 0], {"7": ["a red cat", None]}.get) == "a red cat"
+    prompt["17"] = node("HaDeSAnimaPromptPreview", original=["6", 0], text=["7", 0])
+    for inputs in (dict(text=["7", 0], clip=["7", 1]), dict(clip=["7", 1], text=["7", 0]), dict(clip=["7", 1], text=["17", 0])):
+        prompt["18"] = node("CLIPTextEncode", **inputs)
+        assert images.read_text(prompt, ["18", 0], {"7": ["a red cat", None]}.get) == "a red cat", inputs
     prompt["16"] = node("CLIPTextEncode", text=["11", 2])
     assert images.read_text(prompt, ["16", 0], {"11": [None, "best quality", "first board"]}.get) == "first board"
 
@@ -3201,7 +3241,20 @@ def test_43_prompt_interpreter():
     assert len(node.writer.asked) == asked + 2, "thinking, then writing"
     node.interpret("a gate. Wait, I need to check the constraint", "caption", thinking=100, **args)
     assert len(node.writer.asked) == asked + 5, "thinking that spills into the answer is written again without it"
-    assert mod.tidy("A wizard reads a book. He wears no hat.") == "A wizard reads a book."
+    for written, kept in (("A wizard reads a book. He wears no hat.", "A wizard reads a book."),
+                          ("A woman with dark hair and no jewelry stands near the window.", "A woman with dark hair stands near the window."),
+                          ("A man in a coat, no hat or gloves, waits.", "A man in a coat, waits."),
+                          ("A street with cars and no people or animals.", "A street with cars."),
+                          ("A dog sits and no longer barks.", "A dog sits and no longer barks.")):
+        assert mod.tidy(written) == kept, mod.tidy(written)
+    fp = mod.folder_paths
+    old_list, fp.get_filename_list = fp.get_filename_list, lambda folder: ["qwen_3_06b_base.safetensors", "sub/Qwen3.5-9B_x.safetensors", "a_9b_adapter.safetensors"]
+    try:
+        assert mod.HaDeSAnimaPromptInterpreter.INPUT_TYPES()["required"]["writer"][0] == ["sub/Qwen3.5-9B_x.safetensors"]
+        fp.get_filename_list = lambda folder: ["qwen_3_06b_base.safetensors"]
+        assert mod.HaDeSAnimaPromptInterpreter.INPUT_TYPES()["required"]["writer"][0] == [mod.NO_WRITER]
+    finally:
+        fp.get_filename_list = old_list
     try:
         node.interpret("a gate", "caption", thinking=0, **{**args, "adapter": "x_9b_adapter.safetensors"})
         raise AssertionError("an adapter without clip must fail")
@@ -3222,6 +3275,11 @@ def test_43_prompt_interpreter():
     reader = lambda text: read.append(text) or torch.ones(1, 512, 1024)
     studio = lambda clip, negative: pipe.HaDeSAnimaPromptStudio().process_prompt(
         "Anima Base 2B (Keep Quality Tags)", "Raw Pass-Through", True, 1.0, "", "", "a gate", negative, clip=clip)[:2]
+    try:
+        mod.NineBClip(reader, 1.0, own, None, True).clone()
+        raise AssertionError("a LoRA loader must say where to connect it")
+    except AttributeError as e:
+        assert "Connect LoRA loaders" in str(e), e
     positive, negative = studio(mod.NineBClip(reader, 1.0, own, None, True), "blurry")
     assert positive[0][0].shape == (1, 512, 1024) and negative == ["own", "blurry"] and len(read) == 1, (negative, read)
     _, negative = studio(mod.NineBClip(reader, 1.0, own, None, False), "blurry")

@@ -1086,13 +1086,13 @@ class HaDeSAnimaMultiModelMerger:
         merged = 0
         adapter_kept = 0
         for k, w0 in sd0.items():
-            if k.endswith(".scale_weight") or not (w0.is_floating_point() or w0.dtype in _FP8_DTYPES):
-                continue
             ks = [align_block_key(k, n_dit, n) for n in depths]
             if any(ki not in sd for ki, sd in zip(ks, sds)):
                 continue
             ws = [sd[ki] for ki, sd in zip(ks, sds)]
             require_unquantized(k, w0, *ws)
+            if k.endswith(".scale_weight") or not (w0.is_floating_point() or w0.dtype in _FP8_DTYPES):
+                continue
             for w in ws:
                 if w.shape != w0.shape:
                     raise ValueError(f"HaDeS Multi-Model Merger: shape mismatch on '{k}': {tuple(w0.shape)} vs {tuple(w.shape)} (different Anima topologies?).")
@@ -2287,9 +2287,9 @@ class HaDeSAnimaCLIPBlockMerger:
             base_w2 = base_sd2[k]
             if base_w1.shape != base_w2.shape:
                 raise ValueError(f"HaDeS CLIP Merger: Shape mismatch on key '{k}': {tuple(base_w1.shape)} vs {tuple(base_w2.shape)}.")
+            require_unquantized(k, base_w1, base_w2)
             if not (base_w1.is_floating_point() or base_w1.dtype in _FP8_DTYPES):
                 continue
-            require_unquantized(k, base_w2)
 
             compatible_keys += 1
             target_ratio = base_ratio
@@ -2574,7 +2574,7 @@ class HaDeSAnimaModelSaver:
         def to_precision(k, tensor):
             if is_fp8 and is_linear(k, tensor):
                 limit = torch.finfo(torch.float8_e4m3fn).max  # above it the cast writes NaN
-                return tensor.clamp(-limit, limit).to(torch.float8_e4m3fn)
+                return tensor.float().clamp(-limit, limit).to(torch.float8_e4m3fn)  # clamp does not take fp8 tensors
             return tensor.to(store_dtype)
 
         sd = {}

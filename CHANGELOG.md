@@ -19,7 +19,11 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 - **Anima Prompt Studio:** with a Prompt Board linked, a text that has its own cable now keeps it. Before, the Board replaced it.
 
 ### Fixed
-- **Weights inside a sentence** in Anima Prompt Studio: `A woman holds a (red umbrella:2) in the rain, under a bridge.` was cut at its commas and reordered, because any weight made the line count as a tag list. The sentence now stays as written.
+- **Weights inside a sentence** in Anima Prompt Studio: `A woman holds a (red umbrella:2) in the rain, under a bridge.` was cut at its commas and reordered, because any weight made the line count as a tag list. The sentence now stays as written. A weight inside a tag, such as `wearing a (blue coat:1.4)`, is no longer escaped and works.
+- **Right click in Nodes 2.0** opened the menu and also pressed the row under it: a switch changed, a slider went back to its default. Now it only opens the menu.
+- **Quantized models with `model.diffusion_model.` or Diffusers key names** in the Diffusion Model Loader lost the list of their quantized layers.
+- **Anima Model Saver** stopped with an error when saving in fp8 a model loaded in fp8.
+- **Multi-Model Merger and CLIP Merger** refuse a quantized base model or first text encoder. Before, its layers were left out of the merge without a warning.
 - **Dirty lines after the upscale in Dual-Pass and Triple-Pass:** the latent bridge left bitten edges and blotchy skin, whatever the sampler, scheduler or denoise of the next pass. The pixel-space bridge is now the Dual-Pass default and the one every upscaling preset uses, in both nodes and in the Dual-Pass example. Connect the `vae`: without it the node still falls back to the latent, now with a warning. Workflows in `Manual` keep the bridge they were saved with.
 - **Repainted backgrounds and loose specks in three Triple-Pass presets** (`Progressive Staircase`, `Progressive 2x Master`, `Concept -> Aesthetic Bridge`): Stage 2 now uses the values of `Background-Safe` (`euler` + `anima_beta57`, denoise 0.38, shift 3.0).
 
