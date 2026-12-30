@@ -185,6 +185,7 @@ function turboSettings(turboNode) {
         steps: value("steps") || recipe?.steps || "auto",
         cfg: value("cfg") || recipe?.cfg || "auto",
         shift: value("flow_shift") || (recipe ? recipe.shift : "auto"),
+        ownShift: value("flow_shift") || null,
         sampler: pick("sampler_name"),
         scheduler: pick("scheduler"),
     };
@@ -224,14 +225,14 @@ function bindTurboSync(node, sync) {
     }
 }
 
-// Dual / Triple-Pass: one turbo input per pass. Only the first pass takes the turbo's shift.
+// Dual / Triple-Pass: one turbo input per pass. A refining pass takes the turbo's shift only when it is set by hand.
 function bindPassTurbos(node, passes) {
     const turbos = passes.map((_, i) => () => readTurboInput(node, `turbo_pass${i + 1}`));
     bindTurboSync(node, () => {
         passes.forEach(({ settings, shift }, i) => {
             const t = turbos[i]();
             for (const w of settings) w.disabled = t !== null;
-            if (shift) shift.disabled = Boolean(t?.shift);
+            if (shift) shift.disabled = Boolean(i === 0 ? t?.shift : t?.ownShift);
         });
     });
     return turbos;
@@ -246,7 +247,15 @@ export function setupAnimaTurboUI(node) {
     const backing = [wLora, wStrength, wEnabled, wSteps, wCfg, wShift, wSampler, wSched];
     backing.forEach(hideBackingWidget);
     const TAG_W = 66;
-    const settings = () => turboSettings(node);
+    // Connected to refining passes only: at 0 the shift is the KSampler's, not the file's
+    const isRefining = () => {
+        const targets = (node.outputs?.[0]?.links ?? []).map((id) => node.graph.getLink(id));
+        return targets.length > 0 && targets.every((link) => /^turbo_pass[23]$/.test(node.graph.getNodeById(link?.target_id)?.inputs?.[link.target_slot]?.name));
+    };
+    const settings = () => {
+        const s = turboSettings(node);
+        return isRefining() ? { ...s, shift: s.ownShift } : s;
+    };
 
     node.addCustomWidget(
         createSpectralBannerWidget(node, {
@@ -280,8 +289,8 @@ export function setupAnimaTurboUI(node) {
     const slider = (widget, tag, key, config) =>
         createSpectralSliderWidget(node, widget, { tag, tagWidth: TAG_W, label: "", min: 0, visMin: 0, defaultVal: 0, zeroLabel: fromFile(key), zeroValue: fileNumber(key), ...config });
     const advanced = [
-        slider(wSteps, "STEPS", "steps", { max: 50, visMax: 20, step: 1, isInt: true }),
-        slider(wCfg, "CFG", "cfg", { max: 20, visMax: 8, step: 0.1 }),
+        slider(wSteps, "STEPS", "steps", { max: 50, visMax: 50, step: 1, isInt: true }),
+        slider(wCfg, "CFG", "cfg", { max: 20, visMax: 20, step: 0.1 }),
         slider(wShift, "SHIFT", "shift", { max: 10, visMax: 10, step: 0.05 }),
         createStyledComboWidget(node, wSampler, { tag: "SAMPLER", tagWidth: TAG_W }),
         createStyledComboWidget(node, wSched, { tag: "SCHED", tagWidth: TAG_W }),
@@ -632,7 +641,7 @@ export function setupAnimaDualPassKSamplerUI(node) {
     [wPreset, ...ordered].forEach(hideBackingWidget);
     const [turbo1, turbo2] = bindPassTurbos(node, [
         { settings: [wSteps1, wCfg1, wSamp1, wSched1], shift: wShift1 },
-        { settings: [wSteps2, wCfg2, wSamp2, wSched2] },
+        { settings: [wSteps2, wCfg2, wSamp2, wSched2], shift: wShift2 },
     ]);
 
     const applyPreset = bindPresetSync(node, wPreset, DUAL_PROFILES, ordered);
@@ -650,7 +659,7 @@ export function setupAnimaDualPassKSamplerUI(node) {
                 const s2 = turbo2()?.steps ?? Number(wSteps2?.value ?? 16);
                 const c2 = Number(wCfg2?.value ?? 4.0);
                 const d2 = Number(wDen2?.value ?? 0.42);
-                const sh2 = Number(wShift2?.value ?? 3.6);
+                const sh2 = turbo2()?.ownShift ?? Number(wShift2?.value ?? 3.6);
 
                 const padX = 6;
                 const boxY = rect.y + 3;
@@ -885,6 +894,7 @@ export function setupAnimaDualPassKSamplerUI(node) {
     );
     const shift2Widget = node.addCustomWidget(
         createSpectralSliderWidget(node, wShift2, {
+            override: () => turbo2()?.ownShift,
             tag: "PASS 2", label: "Pass 2 High-Res Flow Shift",
             color: HADES_THEME.emerald, min: 0.0, max: 10.0, visMin: 0.0, visMax: 10.0, step: 0.05, defaultVal: 3.6, zeroLabel: "INHERIT",
             tooltip: `<strong>Pass 2 High-Res Flow Shift</strong><br>Rectified Flow time-step shift for high-resolution refinement (3.5–4.0 focuses compute on fine details).`,
@@ -1060,8 +1070,8 @@ export function setupAnimaTriplePassKSamplerUI(node) {
     [wPreset, ...ordered].forEach(hideBackingWidget);
     const [turbo1, turbo2, turbo3] = bindPassTurbos(node, [
         { settings: [wSteps1, wCfg1, wSamp1, wSched1], shift: wShift1 },
-        { settings: [wSteps2, wCfg2, wSamp2, wSched2] },
-        { settings: [wSteps3, wCfg3, wSamp3, wSched3] },
+        { settings: [wSteps2, wCfg2, wSamp2, wSched2], shift: wShift2 },
+        { settings: [wSteps3, wCfg3, wSamp3, wSched3], shift: wShift3 },
     ]);
 
     const applyPreset = bindPresetSync(node, wPreset, TRIPLE_PROFILES, ordered);
@@ -1281,6 +1291,7 @@ export function setupAnimaTriplePassKSamplerUI(node) {
     );
     const shift2Widget = node.addCustomWidget(
         createSpectralSliderWidget(node, wShift2, {
+            override: () => turbo2()?.ownShift,
             tag: "STAGE 2", label: "Stage 2 Flow Shift",
             color: HADES_THEME.cyan, min: 0.0, max: 10.0, visMin: 0.0, visMax: 10.0, step: 0.05, defaultVal: 3.0, zeroLabel: "INHERIT",
             tooltip: `<strong>Stage 2 Flow Shift</strong><br>Rectified Flow shift for intermediate resolution. Higher shift raises the real starting noise of a partial denoise; 3.0 keeps the composition.`,
@@ -1336,6 +1347,7 @@ export function setupAnimaTriplePassKSamplerUI(node) {
     );
     const shift3Widget = node.addCustomWidget(
         createSpectralSliderWidget(node, wShift3, {
+            override: () => turbo3()?.ownShift,
             tag: "STAGE 3", label: "Stage 3 Flow Shift",
             color: HADES_THEME.purple, min: 0.0, max: 10.0, visMin: 0.0, visMax: 10.0, step: 0.05, defaultVal: 3.0, zeroLabel: "INHERIT",
             tooltip: `<strong>Stage 3 Flow Shift</strong><br>Flow shift for the final polish. Higher shift raises the real starting noise; 3.0 keeps the polish gentle.`,

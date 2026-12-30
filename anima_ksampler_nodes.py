@@ -448,7 +448,7 @@ class HaDeSAnimaTurbo:
                 "enabled": ("BOOLEAN", {"default": True, "tooltip": "Off: the KSampler applies no LoRA and samples with its own settings."}),
                 "steps": ("INT", {"advanced": True, "default": 0, "min": 0, "max": 50, "tooltip": "0 = what the LoRA file asks for."}),
                 "cfg": ("FLOAT", {"advanced": True, "default": 0.0, "min": 0.0, "max": 20.0, "step": 0.1, "tooltip": "0 = what the LoRA file asks for. At 1 the negative prompt does nothing."}),
-                "flow_shift": ("FLOAT", {"advanced": True, "default": 0.0, "min": 0.0, "max": 10.0, "step": 0.05, "tooltip": "0 = what the LoRA file asks for, or the KSampler's when it names none."}),
+                "flow_shift": ("FLOAT", {"advanced": True, "default": 0.0, "min": 0.0, "max": 10.0, "step": 0.05, "tooltip": "0 = what the LoRA file asks for, or the KSampler's when it names none. In a refining pass, 0 = the KSampler's."}),
                 "sampler_name": ([AUTO, *ANIMA_SAMPLER_LIST], {"advanced": True, "default": AUTO}),
                 "scheduler": ([AUTO, *ANIMA_SCHEDULER_LIST], {"advanced": True, "default": AUTO}),
             },
@@ -474,7 +474,7 @@ class HaDeSAnimaTurbo:
             recipe = {"steps": steps, "cfg": cfg, "shift": None, "sampler": "euler", "scheduler": "simple", "source": "node"}
         turbo = {
             "lora": lora_name, "strength": float(strength), "enabled": enabled,
-            "steps": steps or recipe["steps"], "cfg": cfg or recipe["cfg"], "flow_shift": flow_shift or recipe["shift"] or 0.0,
+            "steps": steps or recipe["steps"], "cfg": cfg or recipe["cfg"], "flow_shift": flow_shift or recipe["shift"] or 0.0, "own_shift": flow_shift,
             "sampler": recipe["sampler"] if sampler_name == AUTO else sampler_name,
             "scheduler": recipe["scheduler"] if scheduler == AUTO else scheduler,
         }
@@ -502,6 +502,11 @@ def turbo_pass(model, turbo, steps, cfg, sampler_name, scheduler):
     if turbo is None or not turbo["enabled"]:
         return model, steps, cfg, sampler_name, scheduler
     return apply_turbo_lora(model, turbo), turbo["steps"], turbo["cfg"], turbo["sampler"], turbo["scheduler"]
+
+
+def refining_shift(turbo, shift):
+    """A refining pass keeps its shift, which sets the starting noise of its denoise, unless the turbo node has one set by hand."""
+    return turbo["own_shift"] or shift if turbo is not None and turbo["enabled"] else shift
 
 
 def used_turbos(*turbos):
@@ -700,7 +705,7 @@ class HaDeSAnimaDualPassKSampler:
                 "model_pass2": ("MODEL",),
                 "vae": ("VAE",),
                 "turbo_pass1": ("HADES_ANIMA_TURBO", {"tooltip": "Anima Turbo LoRA for the first pass: applied to its model, and its steps, CFG, sampler, scheduler and shift replace the pass's."}),
-                "turbo_pass2": ("HADES_ANIMA_TURBO", {"tooltip": "Anima Turbo LoRA for this pass: applied to its model, and its steps, CFG, sampler and scheduler replace the pass's. Denoise and shift stay here: they decide how much of the picture is redrawn."}),
+                "turbo_pass2": ("HADES_ANIMA_TURBO", {"tooltip": "Anima Turbo LoRA for this pass: applied to its model, and its steps, CFG, sampler and scheduler replace the pass's. Denoise stays here, and shift too unless it is set on the turbo node: they decide how much of the picture is redrawn."}),
             },
         }
 
@@ -754,6 +759,7 @@ class HaDeSAnimaDualPassKSampler:
         if turbo_pass1 is not None and turbo_pass1["enabled"]:
             shift_pass1 = turbo_pass1["flow_shift"] or shift_pass1
         model_p2, steps_pass2, cfg_pass2, sampler_pass2, scheduler_pass2 = turbo_pass(model_p2, turbo_pass2, steps_pass2, cfg_pass2, sampler_pass2, scheduler_pass2)
+        shift_pass2 = refining_shift(turbo_pass2, shift_pass2)
 
         # Pass 1: Base Composition
         pass1_latent, _ = run_anima_ksampler_pass(
@@ -900,8 +906,8 @@ class HaDeSAnimaTriplePassKSampler:
                 "model_pass3": ("MODEL",),
                 "vae": ("VAE",),
                 "turbo_pass1": ("HADES_ANIMA_TURBO", {"tooltip": "Anima Turbo LoRA for the first pass: applied to its model, and its steps, CFG, sampler, scheduler and shift replace the pass's."}),
-                "turbo_pass2": ("HADES_ANIMA_TURBO", {"tooltip": "Anima Turbo LoRA for this pass: applied to its model, and its steps, CFG, sampler and scheduler replace the pass's. Denoise and shift stay here: they decide how much of the picture is redrawn."}),
-                "turbo_pass3": ("HADES_ANIMA_TURBO", {"tooltip": "Anima Turbo LoRA for this pass: applied to its model, and its steps, CFG, sampler and scheduler replace the pass's. Denoise and shift stay here: they decide how much of the picture is redrawn."}),
+                "turbo_pass2": ("HADES_ANIMA_TURBO", {"tooltip": "Anima Turbo LoRA for this pass: applied to its model, and its steps, CFG, sampler and scheduler replace the pass's. Denoise stays here, and shift too unless it is set on the turbo node: they decide how much of the picture is redrawn."}),
+                "turbo_pass3": ("HADES_ANIMA_TURBO", {"tooltip": "Anima Turbo LoRA for this pass: applied to its model, and its steps, CFG, sampler and scheduler replace the pass's. Denoise stays here, and shift too unless it is set on the turbo node: they decide how much of the picture is redrawn."}),
             },
         }
 
@@ -969,6 +975,7 @@ class HaDeSAnimaTriplePassKSampler:
             shift_stage1 = turbo_pass1["flow_shift"] or shift_stage1
         model_s2, steps_stage2, cfg_stage2, sampler_stage2, scheduler_stage2 = turbo_pass(model_s2, turbo_pass2, steps_stage2, cfg_stage2, sampler_stage2, scheduler_stage2)
         model_s3, steps_stage3, cfg_stage3, sampler_stage3, scheduler_stage3 = turbo_pass(model_s3, turbo_pass3, steps_stage3, cfg_stage3, sampler_stage3, scheduler_stage3)
+        shift_stage2, shift_stage3 = refining_shift(turbo_pass2, shift_stage2), refining_shift(turbo_pass3, shift_stage3)
 
         # Stage 1: Base Composition & Anatomy Lock (1.0x)
         stage1_latent, _ = run_anima_ksampler_pass(

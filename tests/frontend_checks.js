@@ -293,6 +293,18 @@ async (mode) => {
     expectSettings("alone", "32", "4.50", "INHERIT", "er_sde", false);
     turbo.connect(0, turboSampler, "turbo");
     expectSettings("with a turbo", "8", "3.50", "9.00", "euler", true);
+    // The bars end where the values do
+    for (const [row, max] of [["steps", 50], ["cfg", 20], ["flow_shift", 10]]) {
+        const slider = turbo.widgets.find((w) => w.name === `hades_slider_${row}`);
+        const backing = turbo.widgets.find((w) => w.name === row);
+        turbo.showAdvanced = true;
+        slider.draw(document.createElement("canvas").getContext("2d"), turbo, 420, 0);
+        const { rail, rowY } = slider._zones;
+        slider.mouse({ type: "pointerdown" }, [rail.x + rail.w, rowY + 5], turbo);
+        slider.mouse({ type: "pointerup" }, [rail.x + rail.w, rowY + 5], turbo);
+        if (backing.value !== max) fail(`Turbo LoRA: the ${row} bar ends at ${backing.value}, not ${max}`);
+        widgetsModule.setWidgetValue(backing, 0, turbo);
+    }
     // At 0 the row shows the file's 8 steps: the buttons go on from there, down as well as up
     const turboSteps = turbo.widgets.find((w) => w.name === "steps");
     const stepsRow = turbo.widgets.find((w) => w.name === "hades_slider_steps");
@@ -309,7 +321,16 @@ async (mode) => {
     widgetsModule.setWidgetValue(turbo.widgets.find((w) => w.name === "enabled"), false, turbo);
     expectSettings("with the turbo off", "32", "4.50", "INHERIT", "er_sde", false);
 
-    // Dual / Triple-Pass: a turbo per pass; only the first one takes the turbo's shift
+    // Dual / Triple-Pass: a turbo per pass; only the first one takes the file's shift, all take one set by hand
+    const turboShift = turbo.widgets.find((w) => w.name === "flow_shift");
+    const turboShiftRow = () => {
+        const texts = [];
+        const ctx = document.createElement("canvas").getContext("2d");
+        ctx.fillText = (text) => texts.push(text);
+        turbo.widgets.find((w) => w.name === "hades_slider_flow_shift").draw(ctx, turbo, 420, 0);
+        return texts;
+    };
+    turbo.disconnectOutput(0);
     widgetsModule.setWidgetValue(turbo.widgets.find((w) => w.name === "enabled"), true, turbo);
     for (const [type, suffix, count] of [["HaDeSAnimaDualPassKSampler", "pass", 2], ["HaDeSAnimaTriplePassKSampler", "stage", 3]]) {
         const passSampler = LiteGraph.createNode(type);
@@ -328,6 +349,10 @@ async (mode) => {
             turbo.connect(0, passSampler, `turbo_pass${pass}`);
             if (!drawnRow(`hades_slider_${steps}`).includes("6") || !native(steps).disabled) fail(`${type}: turbo_pass${pass} does not set the steps, draws ${drawnRow(`hades_slider_${steps}`)}`);
             if (drawnRow(`hades_slider_${shift}`).includes("9.00") !== (pass === 1) || Boolean(native(shift).disabled) !== (pass === 1)) fail(`${type}: wrong shift in pass ${pass}`);
+            if (!turboShiftRow().includes(pass === 1 ? "9 FILE" : "KSAMPLER")) fail(`Turbo LoRA in ${type} pass ${pass}: shift draws ${turboShiftRow()}`);
+            widgetsModule.setWidgetValue(turboShift, 5, turbo);
+            if (!drawnRow(`hades_slider_${shift}`).includes("5.00") || !native(shift).disabled) fail(`${type}: a shift set on the turbo does not rule pass ${pass}`);
+            widgetsModule.setWidgetValue(turboShift, 0, turbo);
             for (let other = 1; other <= count; other++) {
                 if (other !== pass && native(`steps_${suffix}${other}`).disabled) fail(`${type}: turbo_pass${pass} holds pass ${other} too`);
             }

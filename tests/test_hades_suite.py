@@ -2659,9 +2659,13 @@ def test_38_turbo_lora():
             assert passes(*dual) == (plain, {}) and passes(*dual, turbo_pass2={**turbo, "enabled": False}) == (plain, {})
             assert passes(*dual, turbo_pass1=turbo) == ([(8, 3.5, "euler", 1.0, 9.0, True), plain[1]], {"my_turbo.safetensors": 1.0})
             assert passes(*dual, turbo_pass2=turbo)[0] == [plain[0], (8, 3.5, "euler", 0.42, 3.6, True)]
+            by_hand, _ = pick("my_turbo.safetensors", **{**auto, "flow_shift": 5.0})
+            assert passes(*dual, turbo_pass2=by_hand)[0][1][4] == 5.0, "a shift set on the turbo node wins in a refining pass too"
+            assert passes(*dual, turbo_pass2={**by_hand, "enabled": False})[0] == plain
             stages = [(28, 4.5, "er_sde", 1.0, 0.0, False), (16, 4.0, "euler", 0.38, 3.0, False), (12, 3.2, "euler", 0.20, 3.0, False)]
             assert passes(*triple)[0] == stages
             assert passes(*triple, turbo_pass2=turbo)[0] == [stages[0], (8, 3.5, "euler", 0.38, 3.0, True), stages[2]]
+            assert [p[4] for p in passes(*triple, turbo_pass2=by_hand, turbo_pass3=turbo)[0]] == [0.0, 5.0, 3.0]
             assert passes(*triple, turbo_pass3=turbo)[0] == [*stages[:2], (8, 3.5, "euler", 0.20, 3.0, True)]
 
             ks.load_anima_lora_patches = lambda *args, **kwargs: ({}, "")
