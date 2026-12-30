@@ -66,7 +66,6 @@ function installTextBoxes(node, boxes, isReplaced = () => false, inlineRows = []
     const rows = boxes.map(({ box, minHeight, ...look }) => {
         if (minHeight) box.options.getMinHeight = () => minHeight;
         const row = node.addCustomWidget(createTextBoxRow(node, box, { ...look, onToggle: update }));
-        row._linkedText = () => (isReplaced() ? "replaced by the Prompt Board" : null);
         return row;
     });
     const boxWidgets = boxes.map((b) => b.box);
@@ -102,6 +101,7 @@ export function setupPromptBoardUI(node) {
     applyNodeFrameStyle(node);
     const box = (name) => node.widgets.find((w) => w.name === name);
     installTextBoxes(node, [
+        { box: box("quality"), tag: "QUALITY", color: HADES_THEME.textSecondary },
         { box: box("positive"), tag: "POSITIVE", color: HADES_THEME.ok, minHeight: 130 },
         { box: box("negative"), tag: "NEGATIVE", color: HADES_THEME.danger, minHeight: 70 },
         { box: box("character"), tag: "CHARACTER", color: HADES_THEME.accent },
@@ -110,8 +110,18 @@ export function setupPromptBoardUI(node) {
     // Extra height goes to the positive prompt first
     const isPositiveOpen = () => !box("positive").hidden;
     box("negative").options.getMaxHeight = () => (isPositiveOpen() ? 110 : undefined);
-    for (const name of ["character", "artist"]) box(name).options.getMaxHeight = () => (isPositiveOpen() ? 70 : undefined);
+    for (const name of ["quality", "character", "artist"]) box(name).options.getMaxHeight = () => (isPositiveOpen() ? 70 : undefined);
     finalizeHadesNode(node, 440);
+
+    // Workflows saved before the quality box hold four texts, by position. The new box comes folded, so the node barely grows.
+    const origConfigure = node.configure;
+    node.configure = function (info) {
+        if (info.widgets_values?.length === 4) {
+            const folded = [...(info.properties?.folded_boxes || []), "quality"];
+            info = { ...info, widgets_values: ["", ...info.widgets_values], properties: { ...info.properties, folded_boxes: folded } };
+        }
+        return origConfigure.call(this, info);
+    };
 }
 
 export function setupPromptInterpreterUI(node) {
@@ -343,8 +353,9 @@ export function setupPromptStudioUI(node) {
                 const isVector = String(wStyle?.value || "").includes("Flat Vector");
                 const t5Scale = Number(wT5Mult?.value ?? 1.0);
                 const board = node.inputs?.findIndex((i) => i.name === "board");
-                const source = isInputLinked(node, "board") ? node.getInputNode(board)?.widgets?.find((w) => w.name === "positive") : wPos;
-                const posText = String(source?.value || "");
+                const boardWidgets = isInputLinked(node, "board") ? node.getInputNode(board)?.widgets : null;
+                const sources = boardWidgets ? boardWidgets.filter((w) => w.name === "quality" || w.name === "positive") : [wPos];
+                const posText = sources.map((w) => w?.value || "").join(" ");
                 const hasSlop = /score_\d|masterpiece|best quality/i.test(posText);
 
                 ctx.font = "600 9px ui-monospace, Consolas, monospace";
@@ -454,7 +465,7 @@ export function setupPromptStudioUI(node) {
                   promptTitle: "Enter Character Tag(s) (e.g. frieren, sousou no frieren)",
                   emptyPlaceholder: "Optional: character, series",
                   isDisabled: () => isInputLinked(node, "character"),
-                  disabledText: () => (hasBoard() ? "Replaced by the Prompt Board" : "From the linked character input"),
+                  disabledText: () => "From the linked character input",
                   tooltip: `<strong>Character & Series Tags</strong><br>Enter character names and franchises (e.g. frieren, sousou no frieren). Automatically formatted into canonical character position.`,
               })
           )
@@ -469,7 +480,7 @@ export function setupPromptStudioUI(node) {
                   promptTitle: "Enter Artist Tag(s) (e.g. @zocehuy, (@zocehuy:1.2), wlop)",
                   emptyPlaceholder: "Optional: @artist tags",
                   isDisabled: () => isInputLinked(node, "artist"),
-                  disabledText: () => (hasBoard() ? "Replaced by the Prompt Board" : "From the linked artist input"),
+                  disabledText: () => "From the linked artist input",
                   tooltip: `<strong>Artist & Style Tags</strong><br>Enter artist handles with optional weights (e.g. @zocehuy, (@zocehuy:1.2)). Automatically prefixed with '@' and placed in canonical artist position.`,
               })
           )

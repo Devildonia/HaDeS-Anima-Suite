@@ -112,7 +112,7 @@ Claims about what block groups, presets and schedulers do are measured with [`to
 4. **Pipeline helpers.**
    - **Prompt Studio:** strips `score_*` (and optionally `masterpiece`) tags for Anima-Aesthetic, normalizes Booru tags while keeping kaomojis and whitelisted tokens, builds the `ye-pop` / `deviantart` header, and scales the `T5XXL` emphasis weights.
    - **Loader:** model, text encoder and VAE in one node. It lists only Anima models and takes from an all-in-one file whatever it includes.
-   - **Prompt Board:** large text boxes for the Prompt Studio's positive, negative, character and artist, sent through one cable.
+   - **Prompt Board:** large text boxes for quality tags, positive, negative, character and artist, sent through one cable or each through its own.
    - **9B Interpreter:** Qwen3.5-9B turns a request in any language into a clear description for Anima.
    - **Prompt Preview:** the prompt Anima receives, with the words added and removed since you typed it in colour.
    - **NAG:** Normalized Attention Guidance on cross-attention, for negative prompts at `CFG = 1.0` (Turbo / Lightning).
@@ -339,8 +339,9 @@ No group isolates one attribute: each moves composition, structure, texture and 
 
 #### 26. `Anima Prompt Board`
 - **Class:** `HaDeSAnimaPromptBoard`
-- **Purpose:** Optional large text boxes for long prompts. One cable, `board`, carries the positive, negative, character and artist texts to the Prompt Studio.
-- **Use:** connect `board` to the Prompt Studio's `board` input. The four texts then replace the Studio's own fields and its `artist` / `character` inputs, even when a box is empty, and the Studio hides those rows. `character` and `artist` take commas or one entry per line; the Picker can be linked to them.
+- **Purpose:** Optional large text boxes for long prompts. One cable, `board`, carries the quality, positive, negative, character and artist texts to the Prompt Studio; each text also has its own output.
+- **Use:** connect `board` to the Prompt Studio's `board` input. The texts then replace the Studio's own fields, even when a box is empty, and the Studio hides those rows. A Studio text with its own cable keeps that cable. The quality tags go first in the prompt, and only once if the 9B Interpreter already wrote them. `character` and `artist` take commas or one entry per line; the Picker can be linked to them.
+- **With the 9B Interpreter:** connect `quality` to its `FIXED` row and `positive` to its `REQUEST`, and the Interpreter's `text` to the Prompt Studio's `POSITIVE` row or to the positive of a second Board. The other texts can go straight to the Studio.
 - **UI:** click a box's title to fold it; a folded box shows the start of its text and is still used. Extra height goes to the positive prompt first.
 
 #### 31. `Anima 9B Interpreter`

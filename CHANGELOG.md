@@ -12,7 +12,11 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 - **Prompt weights on Anima, measured** (`tools/RESULTS.md`): 304 images, with an SDXL model beside it.
 - **Anima 9B Interpreter** (node 31): Qwen3.5-9B turns a request in any language into a clear description for Anima, as asked (`caption`) or with more detail (`detailed`). An optional, experimental adapter lets the 9B also read the prompt.
 - **Anima Prompt Preview** (node 32): the prompt Anima receives, with the words added and removed since you typed it in colour, its length in tokens and a copy button.
+- **Quality box and separate outputs in Anima Prompt Board:** `quality`, `positive`, `negative`, `character` and `artist` can go to any node, such as the 9B Interpreter, besides the single `board` cable.
 - **Turbo inputs in Dual-Pass and Triple-Pass:** `turbo_pass1`, `turbo_pass2` and, in Triple-Pass, `turbo_pass3` take the `Anima Turbo LoRA` node, so any pass can run in few steps without loading the LoRA apart or copying its values. The Image Saver lists those LoRAs too.
+
+### Changed
+- **Anima Prompt Studio:** with a Prompt Board linked, a text that has its own cable now keeps it. Before, the Board replaced it.
 
 ### Fixed
 - **Weights inside a sentence** in Anima Prompt Studio: `A woman holds a (red umbrella:2) in the rain, under a bridge.` was cut at its commas and reordered, because any weight made the line count as a tag list. The sentence now stays as written.

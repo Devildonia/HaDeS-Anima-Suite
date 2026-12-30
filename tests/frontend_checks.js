@@ -187,6 +187,22 @@ async (mode) => {
     if (texts.some((w) => w.hidden)) fail("Prompt Studio does not bring its text boxes back without the Prompt Board");
     if (studio.size[1] !== openHeight) fail(`Prompt Studio is ${studio.size[1]} px high after unlinking the Prompt Board, was ${openHeight}`);
 
+    // A board saved before the quality box keeps each text in its place
+    const oldBoard = LiteGraph.createNode("HaDeSAnimaPromptBoard");
+    app.graph.add(oldBoard);
+    const boardText = (node, name) => node.widgets.find((w) => w.name === name).value;
+    const savedBoard = oldBoard.serialize();
+    delete savedBoard.widgets_values_named;
+    const oldOutput = savedBoard.outputs.slice(0, 1);
+    oldBoard.configure({ ...savedBoard, outputs: oldOutput, widgets_values: ["pos", "neg", "char", "art"] });
+    if (["quality", "positive", "negative", "character", "artist"].map((name) => boardText(oldBoard, name)).join() !== ",pos,neg,char,art") fail("a Prompt Board from an older workflow loads its texts in the wrong boxes");
+    if (oldBoard.outputs.map((o) => o.name).join() !== "board,quality,positive,negative,character,artist") fail(`an older Prompt Board loads with the outputs ${oldBoard.outputs.map((o) => o.name)}`);
+    oldBoard.widgets.find((w) => w.name === "quality").value = "best quality";
+    const newBoard = LiteGraph.createNode("HaDeSAnimaPromptBoard");
+    app.graph.add(newBoard);
+    newBoard.configure({ ...JSON.parse(JSON.stringify(oldBoard.serialize())), id: newBoard.id });
+    if (["quality", "positive", "artist"].map((name) => boardText(newBoard, name)).join() !== "best quality,pos,art") fail("a Prompt Board with quality tags changes when saved and loaded");
+
     const negative = board.widgets.find((w) => w.name === "negative");
     negative.value = "blurry";
     board.widgets.find((w) => w.name === "hades_box_negative").mouse(new PointerEvent("pointerdown"), [60, 60], board);

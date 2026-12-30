@@ -569,20 +569,24 @@ class HaDeSAnimaPromptBoard:
                 "character": ("STRING", {"default": "", "multiline": True, "placeholder": "character, series"}),
                 "artist": ("STRING", {"default": "", "multiline": True, "placeholder": "@artist, (@artist:1.2)"}),
             },
+            "optional": {
+                "quality": ("STRING", {"default": "", "multiline": True, "placeholder": "quality tags and LoRA words: masterpiece, best quality, score_7"}),
+            },
         }
 
-    RETURN_TYPES = ("HADES_PROMPT_BOARD",)
-    RETURN_NAMES = ("board",)
+    RETURN_TYPES = ("HADES_PROMPT_BOARD", "STRING", "STRING", "STRING", "STRING", "STRING")
+    RETURN_NAMES = ("board", "quality", "positive", "negative", "character", "artist")
     FUNCTION = "collect"
     CATEGORY = "HaDeS/Anima Pipeline"
-    DESCRIPTION = "Large boxes for the positive, negative, character and artist text of Anima Prompt Studio, sent through one cable."
+    DESCRIPTION = "Large boxes for the quality, positive, negative, character and artist texts: all through one cable to Anima Prompt Studio, or each through its own output."
 
-    def collect(self, positive, negative, character, artist):
+    def collect(self, positive, negative, character, artist, quality=""):
         def tag_list(text):
             lines = (line.strip().strip(",").strip() for line in text.splitlines())
             return ", ".join(line for line in lines if line)
 
-        return ({"positive": positive, "negative": negative, "character": tag_list(character), "artist": tag_list(artist)},)
+        texts = {"quality": tag_list(quality), "positive": positive, "negative": negative, "character": tag_list(character), "artist": tag_list(artist)}
+        return (texts, *texts.values())
 
 
 class HaDeSAnimaPromptStudio:
@@ -655,9 +659,10 @@ class HaDeSAnimaPromptStudio:
                     "tooltip": "Optional external character tag(s) input from selector or text nodes."
                 }),
                 "board": ("HADES_PROMPT_BOARD", {
-                    "tooltip": "Anima Prompt Board. Connected, its four texts replace this node's own."
+                    "tooltip": "Anima Prompt Board. Its texts replace this node's own; a text with its own cable keeps that cable."
                 }),
-            }
+            },
+            "hidden": {"workflow": "PROMPT", "node_id": "UNIQUE_ID"},
         }
 
     RETURN_TYPES = ("CONDITIONING", "CONDITIONING", "STRING", "STRING", "STRING")
@@ -670,10 +675,20 @@ class HaDeSAnimaPromptStudio:
                        clip=None, artist=None, character=None,
                        header_mode="Canonical (1 Trigger + Title)",
                        header_trigger="ye-pop",
-                       artwork_title="", board=None):
+                       artwork_title="", board=None, workflow=None, node_id=None):
         if board is not None:
-            positive_prompt, negative_prompt = board["positive"], board["negative"]
-            character, artist = board["character"], board["artist"]
+            linked = {k for k, v in (workflow or {}).get(str(node_id), {}).get("inputs", {}).items() if isinstance(v, list)}
+            if "positive_prompt" not in linked:
+                positive_prompt = board["positive"]
+            if "negative_prompt" not in linked:
+                negative_prompt = board["negative"]
+            if character is None and "character_tag" not in linked:
+                character = board["character"]
+            if artist is None and "artist_tag" not in linked:
+                artist = board["artist"]
+            # The 9B Interpreter may have written them already
+            if board["quality"].lower() not in positive_prompt.lower():
+                positive_prompt = ", ".join(x for x in (board["quality"], positive_prompt.strip()) if x)
         # A linked socket replaces its inline widget (even when the upstream value is empty)
         effective_char = str(character if character is not None else character_tag).strip()
         effective_artist = str(artist if artist is not None else artist_tag).strip()

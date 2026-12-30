@@ -2759,10 +2759,19 @@ def test_35_prompt_board():
     studio = pipe.HaDeSAnimaPromptStudio()
     fixed = ("Anima Base 2B (Keep Quality Tags)", "Standard Anime / Illustration", True, 1.0)
     own = studio.process_prompt(*fixed, "frieren, sousou no frieren", "wlop, dairi", "1girl, solo", "blurry")
-    board, = pipe.HaDeSAnimaPromptBoard().collect("1girl, solo", "blurry", "frieren,\n\nsousou no frieren\n", "wlop\ndairi,")
-    linked = studio.process_prompt(*fixed, "miku", "ignored", "1boy", "ugly", artist="other", character="other", board=board)
+    collect = pipe.HaDeSAnimaPromptBoard().collect
+    board, *texts = collect("1girl, solo", "blurry", "frieren,\n\nsousou no frieren\n", "wlop\ndairi,", quality="masterpiece,\nscore_7,")
+    assert texts == ["masterpiece, score_7", "1girl, solo", "blurry", "frieren, sousou no frieren", "wlop, dairi"]
+    # The quality tags go first, once, also when the 9B Interpreter wrote them; a text with its own cable keeps it
+    cables = {"5": {"inputs": {"board": ["1", 0], "positive_prompt": ["2", 0], "negative_prompt": "typed"}}}
+    by_9b = studio.process_prompt(*fixed, "", "", "Masterpiece, score_7, A red cat sleeps.", "typed", artist="@other", board=board, workflow=cables, node_id="5")
+    assert by_9b[2].lower().count("masterpiece") == 1 and "A red cat sleeps." in by_9b[2] and "solo" not in by_9b[2] and by_9b[3] == "blurry"
+    assert "@other" in by_9b[2] and "wlop" not in by_9b[2] and "frieren" in by_9b[2], by_9b[2]
+    assert studio.process_prompt(*fixed, "", "", "ignored", "ignored", board=board)[2].startswith("masterpiece, score_7")
+    board = collect("1girl, solo", "blurry", "frieren,\n\nsousou no frieren\n", "wlop\ndairi,")[0]
+    linked = studio.process_prompt(*fixed, "miku", "ignored", "1boy", "ugly", board=board)
     assert linked[2:4] == own[2:4], (linked[2:4], own[2:4])
-    empty, = pipe.HaDeSAnimaPromptBoard().collect("1girl", "", "", "")
+    empty = collect("1girl", "", "", "")[0]
     assert "miku" not in studio.process_prompt(*fixed, "miku", "ignored", "1boy", "ugly", board=empty)[2]
     print("[OK] Test 35: Prompt Board texts, one per line or comma-separated, replace the Prompt Studio's own")
 
@@ -3127,7 +3136,14 @@ def test_44_prompt_preview():
         "6": node("PrimitiveStringMultiline", value="from a primitive"),
         "7": node("HaDeSAnimaPromptInterpreter", prompt=["6", 0]),
         "8": node("HaDeSAnimaPromptPreview", text=["3", 2]),
+        "11": node("HaDeSAnimaPromptBoard", quality="best quality", positive="first board", negative="", character="", artist=""),
+        "12": node("HaDeSAnimaPromptInterpreter", prompt=["11", 2], fixed_words=["11", 1]),
+        "13": node("HaDeSAnimaPromptBoard", positive=["12", 0], negative="blurry"),
+        "14": node("HaDeSAnimaPromptStudio", board=["13", 0], positive_prompt="unused"),
+        "15": node("HaDeSAnimaPromptStudio", board=["11", 0], positive_prompt=["12", 0]),
     }
+    for link, typed in ((["11", 1], "best quality"), (["12", 0], "first board"), (["14", 2], "first board"), (["15", 2], "first board")):
+        assert mod.read_original(prompt, link) == typed, link
     for link, typed in ((["1", 0], "un gato"), (["3", 2], "un gato"), (["3", 3], "blurry"), (["4", 2], "as typed"), (["4", 3], "bad hands"),
                         (["4", 4], None), (["5", 0], None), (["7", 0], "from a primitive"), (["8", 0], "un gato")):
         assert mod.read_original(prompt, link) == typed, link
@@ -3144,6 +3160,8 @@ def test_44_prompt_preview():
     images = hades.anima_image_saver_nodes
     prompt["10"] = node("CLIPTextEncode", text=["7", 0])
     assert images.read_text(prompt, ["10", 0], {"7": ["a red cat", None]}.get) == "a red cat"
+    prompt["16"] = node("CLIPTextEncode", text=["11", 2])
+    assert images.read_text(prompt, ["16", 0], {"11": [None, "best quality", "first board"]}.get) == "first board"
 
     print("[OK] Test 44: Prompt Preview finds the typed prompt and marks what changed")
 

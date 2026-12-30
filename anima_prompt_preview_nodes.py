@@ -5,6 +5,7 @@ from .anima_image_saver_nodes import is_link
 from .anima_interpreter_nodes import MAX_PIECES, count_pieces
 
 WORD = re.compile(r"\d+(?:\.\d+)+|[^\W_]+(?:['’][^\W_]+)*")
+BOARD_OUTPUTS = ("board", "quality", "positive", "negative", "character", "artist")
 TEXT_INPUTS = ("text", "value", "string", "prompt")
 
 
@@ -21,8 +22,11 @@ def read_original(prompt, link):
             if slot not in (2, 3):  # positive_string, negative_string
                 return None
             side = ("positive", "negative")[slot - 2]
-            board = inputs.get("board")
-            link = prompt.get(str(board[0]), {}).get("inputs", {}).get(side) if is_link(board) else inputs.get(f"{side}_prompt")
+            board, link = inputs.get("board"), inputs.get(f"{side}_prompt")
+            if is_link(board) and not is_link(link):
+                link = prompt.get(str(board[0]), {}).get("inputs", {}).get(side)
+        elif prompt[node_id]["class_type"] == "HaDeSAnimaPromptBoard":
+            link = inputs.get(BOARD_OUTPUTS[slot])
         else:
             link = next((inputs[name] for name in TEXT_INPUTS if name in inputs), None)
     return link if isinstance(link, str) and link.strip() else None

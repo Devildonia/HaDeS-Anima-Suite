@@ -99,8 +99,9 @@ def read_text(prompt, link, records):
         if node["class_type"] == "HaDeSAnimaPromptStudio":
             record = records(node_id)
             return record[2 + slot % 2] if record and slot < 4 else ""  # positive, negative, positive_string, negative_string
-        if node["class_type"] == "HaDeSAnimaPromptInterpreter" and slot == 0:
-            return (records(node_id) or [""])[0]
+        if (node["class_type"], slot == 0) in (("HaDeSAnimaPromptInterpreter", True), ("HaDeSAnimaPromptBoard", False)):
+            record = records(node_id)
+            return record[slot] if record else ""
         for name in ("text", "value", "string"):
             if isinstance(node["inputs"].get(name), str):
                 return node["inputs"][name]

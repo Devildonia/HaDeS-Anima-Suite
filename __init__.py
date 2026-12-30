@@ -2366,7 +2366,7 @@ from .anima_interpreter_nodes import HaDeSAnimaPromptInterpreter
 from .anima_image_saver_nodes import HaDeSAnimaImageSaver, record_outputs
 from .anima_prompt_preview_nodes import HaDeSAnimaPromptPreview
 
-for _recorded in (HaDeSAnimaPromptStudio, HaDeSAnimaPromptInterpreter, HaDeSAnimaKSampler, HaDeSAnimaDualPassKSampler, HaDeSAnimaTriplePassKSampler):
+for _recorded in (HaDeSAnimaPromptStudio, HaDeSAnimaPromptBoard, HaDeSAnimaPromptInterpreter, HaDeSAnimaKSampler, HaDeSAnimaDualPassKSampler, HaDeSAnimaTriplePassKSampler):
     record_outputs(_recorded)
 
 # ==============================================================================
