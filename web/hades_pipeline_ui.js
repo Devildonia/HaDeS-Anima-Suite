@@ -1830,6 +1830,46 @@ export function setupArtistCharacterPickerUI(node) {
     finalizeHadesNode(node, 420);
 }
 
+export function setupImageStartUI(node) {
+    applyNodeFrameStyle(node);
+    const [wSize, wMegapixels, wFit] = ["size", "megapixels", "fit"].map((name) => node.widgets.find((w) => w.name === name));
+    [wSize, wMegapixels, wFit].forEach(hideBackingWidget);
+    const TAG_W = 76;
+    const autoSize = wSize.options.values[0];
+    const isAuto = () => wSize.value === autoSize;
+    let last = null; // [width, height, new width, new height, has a prompt] of the last run
+
+    node.addCustomWidget(
+        createSpectralBannerWidget(node, {
+            title: "",
+            getStatusText: () => (last ? `${last[0]}×${last[1]}  →  ${last[2]}×${last[3]}${last[4] ? "  |  PROMPT FOUND" : ""}` : "IMAGE TO ANIMA SIZE"),
+            getStatusColor: () => HADES_THEME.ok,
+            actions: [["1 MP", 1.05], ["1.8 MP", 1.77], ["2.4 MP", 2.41]].map(([label, megapixels]) => ({
+                label,
+                isActive: () => isAuto() && Math.abs(wMegapixels.value - megapixels) < 0.005,
+                tooltip: `<strong>${label}</strong><br>Keeps the shape of the image, at ${label.replace("MP", "megapixels")}.`,
+                onClick: () => {
+                    setWidgetValue(wSize, autoSize, node);
+                    setWidgetValue(wMegapixels, megapixels, node);
+                },
+            })),
+        })
+    );
+    node.addCustomWidget(createStyledComboWidget(node, wSize, { tag: "SIZE", tagWidth: TAG_W }));
+    node.addCustomWidget(
+        createSpectralSliderWidget(node, wMegapixels, { tag: "PIXELS", label: "Megapixels", min: 0.25, max: 4, visMin: 0.5, visMax: 3, step: 0.01, defaultVal: 1.05, override: () => (isAuto() ? null : "NOT USED") })
+    );
+    node.addCustomWidget(createStyledComboWidget(node, wFit, { tag: "FIT", tagWidth: TAG_W }));
+
+    const origOnExecuted = node.onExecuted;
+    node.onExecuted = function (output) {
+        origOnExecuted?.apply(this, arguments);
+        if (output?.sizes) last = output.sizes[0];
+        this.setDirtyCanvas(true, true);
+    };
+    finalizeHadesNode(node, 390);
+}
+
 export function setupImageSaverUI(node) {
     applyNodeFrameStyle(node);
     const findW = (name) => node.widgets?.find((w) => w.name === name);
@@ -1902,6 +1942,7 @@ export const PIPELINE_NODE_DISPATCH = {
     HaDeSAnimaArtistCharacterPicker: setupArtistCharacterPickerUI,
     HaDeSAnimaAttentionGuidance: setupAttentionGuidanceUI,
     HaDeSAnimaLatentPipelineGuard: setupLatentPipelineGuardUI,
+    HaDeSAnimaImageStart: setupImageStartUI,
     HaDeSAnimaUniversalLoraLoader: setupUniversalLoraLoaderUI,
     HaDeSAnimaCornerScribbleShield: setupCornerScribbleShieldUI,
     HaDeSAnimaImageSaver: setupImageSaverUI,

@@ -2074,7 +2074,7 @@ def test_25_info_meta_contract():
                 assert keys == set(schema[node_id]), f"{cls.name}/{node_id}: keys {sorted(keys)} != schema {sorted(schema[node_id])}"
                 covered.add(cls.name)
                 seen_ids.add(node_id)
-    missing = node_classes - covered - {"HaDeSAnimaSuiteTelemetry", "HaDeSAnimaSamplerMetadata", "HaDeSAnimaPromptBoard", "HaDeSAnimaPromptInterpreter", "HaDeSAnimaPromptPreview", "HaDeSAnimaImageSaver"}
+    missing = node_classes - covered - {"HaDeSAnimaSuiteTelemetry", "HaDeSAnimaSamplerMetadata", "HaDeSAnimaPromptBoard", "HaDeSAnimaPromptInterpreter", "HaDeSAnimaPromptPreview", "HaDeSAnimaImageSaver", "HaDeSAnimaImageStart"}
     assert not missing, f"Nodes without a HADES_META trailer: {sorted(missing)}"
     assert seen_ids == set(schema), f"Schema ids never emitted: {sorted(set(schema) - seen_ids)}"
 
@@ -3154,6 +3154,87 @@ def test_39_image_saver():
     print("[OK] Test 39: Anima Image Saver writes the settings really sampled, prompts, model and LoRAs, and what each switch leaves out")
 
 
+def test_45_image_start():
+    import json
+    import tempfile
+    from PIL import Image
+    from PIL.PngImagePlugin import PngInfo
+    mod = sys.modules[hades.HaDeSAnimaImageStart.__module__]
+
+    assert mod.auto_size(3000, 4000, 1.77) == (1152, 1536) and mod.auto_size(600, 800, 2.41) == (1344, 1792) and mod.auto_size(500, 500, 1.05) == (1024, 1024)
+    for size in ((4032, 3024), (333, 1999), (64, 64)):
+        assert all(side % 32 == 0 and side >= 256 for side in mod.auto_size(*size, 1.05)), size
+
+    old_upscale = getattr(mod.comfy.utils, "common_upscale", None)
+
+    def upscale(samples, width, height, method, crop):
+        if crop == "center":
+            scale = min(samples.shape[3] / width, samples.shape[2] / height)
+            w, h = round(width * scale), round(height * scale)
+            left, top = (samples.shape[3] - w) // 2, (samples.shape[2] - h) // 2
+            samples = samples[:, :, top:top + h, left:left + w]
+        return torch.nn.functional.interpolate(samples, (height, width))
+
+    mod.comfy.utils.common_upscale = upscale
+    try:
+        # A wide picture, left half black and right half white, in a square
+        picture = torch.zeros(1, 100, 200, 3)
+        picture[:, :, 100:] = 1
+        cropped, whole = mod.fit_image(picture, 64, 64, mod.CROP), mod.fit_image(picture, 64, 64, mod.WHOLE)
+        assert cropped.shape == whole.shape == (1, 64, 64, 3)
+        for out in (cropped, whole):
+            assert out[0, :, 0].max() == 0 and out[0, :, -1].min() == 1, "both halves are there, up to the borders"
+
+        with tempfile.TemporaryDirectory() as folder:
+            def save(**chunks):
+                info = PngInfo()
+                for name, text in chunks.items():
+                    info.add_text(name, text)
+                path = os.path.join(folder, "x.png")
+                Image.new("RGB", (8, 8)).save(path, pnginfo=info)
+                return path
+
+            assert mod.read_prompt(save()) == ""
+            assert mod.read_prompt(save(parameters="a cat,\nby the sea\nNegative prompt: dog\nSteps: 20, Seed: 1")) == "a cat,\nby the sea"
+            assert mod.read_prompt(save(parameters="a cat\nSteps: 20")) == "a cat"
+            assert mod.read_prompt(save(prompt="not json")) == ""
+            graph = {"1": {"class_type": "KSampler", "inputs": {"positive": ["2", 0], "negative": ["3", 0]}},
+                     "2": {"class_type": "CLIPTextEncode", "inputs": {"text": "a red fox"}}, "3": {"class_type": "CLIPTextEncode", "inputs": {"text": "blurry"}}}
+            path = save(prompt=json.dumps(graph))
+            assert mod.read_prompt(path) == "a red fox"
+
+            class Load:
+                def load_image(self, image):
+                    return torch.rand(3, 80, 60, 3), None
+
+            class Encode:
+                def encode(self, vae, pixels):
+                    return ({"samples": pixels},)
+
+            old = {name: getattr(mod.nodes, name, None) for name in ("LoadImage", "VAEEncode")}
+            old_path = getattr(mod.folder_paths, "get_annotated_filepath", None)
+            mod.nodes.LoadImage, mod.nodes.VAEEncode, mod.folder_paths.get_annotated_filepath = Load, Encode, lambda name: path
+            try:
+                image, latent, w, h, prompt = hades.HaDeSAnimaImageStart().start("x.png", mod.AUTO_SIZE, 1.77, mod.CROP)["result"]
+                assert image.shape == (1, 1536, 1152, 3) and (w, h, prompt) == (1152, 1536, "a red fox")
+                assert type(latent).__name__ == "ExecutionBlocker", "the latent needs the vae"
+                vae = types.SimpleNamespace(latent_channels=16)
+                size = "1216x832 (19:13 Landscape - 1.01 MP)"
+                assert hades.HaDeSAnimaImageStart().start("x.png", size, 1.77, mod.WHOLE, vae)["result"][1]["samples"].shape == (1, 832, 1216, 3)
+                try:
+                    hades.HaDeSAnimaImageStart().start("x.png", size, 1.77, mod.WHOLE, types.SimpleNamespace(latent_channels=64))
+                    raise AssertionError("a 64-channel VAE must be refused")
+                except ValueError as e:
+                    assert "16-channel" in str(e), e
+            finally:
+                for name, value in old.items():
+                    setattr(mod.nodes, name, value)
+                mod.folder_paths.get_annotated_filepath = old_path
+    finally:
+        mod.comfy.utils.common_upscale = old_upscale
+    print("[OK] Test 45: Image Start sizes, fits and reads the prompt inside an image")
+
+
 def test_44_prompt_preview():
     mod = sys.modules[hades.HaDeSAnimaPromptPreview.__module__]
 
@@ -3379,4 +3460,5 @@ if __name__ == "__main__":
     test_42_audit_minor_fixes()
     test_43_prompt_interpreter()
     test_44_prompt_preview()
-    print("\nALL 44 HADES ANIMA SUITE TEST SUITES PASSED!")
+    test_45_image_start()
+    print("\nALL 45 HADES ANIMA SUITE TEST SUITES PASSED!")

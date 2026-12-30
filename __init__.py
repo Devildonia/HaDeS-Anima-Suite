@@ -2365,6 +2365,7 @@ from .anima_multi_lora_nodes import HaDeSAnimaMultiLora
 from .anima_interpreter_nodes import HaDeSAnimaPromptInterpreter
 from .anima_image_saver_nodes import HaDeSAnimaImageSaver, record_outputs
 from .anima_prompt_preview_nodes import HaDeSAnimaPromptPreview
+from .anima_image_start_nodes import HaDeSAnimaImageStart
 
 for _recorded in (HaDeSAnimaPromptStudio, HaDeSAnimaPromptBoard, HaDeSAnimaPromptInterpreter, HaDeSAnimaKSampler, HaDeSAnimaDualPassKSampler, HaDeSAnimaTriplePassKSampler):
     record_outputs(_recorded)
@@ -2725,6 +2726,7 @@ NODE_CLASS_MAPPINGS = {
     "HaDeSAnimaArtistCharacterPicker": HaDeSAnimaArtistCharacterPicker,
     "HaDeSAnimaAttentionGuidance": HaDeSAnimaAttentionGuidance,
     "HaDeSAnimaLatentPipelineGuard": HaDeSAnimaLatentPipelineGuard,
+    "HaDeSAnimaImageStart": HaDeSAnimaImageStart,
     "HaDeSAnimaUniversalLoraLoader": HaDeSAnimaUniversalLoraLoader,
     "HaDeSAnimaCornerScribbleShield": HaDeSAnimaCornerScribbleShield,
     "HaDeSAnimaKSampler": HaDeSAnimaKSampler,
@@ -2760,6 +2762,7 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "HaDeSAnimaArtistCharacterPicker": "Anima Artist & Character Picker",
     "HaDeSAnimaAttentionGuidance": "Anima Attention Guidance (NAG)",
     "HaDeSAnimaLatentPipelineGuard": "Anima Latent",
+    "HaDeSAnimaImageStart": "Anima Image Start",
     "HaDeSAnimaUniversalLoraLoader": "Anima Universal LoRA Remapper",
     "HaDeSAnimaCornerScribbleShield": "Anima Corner Shield",
     "HaDeSAnimaKSampler": "Anima KSampler",

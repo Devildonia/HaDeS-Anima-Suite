@@ -975,6 +975,18 @@ class HaDeSAnimaAttentionGuidance:
 # ==============================================================================
 # 8. HADES ANIMA LATENT & PIPELINE GUARD
 # ==============================================================================
+def check_anima_vae(vae):
+    ch = getattr(vae, "latent_channels", None)
+    if ch is None and hasattr(vae, "first_stage_model"):
+        ch = getattr(vae.first_stage_model, "z_dim", None)
+    if ch is not None and int(ch) != 16:
+        raise ValueError(
+            f"[HaDeS Anima Pipeline Guard] Incompatible VAE detected ({ch} latent channels). "
+            "Anima requires the 16-channel 'qwen_image_vae.safetensors' (Wan21 latent space), "
+            "NOT the 64-channel Qwen-Image 2.1 VAE."
+        )
+
+
 class HaDeSAnimaLatentPipelineGuard:
     RESOLUTION_MAP = {
         "1024x1024 (1:1 Square - 1.05 MP)": (1024, 1024),
@@ -1021,15 +1033,7 @@ class HaDeSAnimaLatentPipelineGuard:
     def generate_latent(self, resolution_preset, custom_width, custom_height, batch_size,
                         prevent_29b_white_bg_bias=False, model=None, vae=None, seed=0):
         if vae is not None:
-            ch = getattr(vae, "latent_channels", None)
-            if ch is None and hasattr(vae, "first_stage_model"):
-                ch = getattr(vae.first_stage_model, "z_dim", None)
-            if ch is not None and int(ch) != 16:
-                raise ValueError(
-                    f"[HaDeS Anima Pipeline Guard] Incompatible VAE detected ({ch} latent channels). "
-                    "Anima requires the 16-channel 'qwen_image_vae.safetensors' (Wan21 latent space), "
-                    "NOT the 64-channel Qwen-Image 2.1 VAE."
-                )
+            check_anima_vae(vae)
 
         if resolution_preset in self.RESOLUTION_MAP:
             w, h = self.RESOLUTION_MAP[resolution_preset]

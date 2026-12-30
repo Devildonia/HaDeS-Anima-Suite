@@ -32,9 +32,13 @@ class Server:
         self.work = tempfile.mkdtemp(prefix="hades_smoke_")
         self.output_dir = os.path.join(self.work, "output")
         self.log_path = os.path.join(self.work, "server.log")
+        input_dir = os.path.join(self.work, "input")
         os.makedirs(os.path.join(self.work, "user"))
+        os.makedirs(input_dir)
+        shutil.copy(os.path.join(PACK_DIR, "web", "icon.png"), input_dir)
         cmd = [python, "main.py", "--port", str(port), "--listen", "127.0.0.1", "--disable-auto-launch",
                "--user-directory", os.path.join(self.work, "user"), "--output-directory", self.output_dir,
+               "--input-directory", input_dir,
                "--temp-directory", os.path.join(self.work, "temp"),
                "--disable-all-custom-nodes", "--whitelist-custom-nodes", PACK_NAME, *extra_args]
         self.log = open(self.log_path, "w", encoding="utf-8")
@@ -119,7 +123,7 @@ class Graph:
 
 def check_registration(object_info, server):
     hades = sorted(k for k in object_info if k.startswith("HaDeSAnima"))
-    assert len(hades) == 32, f"expected 32 HaDeS nodes, got {len(hades)}: {hades}"
+    assert len(hades) == 33, f"expected 33 HaDeS nodes, got {len(hades)}: {hades}"
     assert "IMPORT FAILED" not in server.tail(400), server.tail()
     served = server.get("/extensions")
     missing = [f for f in WEB_FILES if not any(e.endswith(f"/{PACK_NAME}/{f}") for e in served)]
@@ -136,8 +140,11 @@ def check_basic(object_info, server):
     g.add("HaDeSAnimaSuiteTelemetry", info_1=g.out(picker, 2), info_2=g.out(shield, 2), info_3=g.out(guard, 3))
     artist_view = g.add("PreviewAny", source=g.out(picker, 0))
     image_saver = g.add("HaDeSAnimaImageSaver", images=g.out(shield), filename_prefix="hades_smoke/%model%")
+    start = g.add("HaDeSAnimaImageStart", image="icon.png", size="1152x1536 (3:4 Portrait - 1.77 MP)", fit="keep it whole")
+    g.add("PreviewImage", images=g.out(start))
     outputs = server.run(g.prompt)
 
+    assert outputs[start]["sizes"][0][2:4] == [1152, 1536], outputs[start]
     assert len(outputs[picker]["drawn"]) == 1, outputs[picker]
     artist = outputs[artist_view]["text"][0]
     assert artist.startswith("(@ebifurya:1.2), @"), artist
