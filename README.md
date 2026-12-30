@@ -347,12 +347,13 @@ No group isolates one attribute: each moves composition, structure, texture and 
 #### 31. `Anima 9B Interpreter`
 - **Class:** `HaDeSAnimaPromptInterpreter`
 - **Purpose:** Qwen3.5-9B, the text encoder of MOSS-Image, rewrites your request for Anima in plain English. Write it in any language and connect `text` to the Prompt Studio or to the Prompt Board's positive.
-- **Needs:** a Qwen3.5-9B file in `models/text_encoders` (9.7 GB in INT8) and a ComfyUI version that supports MOSS-Image.
+- **Needs:** a Qwen3.5-9B file in `models/text_encoders` with `qwen3.5_9b` in its name (9.7 GB in INT8) and a ComfyUI version that supports MOSS-Image.
 - **`mode`:** `caption` says what you ask for, with only the details that make it easy to recognize (a chef gets his white hat, a woman on a train gets nothing). `detailed` also adds pose, setting, light and textures, within the length Anima reads well (450 of 512 tokens). Over 60 words the request is copied sentence by sentence, and `detailed` adds two or three at the end.
 - **Kept as written:** `fixed_words` (quality tags, LoRA trigger words), artists with `@` and lettering in quotes.
 - **`seed`:** other details for the same request in `detailed`. While the node keeps its settings it keeps its text, too; after restarting ComfyUI a word can change.
 - **`thinking` (advanced):** how much the 9B may think before it writes; `0` writes at once. Used in `caption` up to 60 words and in `detailed` above 60; the row says `NOT USED` otherwise.
 - **`adapter` (advanced, experimental):** `off` by default. With an adapter file (`9b_adapter` in its name, in `models/text_encoders`) the `clip` output reads the prompt with the 9B, mixed with Anima's own encoder by `adapter_amount`. Connect `clip` and `model`. The negative stays with Anima's encoder unless `negative_from_anima` is off.
+- **With LoRAs:** the `model` input is only for mixing the two readings and does not reach the image. Connect the LoRA node's `MODEL` to the KSampler too, and its `CLIP` to this node's `clip`, never after it.
 - **Limits:** it can still name what you asked to leave out ("without glasses"), and `detailed` can add something odd. Read `text` before a long batch.
 
 #### 32. `Anima Prompt Preview`
@@ -490,7 +491,7 @@ The suite draws its own canvas widgets (`web/hades_widgets.js`): a neutral dark 
 
 ![Anima KSampler with the HaDeS widgets (left) and the standard ComfyUI widgets (right)](https://raw.githubusercontent.com/Devildonia/HaDeS-Anima-Suite/main/docs/images/ui_hades_vs_standard.webp)
 
-To use the plain ComfyUI inputs instead, open **Settings → HaDeS Anima Suite → Appearance** and enable `Use standard ComfyUI widgets on HaDeS nodes` (setting id `HaDeS.ClassicUI`). It applies immediately to all 30 nodes; a single node can also be switched from its right-click menu (**HaDeS Suite → Use standard ComfyUI widgets**).
+To use the plain ComfyUI inputs instead, open **Settings → HaDeS Anima Suite → Appearance** and enable `Use standard ComfyUI widgets on HaDeS nodes` (setting id `HaDeS.ClassicUI`). It applies immediately to all 32 nodes; a single node can also be switched from its right-click menu (**HaDeS Suite → Use standard ComfyUI widgets**).
 
 Both the classic LiteGraph canvas and the Vue node renderer (*Nodes 2.0*, `Comfy.VueNodes.Enabled`) are supported, including the classic-widget toggle.
 
