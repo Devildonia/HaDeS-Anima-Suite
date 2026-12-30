@@ -402,6 +402,8 @@ The 9B looks at a picture and writes the whole scene with the change; Anima redr
 
 - **What fails:** a change of technique. "In watercolor" and "black and white, manga style" stayed half way in the four pictures: the latent keeps the old colours. From an empty latent, or with more denoise, they come out, with another framing.
 - **Half right:** the red umbrella was only partly red, and where the bear was removed Anima painted something else with its shape. The judge accepted both.
+- **With the prompt the picture was made with** (`original` input; Suite 0.6.2; same changes, seeds and judge): the 9B copies that prompt and makes only the change. The change is there and the rest was kept in 17 of 24, and the pictures stay a little closer to the first one (mean difference per pixel 29.7 of 255, against 32.1). With 24 pictures that is no clear winner. The three it loses are "remove the bear", in both seeds, and one red umbrella.
+- **The seed the picture was made with** works like any other: 10 of 12 with seed 71, against 20 of 24.
 - **It is not an editor.** The whole picture is drawn again: faces, clothes and small objects change a little.
 - A person who describes the whole picture by hand would do better than the request alone. That was not measured.
 - **Style from a picture** (3 pictures x 2 scenes x 2 seeds, by eye): technique, line and palette carry over. It is a description, so it does not copy an author's hand.
