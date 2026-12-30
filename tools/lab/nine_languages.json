@@ -1,0 +1,376 @@
+{
+ "seeds": [
+  71,
+  72
+ ],
+ "questions": [
+  "Is there an old man?",
+  "Is a person wearing a yellow raincoat or yellow coat?",
+  "Is there a fox?",
+  "Is there a red apple?",
+  "Is there snow?",
+  "Are they on a bridge?"
+ ],
+ "languages": {
+  "en": {
+   "typed": "An old fisherman in a yellow raincoat gives a red apple to a fox on a snowy bridge at night.",
+   "written": "masterpiece, best quality, score_7, safe, An old fisherman wearing a yellow raincoat stands on a snowy bridge at night. He hands a red apple to a fox. The fox stands beside him.",
+   "anima": [
+    [
+     true,
+     true,
+     true,
+     true,
+     true,
+     true
+    ],
+    [
+     true,
+     true,
+     true,
+     true,
+     true,
+     false
+    ]
+   ],
+   "with_9b": [
+    [
+     true,
+     true,
+     true,
+     true,
+     true,
+     true
+    ],
+    [
+     true,
+     true,
+     true,
+     true,
+     true,
+     true
+    ]
+   ]
+  },
+  "es": {
+   "typed": "Un viejo pescador con un chubasquero amarillo le da una manzana roja a un zorro en un puente nevado de noche.",
+   "written": "masterpiece, best quality, score_7, safe, An old fisherman wearing a yellow raincoat stands on a snowy bridge at night. He hands a red apple to a fox.",
+   "anima": [
+    [
+     false,
+     false,
+     false,
+     false,
+     false,
+     false
+    ],
+    [
+     false,
+     false,
+     false,
+     false,
+     false,
+     false
+    ]
+   ],
+   "with_9b": [
+    [
+     true,
+     true,
+     true,
+     true,
+     true,
+     true
+    ],
+    [
+     true,
+     true,
+     true,
+     true,
+     true,
+     true
+    ]
+   ]
+  },
+  "fr": {
+   "typed": "Un vieux pêcheur en ciré jaune donne une pomme rouge à un renard sur un pont enneigé, la nuit.",
+   "written": "masterpiece, best quality, score_7, safe, An old fisherman in yellow waxed coat hands a red apple to a fox on a snowy bridge at night.",
+   "anima": [
+    [
+     false,
+     false,
+     false,
+     false,
+     false,
+     false
+    ],
+    [
+     false,
+     false,
+     false,
+     false,
+     false,
+     false
+    ]
+   ],
+   "with_9b": [
+    [
+     true,
+     true,
+     true,
+     true,
+     true,
+     true
+    ],
+    [
+     true,
+     true,
+     true,
+     true,
+     true,
+     false
+    ]
+   ]
+  },
+  "de": {
+   "typed": "Ein alter Fischer in einem gelben Regenmantel gibt einem Fuchs nachts auf einer verschneiten Brücke einen roten Apfel.",
+   "written": "masterpiece, best quality, score_7, safe, An old fisherman in a yellow raincoat stands on a snowy bridge at night. He hands a red apple to a fox.",
+   "anima": [
+    [
+     false,
+     false,
+     false,
+     false,
+     false,
+     false
+    ],
+    [
+     false,
+     false,
+     false,
+     false,
+     true,
+     false
+    ]
+   ],
+   "with_9b": [
+    [
+     true,
+     true,
+     true,
+     true,
+     true,
+     true
+    ],
+    [
+     true,
+     true,
+     true,
+     true,
+     true,
+     true
+    ]
+   ]
+  },
+  "ru": {
+   "typed": "Старый рыбак в жёлтом дождевике даёт лисе красное яблоко на заснеженном мосту ночью.",
+   "written": "masterpiece, best quality, score_7, safe, Two figures stand on a snow-covered bridge at night. An old fisherman wears a yellow raincoat and hands a red apple to a fox.",
+   "anima": [
+    [
+     false,
+     false,
+     false,
+     false,
+     false,
+     false
+    ],
+    [
+     false,
+     false,
+     false,
+     false,
+     false,
+     false
+    ]
+   ],
+   "with_9b": [
+    [
+     true,
+     true,
+     true,
+     true,
+     true,
+     true
+    ],
+    [
+     true,
+     true,
+     true,
+     true,
+     true,
+     true
+    ]
+   ]
+  },
+  "ja": {
+   "typed": "夜、雪の積もった橋の上で、黄色いレインコートを着た年老いた漁師がキツネに赤いリンゴをあげている。",
+   "written": "masterpiece, best quality, score_7, safe, Night falls on a snow-covered bridge. An old fisherman wears a yellow raincoat. He hands a red apple to a fox.",
+   "anima": [
+    [
+     false,
+     false,
+     false,
+     false,
+     false,
+     false
+    ],
+    [
+     false,
+     false,
+     false,
+     false,
+     false,
+     false
+    ]
+   ],
+   "with_9b": [
+    [
+     true,
+     true,
+     true,
+     true,
+     true,
+     true
+    ],
+    [
+     true,
+     true,
+     true,
+     true,
+     true,
+     false
+    ]
+   ]
+  },
+  "zh": {
+   "typed": "夜晚，一位穿着黄色雨衣的老渔夫在积雪的桥上把一个红苹果递给一只狐狸。",
+   "written": "masterpiece, best quality, score_7, safe, Night scene shows an old fisherman wearing a yellow raincoat standing on a snow-covered bridge. He holds a red apple and hands it to a fox nearby.",
+   "anima": [
+    [
+     false,
+     false,
+     false,
+     false,
+     false,
+     false
+    ],
+    [
+     false,
+     false,
+     false,
+     false,
+     false,
+     false
+    ]
+   ],
+   "with_9b": [
+    [
+     true,
+     true,
+     true,
+     true,
+     true,
+     true
+    ],
+    [
+     true,
+     true,
+     true,
+     true,
+     true,
+     false
+    ]
+   ]
+  },
+  "ko": {
+   "typed": "밤에 눈 덮인 다리 위에서 노란 비옷을 입은 늙은 어부가 여우에게 빨간 사과를 주고 있다.",
+   "written": "masterpiece, best quality, score_7, safe, Night falls on a snow-covered bridge where an old fisherman in a yellow raincoat hands a red apple to a fox.",
+   "anima": [
+    [
+     false,
+     false,
+     false,
+     false,
+     false,
+     false
+    ],
+    [
+     false,
+     false,
+     false,
+     false,
+     false,
+     false
+    ]
+   ],
+   "with_9b": [
+    [
+     true,
+     true,
+     true,
+     true,
+     true,
+     true
+    ],
+    [
+     true,
+     true,
+     true,
+     true,
+     true,
+     false
+    ]
+   ]
+  },
+  "ar": {
+   "typed": "صياد عجوز يرتدي معطف مطر أصفر يعطي ثعلبًا تفاحة حمراء على جسر مغطى بالثلج ليلًا.",
+   "written": "masterpiece, best quality, score_7, safe, An old fisherman in a yellow raincoat stands on a snowy bridge at night. He hands a red apple to a fox.",
+   "anima": [
+    [
+     false,
+     false,
+     false,
+     false,
+     false,
+     false
+    ],
+    [
+     false,
+     false,
+     false,
+     false,
+     false,
+     false
+    ]
+   ],
+   "with_9b": [
+    [
+     true,
+     true,
+     true,
+     true,
+     true,
+     true
+    ],
+    [
+     true,
+     true,
+     true,
+     true,
+     true,
+     true
+    ]
+   ]
+  }
+ }
+}

@@ -1,4 +1,4 @@
-# Lettering, styles and few-step LoRAs on Anima (2026-12-22 / 2026-12-29)
+# Lettering, styles and few-step LoRAs on Anima (2026-12-22 / 2026-12-30)
 
 Where Anima writes its text, whether it can learn to write better, what training makes it forget, and which blocks a turbo
 LoRA needs. Failed attempts are included. Block groups, schedulers, `flow_shift` and Corner Shield are in
@@ -7,7 +7,7 @@ LoRA needs. Failed attempts are included. Block groups, schedulers, `flow_shift`
 **Contents:** [Setup](#setup) · [Where the text comes from](#where-the-text-comes-from) · [A 9B text encoder on Anima](#a-9b-text-encoder-on-anima)
 · [A retrained 0.6B encoder in other models](#a-retrained-06b-encoder-in-other-models) · [Text LoRAs](#text-loras) · [Learning words by repetition](#learning-words-by-repetition) · [What that LoRA forgets](#what-that-lora-forgets)
 · [Style separation](#style-separation) · [Turbo LoRAs: which blocks do the work](#turbo-loras-which-blocks-do-the-work)
-· [What Aesthetic v1.1 changed](#what-aesthetic-v11-changed) · [Prompt weights](#prompt-weights-not-the-sdxl-scale) · [Smaller checks](#smaller-checks) · [Not measured](#not-measured)
+· [What Aesthetic v1.1 changed](#what-aesthetic-v11-changed) · [Prompt weights](#prompt-weights-not-the-sdxl-scale) · [A 9B that writes the prompt](#a-9b-that-writes-the-prompt) · [Smaller checks](#smaller-checks) · [Not measured](#not-measured)
 
 **How far to trust each part**
 
@@ -21,6 +21,8 @@ LoRA needs. Failed attempts are included. Block groups, schedulers, `flow_shift`
 | Anima learns words by repetition | 24 per group and checkpoint | Clear effect, one training run |
 | Turbo LoRAs work in blocks 16-27 | 6 prompts x 1 seed, three turbos | Screen; the three agree |
 | Prompt weights need higher values than SDXL and do not burn | 304, 2-3 seeds | Clear by eye, not blind; one SDXL model |
+| A 9B that rewrites the prompt gets more of the scene right | 45 scenes x 2 seeds, with and without | Clear effect; judged by a 9B, not by people |
+| With the 9B, prompts in other languages work | 1 sentence x 9 languages x 2 seeds, with and without | Clear, but a single sentence |
 
 ## Setup
 
@@ -74,7 +76,7 @@ A linear translator (ridge regression, 386 prompts) from Qwen3.5-9B states to th
 - **Lettering** (HaDeS v3.0): 31 / 72 exact texts against 30 / 72 with the original. A tie, as the section above predicts.
 - **11 hard prompts** (counts, positions, who carries whom): 82 of 114 checks against 92. Worse; it swaps the order of colours.
 
-Not worth its size. The 4B adapter of Anima-3.8B on `anima-base-v1.0` was discarded too: a wrong prompt gave nearly the same image.
+Not worth its size as a reader. As a writer it is: see [A 9B that writes the prompt](#a-9b-that-writes-the-prompt). The 4B adapter of Anima-3.8B on `anima-base-v1.0` was discarded too: a wrong prompt gave nearly the same image.
 
 ## A retrained 0.6B encoder in other models
 
@@ -347,6 +349,59 @@ more than where the model looks. That last step is a reading of the code; no sep
 - **A weight does not fix a missing thing elsewhere:** the dragon knight loses or misplaces the spear in two of three seeds at every weight.
 
 **Use:** start at 1.5-2 for style, mood and weather, and go to 3 if needed. For an object that is already there, describe it instead. A CLIP score of each concept was also tried; it was too noisy to rank the weights.
+
+## A 9B that writes the prompt
+
+Here the 9B does not replace Anima's encoder. It rewrites the prompt in plain English and Anima reads that text as always. This is what `Anima 9B Interpreter` does with `adapter` off (2026-12-30).
+
+![Four scenes, the same seed: Anima with the sentence as typed, and with the text the 9B wrote](../docs/images/nine_b_scenes.webp)
+
+**Setup:** `anima-base-v1.0`, `qwen_3_06b_base`, euler_ancestral / simple, 28 steps, CFG 5, shift 3.9, 896 x 1152 for the languages; 24 steps, shift 3.5, 832 x 1024 for the scenes. Prefix and negative as in [Setup](#setup); for the languages the negative has `blurry, jpeg artifacts` instead of `artist name`. Seeds 71 / 72, no picture repeated or left out.
+Writer: `qwen3.5_9b_anima_lite4.safetensors` (5.5 GB, SHA256 `a3e21f538b9193b82953dd1d682ca498d35230bda5b0150958fddef27a66faf9`), `caption`, `thinking` 500. Judge: `qwen3.5_9b_int8_convrot` looks at each picture and answers short questions fixed before drawing; it does not see the prompt.
+
+### Hard scenes, already in English
+
+45 sentences: who does what to whom, looks that must not be swapped, two actions at once, three characters. A picture counts only if every answer is right.
+
+| Scenes | Pictures | Anima alone | The 9B writes |
+|---|---|---|---|
+| Contact (who carries, feeds or shaves whom) | 36 | 19 | 23 |
+| Looks of two or three characters | 24 | 22 | 23 |
+| Two actions at once | 20 | 5 | 12 |
+| Three characters | 10 | 3 | 9 |
+| **All** | **90** | **49** | **67** |
+
+- **+18 pictures** (95 % interval over scenes: +7 to +29). 18 scenes get better, 6 get worse and 21 stay the same.
+- **What helps** is naming what makes each thing recognizable and what the hands do: the chef gets a white hat, the vampire sits in a dental chair. A version of the instructions that only kept to the request got 54, almost no gain.
+- **Four versions of the instructions** were compared on these same scenes: 54, 66, 71 and the published one, 67. The last three are too close to rank, and new scenes could give a smaller gain.
+- **What it breaks:** it can swap who does what. "A policeman being handcuffed by a thief" became a policeman who handcuffs the thief.
+- The writer and the judge are the same family of model, so the judge may read its own way of describing kindly. The four scenes above were chosen because they show the difference; they are not the average.
+
+### The same sentence in nine languages
+
+"An old fisherman in a yellow raincoat gives a red apple to a fox on a snowy bridge at night", six questions per picture, twelve per language:
+
+| | English | The other eight together |
+|---|---|---|
+| Anima alone | 11 / 12 | 1 / 96 |
+| The 9B writes | 12 / 12 | 92 / 96 |
+
+Spanish, French, German, Russian, Japanese, Chinese, Korean and Arabic got 11 or 12 each with the 9B. By eye there are faults the questions miss: an extra person in Russian and two foxes in one Chinese picture. One sentence shows that it works, not how often. The instructions of `caption` were refined after this test and it was not repeated.
+
+### On smaller cards
+
+The 5090 with its memory limited to the size of each card, 1152 x 1536, 28 steps, `detailed` (writes at once, without thinking). Seconds per picture and extra system RAM at the peak; one run each.
+
+| Memory | Anima alone | The 9B writes | Extra RAM |
+|---|---|---|---|
+| 12 GB | 14 | 15 | 5 GB |
+| 8 GB | 15 | 16 | 5 GB |
+| 6 GB | 16 | 26 | 9 GB |
+| 4 GB | 16 | 39 | 14 GB |
+
+The pictures are identical at every limit. `caption` with `thinking` 500 adds about 12 s for each new text on the full 5090. Not measured: a real small card, a PC with 16 GB of RAM, AMD.
+
+Prompts, texts written, questions and the result of every picture: [`nine_exam.json`](lab/nine_exam.json) and [`nine_languages.json`](lab/nine_languages.json).
 
 ## Smaller checks
 

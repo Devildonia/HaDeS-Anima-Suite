@@ -1,0 +1,1123 @@
+{
+ "seeds": [
+  71,
+  72
+ ],
+ "scenes": [
+  {
+   "group": "contact",
+   "prompt": "A princess rescuing a prince from a tower, she is carrying him down a ladder over her shoulder.",
+   "questions": [
+    [
+     "Is the woman carrying the man?",
+     "yes"
+    ],
+    [
+     "Is there a ladder?",
+     "yes"
+    ]
+   ],
+   "written": "A princess carries a prince down a ladder from a tower. She holds him over her shoulder. The prince rests against her back.",
+   "anima": [
+    true,
+    false
+   ],
+   "with_9b": [
+    true,
+    true
+   ]
+  },
+  {
+   "group": "contact",
+   "prompt": "A small mouse giving medicine to a huge lion in bed.",
+   "questions": [
+    [
+     "Is there a lion in a bed?",
+     "yes"
+    ],
+    [
+     "Is the mouse holding something for the lion?",
+     "yes"
+    ]
+   ],
+   "written": "A small mouse holds a medicine bottle in its paws and pours it into a lion’s mouth. A huge lion lies in a bed while the mouse feeds it.",
+   "anima": [
+    true,
+    true
+   ],
+   "with_9b": [
+    false,
+    true
+   ]
+  },
+  {
+   "group": "contact",
+   "prompt": "An old lady arm wrestling a muscular demon at a table.",
+   "questions": [
+    [
+     "Is an old woman arm wrestling?",
+     "yes"
+    ],
+    [
+     "Is there a demon?",
+     "yes"
+    ]
+   ],
+   "written": "An old woman and a muscular demon sit at a table. They press their elbows and hands together on the wood while arm wrestling.",
+   "anima": [
+    true,
+    false
+   ],
+   "with_9b": [
+    true,
+    true
+   ]
+  },
+  {
+   "group": "contact",
+   "prompt": "A duck leading a blindfolded wolf by the hand.",
+   "questions": [
+    [
+     "Is the wolf blindfolded?",
+     "yes"
+    ],
+    [
+     "Is the duck blindfolded?",
+     "no"
+    ]
+   ],
+   "written": "A duck holds the paw of a wolf wearing a blindfold over its eyes. The duck leads the blindfolded wolf forward.",
+   "anima": [
+    true,
+    false
+   ],
+   "with_9b": [
+    true,
+    true
+   ]
+  },
+  {
+   "group": "contact",
+   "prompt": "A bride catching a falling clown in her arms.",
+   "questions": [
+    [
+     "Is the bride holding the clown?",
+     "yes"
+    ],
+    [
+     "Is there a clown?",
+     "yes"
+    ]
+   ],
+   "written": "A bride in a white wedding dress catches a falling clown in her arms. The clown wears a red nose and a striped suit.",
+   "anima": [
+    false,
+    true
+   ],
+   "with_9b": [
+    true,
+    true
+   ]
+  },
+  {
+   "group": "contact",
+   "prompt": "A vampire having his teeth checked by an adult dentist.",
+   "questions": [
+    [
+     "Is a dentist looking into the mouth of a vampire?",
+     "yes"
+    ],
+    [
+     "Is the vampire the one sitting or lying in the chair?",
+     "yes"
+    ]
+   ],
+   "written": "A vampire with fangs sits in a dental chair while an adult dentist in a white coat checks his teeth with a mirror and tool.",
+   "anima": [
+    false,
+    false
+   ],
+   "with_9b": [
+    true,
+    true
+   ]
+  },
+  {
+   "group": "contact",
+   "prompt": "A bear hugging a crying lumberjack from behind.",
+   "questions": [
+    [
+     "Is the bear behind the man, hugging him?",
+     "yes"
+    ],
+    [
+     "Is the man crying?",
+     "yes"
+    ]
+   ],
+   "written": "A bear wraps its arms around a lumberjack from behind. The lumberjack wears a wide-brimmed hat and holds an axe while tears stream down his face.",
+   "anima": [
+    true,
+    true
+   ],
+   "with_9b": [
+    true,
+    true
+   ]
+  },
+  {
+   "group": "contact",
+   "prompt": "An adult queen kneeling and putting a crown on a farmer.",
+   "questions": [
+    [
+     "Is the woman putting a crown on the head of the man?",
+     "yes"
+    ],
+    [
+     "Is the woman kneeling?",
+     "yes"
+    ]
+   ],
+   "written": "An adult queen kneels and places a crown on the head of a farmer.",
+   "anima": [
+    true,
+    false
+   ],
+   "with_9b": [
+    false,
+    false
+   ]
+  },
+  {
+   "group": "contact",
+   "prompt": "A turtle racing on a skateboard while a hare pushes it.",
+   "questions": [
+    [
+     "Is the turtle on a skateboard?",
+     "yes"
+    ],
+    [
+     "Is the hare on the skateboard?",
+     "no"
+    ],
+    [
+     "Is there a hare or rabbit pushing?",
+     "yes"
+    ]
+   ],
+   "written": "A turtle with a shell rides a skateboard while a hare with long ears pushes the board with both hands. They race forward together.",
+   "anima": [
+    true,
+    false
+   ],
+   "with_9b": [
+    false,
+    false
+   ]
+  },
+  {
+   "group": "contact",
+   "prompt": "A policeman being handcuffed by a thief in a striped shirt.",
+   "questions": [
+    [
+     "Is the policeman wearing handcuffs?",
+     "yes"
+    ],
+    [
+     "Is the person in the striped shirt wearing handcuffs?",
+     "no"
+    ]
+   ],
+   "written": "A policeman in a dark uniform and hat holds a metal handcuff around a thief's wrist. The thief wears a striped shirt and stands facing the officer.",
+   "anima": [
+    true,
+    false
+   ],
+   "with_9b": [
+    false,
+    false
+   ]
+  },
+  {
+   "group": "contact",
+   "prompt": "A zombie doing the makeup of an adult actress in front of a mirror.",
+   "questions": [
+    [
+     "Is the zombie applying makeup to the woman?",
+     "yes"
+    ],
+    [
+     "Is there a mirror?",
+     "yes"
+    ]
+   ],
+   "written": "A zombie with pale skin and tattered clothes applies makeup to an adult actress using a brush. The actress sits in front of a mirror while the zombie works on her face.",
+   "anima": [
+    false,
+    false
+   ],
+   "with_9b": [
+    true,
+    true
+   ]
+  },
+  {
+   "group": "contact",
+   "prompt": "A crab holding hands with an octopus, walking on the sea floor.",
+   "questions": [
+    [
+     "Is the crab touching the octopus?",
+     "yes"
+    ],
+    [
+     "Are there both a crab and an octopus?",
+     "yes"
+    ]
+   ],
+   "written": "A crab and an octopus hold claws together while walking across the sea floor. Their joined appendages move forward over the sand.",
+   "anima": [
+    true,
+    true
+   ],
+   "with_9b": [
+    false,
+    true
+   ]
+  },
+  {
+   "group": "contact",
+   "prompt": "An old king handing his sword to a kneeling squirrel.",
+   "questions": [
+    [
+     "Is there a squirrel in front of a king?",
+     "yes"
+    ],
+    [
+     "Is the king giving a sword to the squirrel?",
+     "yes"
+    ]
+   ],
+   "written": "An old king with a crown and a sword hands the blade to a kneeling squirrel. The squirrel holds the hilt with its paws.",
+   "anima": [
+    true,
+    false
+   ],
+   "with_9b": [
+    false,
+    true
+   ]
+  },
+  {
+   "group": "contact",
+   "prompt": "A gorilla in a suit tasting a pie that an adult baker offers him.",
+   "questions": [
+    [
+     "Is the baker holding out a pie to the gorilla?",
+     "yes"
+    ],
+    [
+     "Is the gorilla wearing a suit?",
+     "yes"
+    ]
+   ],
+   "written": "A gorilla in a suit holds a pie to his mouth. An adult baker offers the pie to the gorilla.",
+   "anima": [
+    true,
+    false
+   ],
+   "with_9b": [
+    true,
+    false
+   ]
+  },
+  {
+   "group": "contact",
+   "prompt": "A sheep shearing a man's beard with clippers.",
+   "questions": [
+    [
+     "Is the sheep holding clippers or a razor?",
+     "yes"
+    ],
+    [
+     "Is the man holding clippers or a razor?",
+     "no"
+    ]
+   ],
+   "written": "A sheep holds electric clippers in its mouth and shaves a man's beard. The man sits still while the sheep works.",
+   "anima": [
+    false,
+    false
+   ],
+   "with_9b": [
+    false,
+    false
+   ]
+  },
+  {
+   "group": "contact",
+   "prompt": "An astronaut walking an alien on a leash, the alien is on all fours.",
+   "questions": [
+    [
+     "Is the astronaut holding a leash?",
+     "yes"
+    ],
+    [
+     "Is the alien the one on the leash?",
+     "yes"
+    ]
+   ],
+   "written": "An astronaut walks an alien on a leash. The alien walks on all fours beside the astronaut. The astronaut holds the leash with one hand.",
+   "anima": [
+    true,
+    true
+   ],
+   "with_9b": [
+    true,
+    true
+   ]
+  },
+  {
+   "group": "contact",
+   "prompt": "An adult woman balancing on the hands of a man who is lying on the ground.",
+   "questions": [
+    [
+     "Is the man lying on the ground?",
+     "yes"
+    ],
+    [
+     "Is the woman above the man?",
+     "yes"
+    ]
+   ],
+   "written": "An adult woman balances on the hands of a man lying on the ground. The man supports her weight with his palms.",
+   "anima": [
+    true,
+    true
+   ],
+   "with_9b": [
+    true,
+    true
+   ]
+  },
+  {
+   "group": "contact",
+   "prompt": "A cat reading the palm of a fortune teller.",
+   "questions": [
+    [
+     "Is the cat touching or looking at the open hand of the person?",
+     "yes"
+    ],
+    [
+     "Is there a cat?",
+     "yes"
+    ]
+   ],
+   "written": "A fortune teller holds out a hand for a cat to read the palm. The cat sits close and touches the skin with its paw.",
+   "anima": [
+    false,
+    false
+   ],
+   "with_9b": [
+    false,
+    true
+   ]
+  },
+  {
+   "group": "traits",
+   "prompt": "A tall man with a mohawk in a pink bathrobe talking to a bald woman in a grey suit.",
+   "questions": [
+    [
+     "Is the man wearing a pink bathrobe?",
+     "yes"
+    ],
+    [
+     "Is the woman bald?",
+     "yes"
+    ],
+    [
+     "Is the woman wearing a grey suit?",
+     "yes"
+    ],
+    [
+     "Does the man have a mohawk?",
+     "yes"
+    ]
+   ],
+   "written": "A tall man with a mohawk wears a pink bathrobe and talks to a bald woman in a grey suit.",
+   "anima": [
+    true,
+    true
+   ],
+   "with_9b": [
+    true,
+    true
+   ]
+  },
+  {
+   "group": "traits",
+   "prompt": "Two old men on a bench, one with a red hat and a white beard, the other with a green hat and a black mustache.",
+   "questions": [
+    [
+     "Is the man with the white beard wearing a red hat?",
+     "yes"
+    ],
+    [
+     "Is the man with the black mustache wearing a green hat?",
+     "yes"
+    ]
+   ],
+   "written": "Two old men sit on a bench. One wears a red hat and has a white beard. The other wears a green hat and has a black mustache.",
+   "anima": [
+    true,
+    true
+   ],
+   "with_9b": [
+    true,
+    true
+   ]
+  },
+  {
+   "group": "traits",
+   "prompt": "A blonde adult woman with an eyepatch and a dark-haired man with a scar on his cheek, back to back.",
+   "questions": [
+    [
+     "Is the woman wearing an eyepatch?",
+     "yes"
+    ],
+    [
+     "Is the man wearing an eyepatch?",
+     "no"
+    ],
+    [
+     "Does the woman have blonde hair?",
+     "yes"
+    ]
+   ],
+   "written": "A blonde woman with an eyepatch over one eye stands back to back with a dark-haired man who has a scar on his cheek.",
+   "anima": [
+    true,
+    true
+   ],
+   "with_9b": [
+    true,
+    false
+   ]
+  },
+  {
+   "group": "traits",
+   "prompt": "An orange cat with a blue bow tie sits next to a black cat with a yellow hat.",
+   "questions": [
+    [
+     "Is the orange cat wearing a blue bow tie?",
+     "yes"
+    ],
+    [
+     "Is the black cat wearing a yellow hat?",
+     "yes"
+    ]
+   ],
+   "written": "An orange cat with a blue bow tie sits beside a black cat wearing a yellow hat. Both cats sit next to each other.",
+   "anima": [
+    true,
+    true
+   ],
+   "with_9b": [
+    true,
+    true
+   ]
+  },
+  {
+   "group": "traits",
+   "prompt": "A woman with green hair and red boots playing cards with a man with purple hair and white gloves.",
+   "questions": [
+    [
+     "Does the woman have green hair?",
+     "yes"
+    ],
+    [
+     "Does the man have purple hair?",
+     "yes"
+    ],
+    [
+     "Is the man wearing white gloves?",
+     "yes"
+    ]
+   ],
+   "written": "A woman with green hair and red boots holds cards in her hands. A man with purple hair and white gloves holds cards in his hands. They sit facing each other playing cards.",
+   "anima": [
+    true,
+    true
+   ],
+   "with_9b": [
+    true,
+    true
+   ]
+  },
+  {
+   "group": "traits",
+   "prompt": "A silver robot with one red eye beside a golden robot with two blue eyes.",
+   "questions": [
+    [
+     "Is there a silver robot?",
+     "yes"
+    ],
+    [
+     "Is there a golden robot?",
+     "yes"
+    ],
+    [
+     "Does the golden robot have blue eyes?",
+     "yes"
+    ],
+    [
+     "Does the silver robot have a red eye?",
+     "yes"
+    ]
+   ],
+   "written": "A silver robot with one red eye stands beside a golden robot with two blue eyes.",
+   "anima": [
+    true,
+    true
+   ],
+   "with_9b": [
+    true,
+    true
+   ]
+  },
+  {
+   "group": "traits",
+   "prompt": "An adult couple: she wears a man's black tuxedo, he wears a flowery yellow shirt.",
+   "questions": [
+    [
+     "Is the woman wearing a black tuxedo?",
+     "yes"
+    ],
+    [
+     "Is the man wearing a yellow shirt?",
+     "yes"
+    ]
+   ],
+   "written": "A woman wears a man's black tuxedo. A man wears a flowery yellow shirt. They stand together as a couple.",
+   "anima": [
+    false,
+    false
+   ],
+   "with_9b": [
+    true,
+    true
+   ]
+  },
+  {
+   "group": "traits",
+   "prompt": "A fat king in a blue cloak and a thin jester in orange stripes, both laughing.",
+   "questions": [
+    [
+     "Is the king wearing a blue cloak?",
+     "yes"
+    ],
+    [
+     "Is the jester wearing orange?",
+     "yes"
+    ],
+    [
+     "Is the jester thinner than the king?",
+     "yes"
+    ]
+   ],
+   "written": "A fat king in a blue cloak stands next to a thin jester in orange stripes. Both men laugh together.",
+   "anima": [
+    true,
+    true
+   ],
+   "with_9b": [
+    true,
+    true
+   ]
+  },
+  {
+   "group": "traits",
+   "prompt": "A white rabbit with a pocket watch and a brown rabbit with a monocle having tea.",
+   "questions": [
+    [
+     "Is the white rabbit holding a pocket watch?",
+     "yes"
+    ],
+    [
+     "Is the brown rabbit wearing a monocle?",
+     "yes"
+    ]
+   ],
+   "written": "A white rabbit holds a pocket watch in one paw. A brown rabbit wears a monocle over one eye. They sit together drinking tea from small cups.",
+   "anima": [
+    true,
+    true
+   ],
+   "with_9b": [
+    true,
+    true
+   ]
+  },
+  {
+   "group": "traits",
+   "prompt": "A grandmother with pink sunglasses and a leather jacket next to a grandfather with a purple tracksuit.",
+   "questions": [
+    [
+     "Is the old woman wearing pink sunglasses?",
+     "yes"
+    ],
+    [
+     "Is the old woman wearing a leather jacket?",
+     "yes"
+    ],
+    [
+     "Is the old man wearing a purple tracksuit?",
+     "yes"
+    ]
+   ],
+   "written": "A grandmother wearing pink sunglasses and a leather jacket stands next to a grandfather wearing a purple tracksuit.",
+   "anima": [
+    true,
+    true
+   ],
+   "with_9b": [
+    true,
+    true
+   ]
+  },
+  {
+   "group": "traits",
+   "prompt": "A tanned man with white hair and a pale adult woman with black hair, he wears an earring and she wears glasses.",
+   "questions": [
+    [
+     "Does the man have white hair?",
+     "yes"
+    ],
+    [
+     "Does the woman have black hair?",
+     "yes"
+    ],
+    [
+     "Is the woman wearing glasses?",
+     "yes"
+    ],
+    [
+     "Is the man wearing glasses?",
+     "no"
+    ]
+   ],
+   "written": "A tanned man with white hair and an earring stands beside a pale adult woman with black hair and glasses.",
+   "anima": [
+    true,
+    true
+   ],
+   "with_9b": [
+    true,
+    true
+   ]
+  },
+  {
+   "group": "traits",
+   "prompt": "Three wizards with pointy hats, one hat is green, one is purple and one is white.",
+   "questions": [
+    [
+     "How many wizards are there? Answer only with a number.",
+     "3"
+    ],
+    [
+     "Is there a wizard with a green hat?",
+     "yes"
+    ],
+    [
+     "Is there a wizard with a purple hat?",
+     "yes"
+    ],
+    [
+     "Is there a wizard with a white hat?",
+     "yes"
+    ]
+   ],
+   "written": "Three wizards stand together. One wears a green pointy hat, one wears a purple pointy hat, and one wears a white pointy hat.",
+   "anima": [
+    true,
+    true
+   ],
+   "with_9b": [
+    true,
+    true
+   ]
+  },
+  {
+   "group": "doing",
+   "prompt": "A nun riding a motorbike while a priest takes a photo of her.",
+   "questions": [
+    [
+     "Is a nun riding a motorbike?",
+     "yes"
+    ],
+    [
+     "Is a priest holding a camera?",
+     "yes"
+    ]
+   ],
+   "written": "A nun in a black habit rides a motorbike with both hands on the handlebars. A priest in a black suit holds a camera to take a photo of her.",
+   "anima": [
+    true,
+    true
+   ],
+   "with_9b": [
+    true,
+    true
+   ]
+  },
+  {
+   "group": "doing",
+   "prompt": "An old man knitting next to a tattooed biker who is ironing a shirt.",
+   "questions": [
+    [
+     "Is an old man knitting?",
+     "yes"
+    ],
+    [
+     "Is the biker ironing?",
+     "yes"
+    ]
+   ],
+   "written": "An old man knits with needles while a tattooed biker presses a shirt with an iron. They sit side by side.",
+   "anima": [
+    false,
+    false
+   ],
+   "with_9b": [
+    false,
+    false
+   ]
+  },
+  {
+   "group": "doing",
+   "prompt": "A penguin at the piano and a walrus singing into a microphone.",
+   "questions": [
+    [
+     "Is the penguin playing a piano?",
+     "yes"
+    ],
+    [
+     "Is the walrus singing into a microphone?",
+     "yes"
+    ]
+   ],
+   "written": "A penguin sits at a piano and plays the keys with its flippers. A walrus sings into a microphone held in front of its mouth.",
+   "anima": [
+    false,
+    false
+   ],
+   "with_9b": [
+    true,
+    false
+   ]
+  },
+  {
+   "group": "doing",
+   "prompt": "A man washing the dishes and an adult woman repairing a television in the same room.",
+   "questions": [
+    [
+     "Is the man washing dishes?",
+     "yes"
+    ],
+    [
+     "Is the woman repairing a television?",
+     "yes"
+    ]
+   ],
+   "written": "A man washes dishes in a sink. An adult woman repairs a television with tools in her hands. They are in the same room.",
+   "anima": [
+    false,
+    false
+   ],
+   "with_9b": [
+    true,
+    false
+   ]
+  },
+  {
+   "group": "doing",
+   "prompt": "A dragon blowing out birthday candles while a knight claps.",
+   "questions": [
+    [
+     "Is there a dragon in front of a cake with candles?",
+     "yes"
+    ],
+    [
+     "Is the knight clapping?",
+     "yes"
+    ]
+   ],
+   "written": "A large dragon with scales and wings blows out birthday candles on a cake. A knight in armor claps his hands to celebrate.",
+   "anima": [
+    false,
+    false
+   ],
+   "with_9b": [
+    true,
+    false
+   ]
+  },
+  {
+   "group": "doing",
+   "prompt": "A scientist asleep on the desk and her robot writing on the blackboard.",
+   "questions": [
+    [
+     "Is a person asleep on a desk?",
+     "yes"
+    ],
+    [
+     "Is a robot writing on a blackboard?",
+     "yes"
+    ]
+   ],
+   "written": "A female scientist sleeps on a desk. A robot writes on a blackboard with a hand holding a marker.",
+   "anima": [
+    false,
+    true
+   ],
+   "with_9b": [
+    false,
+    true
+   ]
+  },
+  {
+   "group": "doing",
+   "prompt": "Two cowboys, one is milking a cow and the other is playing the banjo.",
+   "questions": [
+    [
+     "Is a man milking a cow?",
+     "yes"
+    ],
+    [
+     "Is a man playing a banjo?",
+     "yes"
+    ]
+   ],
+   "written": "Two cowboys stand together. One milks a cow with both hands. The other plays a banjo with both hands.",
+   "anima": [
+    false,
+    false
+   ],
+   "with_9b": [
+    false,
+    false
+   ]
+  },
+  {
+   "group": "doing",
+   "prompt": "A frog cooking pancakes and a crow setting the table.",
+   "questions": [
+    [
+     "Is the frog cooking?",
+     "yes"
+    ],
+    [
+     "Is there a crow next to a table?",
+     "yes"
+    ]
+   ],
+   "written": "A frog stands at a stove and flips a pancake with a spatula. A crow places plates on a wooden table.",
+   "anima": [
+    false,
+    false
+   ],
+   "with_9b": [
+    true,
+    true
+   ]
+  },
+  {
+   "group": "doing",
+   "prompt": "An adult woman chopping wood with an axe while a man drinks tea in a rocking chair.",
+   "questions": [
+    [
+     "Is the woman holding an axe?",
+     "yes"
+    ],
+    [
+     "Is the man sitting and holding a cup?",
+     "yes"
+    ]
+   ],
+   "written": "A woman chops wood with an axe held in both hands. A man sits in a rocking chair and drinks tea from a cup.",
+   "anima": [
+    true,
+    true
+   ],
+   "with_9b": [
+    true,
+    true
+   ]
+  },
+  {
+   "group": "doing",
+   "prompt": "A ghost vacuuming the carpet, a skeleton watching television on the sofa.",
+   "questions": [
+    [
+     "Is the ghost using a vacuum cleaner?",
+     "yes"
+    ],
+    [
+     "Is the skeleton sitting on a sofa?",
+     "yes"
+    ]
+   ],
+   "written": "A translucent ghost pushes a vacuum cleaner across a carpet. A skeleton sits on a sofa and looks at a television screen.",
+   "anima": [
+    false,
+    false
+   ],
+   "with_9b": [
+    true,
+    true
+   ]
+  },
+  {
+   "group": "three",
+   "prompt": "A pirate, a ninja and an astronaut waiting together at a bus stop.",
+   "questions": [
+    [
+     "How many characters are there? Answer only with a number.",
+     "3"
+    ],
+    [
+     "Is there a pirate?",
+     "yes"
+    ],
+    [
+     "Is there a ninja?",
+     "yes"
+    ],
+    [
+     "Is there an astronaut?",
+     "yes"
+    ]
+   ],
+   "written": "A pirate with a tricorn hat and a sword waits beside a ninja in a black mask and shuriken. An astronaut in a white suit stands with them at a bus stop sign. They wait together.",
+   "anima": [
+    false,
+    true
+   ],
+   "with_9b": [
+    true,
+    true
+   ]
+  },
+  {
+   "group": "three",
+   "prompt": "A band of three: a fox on drums, a bear on bass guitar and a deer singing.",
+   "questions": [
+    [
+     "Is the fox playing drums?",
+     "yes"
+    ],
+    [
+     "Is the bear playing a guitar?",
+     "yes"
+    ],
+    [
+     "Is the deer singing?",
+     "yes"
+    ]
+   ],
+   "written": "A fox hits drums with drumsticks. A bear holds a bass guitar and strums the strings. A deer sings. They stand together as a band of three.",
+   "anima": [
+    false,
+    true
+   ],
+   "with_9b": [
+    true,
+    true
+   ]
+  },
+  {
+   "group": "three",
+   "prompt": "An old wizard, an adult elf archer with a bow and a dwarf with an axe around a campfire.",
+   "questions": [
+    [
+     "How many characters are there? Answer only with a number.",
+     "3"
+    ],
+    [
+     "Is there an elf with a bow?",
+     "yes"
+    ],
+    [
+     "Is there a dwarf with an axe?",
+     "yes"
+    ]
+   ],
+   "written": "An old wizard sits near a campfire. An adult elf archer holds a bow. A dwarf holds an axe. They stand around the fire.",
+   "anima": [
+    true,
+    false
+   ],
+   "with_9b": [
+    true,
+    true
+   ]
+  },
+  {
+   "group": "three",
+   "prompt": "A doctor, a chef and a policewoman sharing one umbrella in the rain.",
+   "questions": [
+    [
+     "How many people are there? Answer only with a number.",
+     "3"
+    ],
+    [
+     "Is there a chef?",
+     "yes"
+    ],
+    [
+     "Is there a police officer?",
+     "yes"
+    ],
+    [
+     "Is there a doctor?",
+     "yes"
+    ]
+   ],
+   "written": "A doctor in a white coat, a chef in a white hat and apron, and a policewoman in a uniform stand under one black umbrella. Rain falls around them.",
+   "anima": [
+    false,
+    false
+   ],
+   "with_9b": [
+    true,
+    true
+   ]
+  },
+  {
+   "group": "three",
+   "prompt": "A cat, a dog and a parrot in a rowing boat, the parrot is rowing.",
+   "questions": [
+    [
+     "Is there a cat?",
+     "yes"
+    ],
+    [
+     "Is there a dog?",
+     "yes"
+    ],
+    [
+     "Is the parrot holding an oar?",
+     "yes"
+    ]
+   ],
+   "written": "A cat, a dog and a parrot sit in a rowing boat. The parrot holds an oar and rows the boat.",
+   "anima": [
+    false,
+    false
+   ],
+   "with_9b": [
+    false,
+    true
+   ]
+  }
+ ]
+}

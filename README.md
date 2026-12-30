@@ -354,6 +354,7 @@ No group isolates one attribute: each moves composition, structure, texture and 
 - **`thinking` (advanced):** how much the 9B may think before it writes; `0` writes at once. Used in `caption` up to 60 words and in `detailed` above 60; the row says `NOT USED` otherwise.
 - **`adapter` (advanced, experimental):** `off` by default. With an adapter file (`9b_adapter` in its name, in `models/text_encoders`) the `clip` output reads the prompt with the 9B, mixed with Anima's own encoder by `adapter_amount`. Connect `clip` and `model`. The negative stays with Anima's encoder unless `negative_from_anima` is off.
 - **With LoRAs:** the `model` input is only for mixing the two readings and does not reach the image. Connect the LoRA node's `MODEL` to the KSampler too, and its `CLIP` to this node's `clip`, never after it.
+- **Measured:** on 45 hard scenes with two seeds, Anima drew 49 of 90 as asked with the sentence as typed and 67 with the 9B's text ([results](tools/RESULTS.md#a-9b-that-writes-the-prompt)).
 - **Limits:** it can still name what you asked to leave out ("without glasses"), and `detailed` can add something odd. Read `text` before a long batch.
 
 #### 32. `Anima Prompt Preview`
