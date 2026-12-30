@@ -43,17 +43,17 @@ const LEGACY_SINGLE_PROFILE_MAP = {
 const DUAL_PROFILES = {
     "HiRes Standard 1.5x (er_sde 30s -> er_sde + beta57 16s @ 0.42 denoise)": [
         30, 4.5, "er_sde", "normal", 1.0, 0.0,
-        "Latent 16ch Variance-Preserving Bicubic", 1.5,
+        "Pixel-Space VAE Round-Trip (Lanczos 32px)", 1.5,
         16, 4.0, "er_sde", "anima_beta57", 0.42, 3.6,
     ],
     "Aesthetic Painterly 1.5x (er_sde 32s -> euler_a + beta57 18s @ 0.45 denoise)": [
         32, 4.2, "er_sde", "beta", 1.0, 0.0,
-        "Latent 16ch Variance-Preserving Bicubic", 1.5,
+        "Pixel-Space VAE Round-Trip (Lanczos 32px)", 1.5,
         18, 3.8, "euler_ancestral", "anima_beta57", 0.45, 3.5,
     ],
     "Base-to-Turbo Fast HiRes 1.5x (er_sde 30s CFG 4.5 -> euler 8s CFG 1.0 @ 0.38 denoise)": [
         30, 4.5, "er_sde", "normal", 1.0, 0.0,
-        "Latent 16ch Variance-Preserving Bicubic", 1.5,
+        "Pixel-Space VAE Round-Trip (Lanczos 32px)", 1.5,
         8, 1.0, "euler", "normal", 0.38, 3.5,
     ],
     "Same-Res Texture & Lineart Refiner 1.0x (30s -> 12s @ 0.28 denoise)": [
@@ -71,25 +71,25 @@ const TRIPLE_PROFILES = {
         1.75, 12, 3.2, "euler", "anima_beta57", 0.2, 3.0,
     ],
     "Progressive Staircase 1.0x -> 1.35x -> 1.75x (Ultra-Res Poster Pipeline)": [
-        "Latent 16ch Variance-Preserving Bicubic",
+        "Pixel-Space VAE Round-Trip (Lanczos 32px)",
         28, 4.5, "er_sde", "normal", 1.0, 0.0,
-        1.35, 16, 4.0, "er_sde", "beta", 0.48, 3.5,
+        1.35, 16, 4.0, "euler", "anima_beta57", 0.38, 3.0,
         1.75, 12, 3.4, "euler", "anima_beta57", 0.26, 4.0,
     ],
     "Progressive 2x Master 1.0x -> 1.5x -> 2.0x (4 MP Studio Illustration)": [
-        "Latent 16ch Variance-Preserving Bicubic",
+        "Pixel-Space VAE Round-Trip (Lanczos 32px)",
         30, 4.5, "er_sde", "normal", 1.0, 0.0,
-        1.5, 18, 4.0, "er_sde", "beta", 0.46, 3.6,
+        1.5, 18, 4.0, "euler", "anima_beta57", 0.38, 3.0,
         2.0, 14, 3.5, "euler", "anima_beta57", 0.28, 4.2,
     ],
     "Concept -> Aesthetic Bridge 1.5x -> Micro-Polish 1.5x (Lock Res at Stage 2)": [
-        "Latent 16ch Variance-Preserving Bicubic",
+        "Pixel-Space VAE Round-Trip (Lanczos 32px)",
         28, 4.5, "er_sde", "normal", 1.0, 0.0,
-        1.5, 16, 4.0, "er_sde", "beta", 0.45, 3.6,
+        1.5, 16, 4.0, "euler", "anima_beta57", 0.38, 3.0,
         1.5, 10, 3.2, "euler", "anima_beta57", 0.22, 3.6,
     ],
     "Hybrid Base -> Aesthetic -> Turbo Polish (Fast 3-Stage Studio)": [
-        "Latent 16ch Variance-Preserving Bicubic",
+        "Pixel-Space VAE Round-Trip (Lanczos 32px)",
         28, 4.5, "er_sde", "normal", 1.0, 0.0,
         1.4, 14, 4.0, "er_sde", "beta", 0.46, 3.5,
         1.75, 6, 1.0, "euler", "normal", 0.28, 3.9,
@@ -710,7 +710,7 @@ export function setupAnimaDualPassKSamplerUI(node) {
             actions: [
                 {
                     label: "HiRes 1.5x",
-                    tooltip: `<strong>HiRes Standard 1.5x</strong><br>30-step Pass 1 (er_sde) scaled 1.5x via 16ch bicubic bridge, refined in Pass 2 (16 steps, beta57, 0.42 denoise).`,
+                    tooltip: `<strong>HiRes Standard 1.5x</strong><br>30-step Pass 1 (er_sde) scaled 1.5x in pixel space (connect the VAE), refined in Pass 2 (16 steps, beta57, 0.42 denoise).`,
                     onClick: () =>
                         applyPreset("HiRes Standard 1.5x (er_sde 30s -> er_sde + beta57 16s @ 0.42 denoise)"),
                     isActive: () => wPreset?.value === "HiRes Standard 1.5x (er_sde 30s -> er_sde + beta57 16s @ 0.42 denoise)",
@@ -801,7 +801,7 @@ export function setupAnimaDualPassKSamplerUI(node) {
         createStyledComboWidget(node, wMethod, {
             tag: "BRIDGE",
             tagColor: HADES_THEME.amber,
-            tooltip: `<strong>Inter-Pass Latent Bridge</strong><br>Method used to transition Pass 1 latents into Pass 2. 16ch Variance-Preserving Bicubic preserves latent statistics and snaps strictly to 32px boundaries.`,
+            tooltip: `<strong>Inter-Pass Latent Bridge</strong><br>How Pass 1 is enlarged before Pass 2. Pixel-Space gives clean lines and needs the VAE connected; the two latent methods are faster but leave rough edges and blotchy skin.`,
         })
     );
     const scaleWidget = node.addCustomWidget(
@@ -1098,7 +1098,7 @@ export function setupAnimaTriplePassKSamplerUI(node) {
                 },
                 {
                     label: "1.35→1.75x",
-                    tooltip: `<strong>Progressive Staircase (1.0x -> 1.35x -> 1.75x)</strong><br>Curated 3-stage poster pipeline: 28-step draft, 1.35x bridge at 0.48 denoise, and 1.75x final surface polish.`,
+                    tooltip: `<strong>Progressive Staircase (1.0x -> 1.35x -> 1.75x)</strong><br>Curated 3-stage poster pipeline: 28-step draft, 1.35x bridge at 0.38 denoise, and 1.75x final surface polish.`,
                     onClick: () =>
                         applyPreset("Progressive Staircase 1.0x -> 1.35x -> 1.75x (Ultra-Res Poster Pipeline)"),
                     isActive: () => wPreset?.value === "Progressive Staircase 1.0x -> 1.35x -> 1.75x (Ultra-Res Poster Pipeline)",

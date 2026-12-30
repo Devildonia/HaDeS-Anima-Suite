@@ -407,7 +407,7 @@ No group isolates one attribute: each moves composition, structure, texture and 
 - **Class:** `HaDeSAnimaDualPassKSampler`
 - **Purpose:** Composition pass followed by an upscaled refinement pass (`1.25x`–`2.0x`), with the intermediate size snapped to 32 px.
 - **Features:**
-  - **Latent bridge:** bicubic latent upscale that restores per-channel mean / std on the 16 channels (bicubic lowers latent variance), or a `Pixel-Space VAE Round-Trip (Lanczos 32px)`.
+  - **Bridge between passes:** `Pixel-Space VAE Round-Trip (Lanczos 32px)`, the default, enlarges the decoded picture: connect the `vae`. The two latent methods skip the VAE but leave rough edges and blotchy skin that pass 2 redraws as they are; without a `vae` the node falls back to the latent and says so in the console.
   - **`model_pass2`:** optional different model for the refinement pass, e.g. composition with a character LoRA, detail with Anima-Aesthetic or Turbo. This is also the way to get Model 2 detail on Model 1's composition.
 
 #### 13. `Anima Triple-Pass KSampler`
@@ -476,7 +476,7 @@ Both the classic LiteGraph canvas and the Vue node renderer (*Nodes 2.0*, `Comfy
 ## Example Workflows (`examples/`)
 
 1. **`HaDeS Anima Suite - Simple Pass Generation Example.json`:** `Anima Loader`, Prompt Studio, Latent, `Anima KSampler`, VAE decode and `Anima Image Saver`.
-2. **`HaDeS Anima Suite - Dual Pass Generation Example.json`:** composition at 1.0 MP and a 1.5x refinement pass with the 16-channel latent bridge and `model_pass2`.
+2. **`HaDeS Anima Suite - Dual Pass Generation Example.json`:** composition at 1.0 MP and a 1.5x refinement pass with the pixel-space bridge and `model_pass2`.
 3. **`HaDeS Anima Suite - Triple Pass Generation Example.json`:** `1.0x → 1.35x → 1.75x` with `Anima Triple-Pass KSampler`.
 4. **`HaDeS Anima Suite - Artist Picker & Sampler Metadata Example.json`:** the Simple Pass graph with `Anima Artist & Character Picker` feeding Prompt Studio's artist / character inputs (one listed artist plus one random draw) and `Anima Sampler Metadata` reading the KSampler's info for the metadata nodes of other packs; previews show its values.
 5. **`HaDeS Anima Suite - LoRA Toolkit Example.json`:** `Anima Universal LoRA Remapper` and `Anima Multi-LoRA` (with a strength per block group) in the generation graph, plus a bypassed group with `Anima LoRA Extractor`, `Anima LoRA Resize` and `Anima LoRA Merger` (they write files to `models/loras`; enable a node with Ctrl+B).

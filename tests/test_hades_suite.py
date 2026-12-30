@@ -1222,6 +1222,28 @@ def test_12_anima_dual_pass_ksampler_16ch_upscale():
         assert tuple(final_lat["samples"].shape) == (1, 16, 192, 192)
         assert tuple(dec_img.shape) == (1, 1536, 1536, 3)
         assert "HybridModel=Yes" in info and "1536x1536px" in info
+        # The preset wins over the latent bridge passed in; every preset that upscales goes through pixels, as in the UI
+        pixel = "Pixel-Space VAE Round-Trip (Lanczos 32px)"
+        assert f"Bridge: {pixel} (1.50x" in info
+        assert dual.INPUT_TYPES()["required"]["upscale_method"][1]["default"] == pixel
+        bridges = [(p[6], p[7]) for p in dual.DUAL_PRESETS.values() if p] + [(p[0], p[7]) for p in hades.HaDeSAnimaTriplePassKSampler.TRIPLE_PRESETS.values() if p]
+        assert all(b == pixel for b, scale in bridges if scale > 1.0), bridges
+        with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "web", "hades_ksampler_ui.js"), encoding="utf-8") as f:
+            ui = f.read()
+        assert ui.count(f'"{pixel}"') >= 8 and "Latent 16ch Variance-Preserving Bicubic" not in ui
+
+        # Without a VAE it falls back to the latent and says so; at 1.0x there is nothing to warn about
+        warned = []
+        ks = hades.anima_ksampler_nodes
+        orig_warning = ks.logger.warning
+        ks.logger.warning = lambda msg, *a: warned.append(msg)
+        try:
+            hades.upscale_anima_latent_32px(base_lat, 1.0, pixel)
+            assert not warned
+            hades.upscale_anima_latent_32px(base_lat, 1.5, pixel)
+            assert len(warned) == 1 and "VAE" in warned[0]
+        finally:
+            ks.logger.warning = orig_warning
     finally:
         comfy.sample.sample = orig_sample
     print("[OK] Test 12: HaDeSAnimaDualPassKSampler (32px grid snap, 16ch variance restoration & hybrid model handoff) verified")

@@ -273,6 +273,8 @@ def upscale_anima_latent_32px(
     elif upscale_method == "Latent 16ch Sharp Bislerp":
         up_samples = _bislerp_latent_2d(samples, target_h_lat, target_w_lat)
     else:
+        if upscale_method == "Pixel-Space VAE Round-Trip (Lanczos 32px)":
+            logger.warning("[HaDeS Anima] Pixel-space bridge needs a VAE. None connected: upscaling the latent instead, which leaves rough edges.")
         # Latent 16ch Variance-Preserving Bicubic
         orig_ndim = samples.ndim
         if orig_ndim == 5:
@@ -634,17 +636,17 @@ class HaDeSAnimaDualPassKSampler:
         "Manual (Use Widget Settings)": None,
         "HiRes Standard 1.5x (er_sde 30s -> er_sde + beta57 16s @ 0.42 denoise)": (
             30, 4.5, "er_sde", "normal", 1.00, 0.0,
-            "Latent 16ch Variance-Preserving Bicubic", 1.50,
+            "Pixel-Space VAE Round-Trip (Lanczos 32px)", 1.50,
             16, 4.0, "er_sde", "anima_beta57", 0.42, 3.60,
         ),
         "Aesthetic Painterly 1.5x (er_sde 32s -> euler_a + beta57 18s @ 0.45 denoise)": (
             32, 4.2, "er_sde", "beta", 1.00, 0.0,
-            "Latent 16ch Variance-Preserving Bicubic", 1.50,
+            "Pixel-Space VAE Round-Trip (Lanczos 32px)", 1.50,
             18, 3.8, "euler_ancestral", "anima_beta57", 0.45, 3.50,
         ),
         "Base-to-Turbo Fast HiRes 1.5x (er_sde 30s CFG 4.5 -> euler 8s CFG 1.0 @ 0.38 denoise)": (
             30, 4.5, "er_sde", "normal", 1.00, 0.0,
-            "Latent 16ch Variance-Preserving Bicubic", 1.50,
+            "Pixel-Space VAE Round-Trip (Lanczos 32px)", 1.50,
             8, 1.0, "euler", "normal", 0.38, 3.50,
         ),
         "Same-Res Texture & Lineart Refiner 1.0x (30s -> 12s @ 0.28 denoise)": (
@@ -673,7 +675,7 @@ class HaDeSAnimaDualPassKSampler:
                 "denoise_pass1": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 1.0, "step": 0.01}),
                 "shift_pass1": ("FLOAT", {"default": 0.0, "min": 0.0, "max": 10.0, "step": 0.05, "tooltip": "Rectified Flow shift for this pass. 0 = inherit the shift already set on the model (Model Loader flow_shift or ModelSampling nodes)."}),
                 "upscale_method": (ANIMA_UPSCALE_METHODS, {
-                    "default": "Latent 16ch Variance-Preserving Bicubic"
+                    "default": "Pixel-Space VAE Round-Trip (Lanczos 32px)"
                 }),
                 "upscale_factor": ("FLOAT", {"default": 1.50, "min": 1.0, "max": 2.5, "step": 0.05}),
                 "steps_pass2": ("INT", {"default": 16, "min": 1, "max": 200, "step": 1}),
@@ -807,25 +809,25 @@ class HaDeSAnimaTriplePassKSampler:
             1.75, 12, 3.2, "euler", "anima_beta57", 0.20, 3.00,
         ),
         "Progressive Staircase 1.0x -> 1.35x -> 1.75x (Ultra-Res Poster Pipeline)": (
-            "Latent 16ch Variance-Preserving Bicubic",
+            "Pixel-Space VAE Round-Trip (Lanczos 32px)",
             28, 4.5, "er_sde", "normal", 1.00, 0.0,
-            1.35, 16, 4.0, "er_sde", "beta", 0.48, 3.50,
+            1.35, 16, 4.0, "euler", "anima_beta57", 0.38, 3.00,
             1.75, 12, 3.4, "euler", "anima_beta57", 0.26, 4.00,
         ),
         "Progressive 2x Master 1.0x -> 1.5x -> 2.0x (4 MP Studio Illustration)": (
-            "Latent 16ch Variance-Preserving Bicubic",
+            "Pixel-Space VAE Round-Trip (Lanczos 32px)",
             30, 4.5, "er_sde", "normal", 1.00, 0.0,
-            1.50, 18, 4.0, "er_sde", "beta", 0.46, 3.60,
+            1.50, 18, 4.0, "euler", "anima_beta57", 0.38, 3.00,
             2.00, 14, 3.5, "euler", "anima_beta57", 0.28, 4.20,
         ),
         "Concept -> Aesthetic Bridge 1.5x -> Micro-Polish 1.5x (Lock Res at Stage 2)": (
-            "Latent 16ch Variance-Preserving Bicubic",
+            "Pixel-Space VAE Round-Trip (Lanczos 32px)",
             28, 4.5, "er_sde", "normal", 1.00, 0.0,
-            1.50, 16, 4.0, "er_sde", "beta", 0.45, 3.60,
+            1.50, 16, 4.0, "euler", "anima_beta57", 0.38, 3.00,
             1.50, 10, 3.2, "euler", "anima_beta57", 0.22, 3.60,
         ),
         "Hybrid Base -> Aesthetic -> Turbo Polish (Fast 3-Stage Studio)": (
-            "Latent 16ch Variance-Preserving Bicubic",
+            "Pixel-Space VAE Round-Trip (Lanczos 32px)",
             28, 4.5, "er_sde", "normal", 1.00, 0.0,
             1.40, 14, 4.0, "er_sde", "beta", 0.46, 3.50,
             1.75, 6, 1.0, "euler", "normal", 0.28, 3.90,

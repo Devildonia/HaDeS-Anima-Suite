@@ -13,6 +13,8 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 - **Weights inside a sentence** in Anima Prompt Studio: `A woman holds a (red umbrella:2) in the rain, under a bridge.` was cut at its commas and reordered, because any weight made the line count as a tag list. The sentence now stays as written.
+- **Dirty lines after the upscale in Dual-Pass and Triple-Pass:** the latent bridge left bitten edges and blotchy skin, whatever the sampler, scheduler or denoise of the next pass. The pixel-space bridge is now the Dual-Pass default and the one every upscaling preset uses, in both nodes and in the Dual-Pass example. Connect the `vae`: without it the node still falls back to the latent, now with a warning. Workflows in `Manual` keep the bridge they were saved with.
+- **Repainted backgrounds and loose specks in three Triple-Pass presets** (`Progressive Staircase`, `Progressive 2x Master`, `Concept -> Aesthetic Bridge`): Stage 2 now uses the values of `Background-Safe` (`euler` + `anima_beta57`, denoise 0.38, shift 3.0).
 
 ---
 
