@@ -356,7 +356,7 @@ No group isolates one attribute: each moves composition, structure, texture and 
   - `use its style`: describes how the picture is made (technique, line, palette, light) and then your request. It is inspired by the style, not a copy of it.
 - **Kept as written:** `fixed_words` (quality tags, LoRA trigger words), artists with `@` and lettering in quotes.
 - **`seed`:** other details for the same request in `detailed`. While the node keeps its settings it keeps its text, too; after restarting ComfyUI a word can change.
-- **`thinking` (advanced):** how much the 9B may think before it writes; `0` writes at once. Used in `caption` up to 60 words and in `detailed` above 60; the row says `NOT USED` otherwise.
+- **`thinking` (advanced):** how much the 9B may think before it writes; `0` writes at once. Used in `caption` up to 60 words in `detailed` above 60, and always with a picture or `original`; the row says `NOT USED` otherwise.
 - **`adapter` (advanced, experimental):** `off` by default. With an adapter file (`9b_adapter` in its name, in `models/text_encoders`) the `clip` output reads the prompt with the 9B, mixed with Anima's own encoder by `adapter_amount`. Connect `clip` and `model`. The negative stays with Anima's encoder unless `negative_from_anima` is off.
 - **With LoRAs:** the `model` input is only for mixing the two readings and does not reach the image. Connect the LoRA node's `MODEL` to the KSampler too, and its `CLIP` to this node's `clip`, never after it.
 - **Measured:** on 45 hard scenes with two seeds, Anima drew 49 of 90 as asked with the sentence as typed and 69 with the 9B's text ([results](tools/RESULTS.md#a-9b-that-writes-the-prompt)).
@@ -392,7 +392,7 @@ No group isolates one attribute: each moves composition, structure, texture and 
 #### 33. `Anima Image Start`
 - **Class:** `HaDeSAnimaImageStart`
 - **Purpose:** loads an image at a size Anima draws well, ready for image to image and for the 9B Interpreter. It replaces the usual load, resize and VAE encode nodes.
-- **Use:** connect `latent` to the KSampler, with a denoise of 0.6-0.75, and `image` to the 9B Interpreter. `latent` needs the `vae`.
+- **Use:** connect `latent` to the KSampler, with a denoise of 0.6-0.75, and `image` to the 9B Interpreter. `latent` needs the `vae`; `width` and `height` give the size to other nodes.
 - **`size`:** `Auto` keeps the shape of the image; the buttons give it 1, 1.8 or 2.4 megapixels, and `megapixels` any other. The rest are fixed sizes. Every size is a multiple of 32 px.
 - **`fit`:** when the shapes differ, `crop the edges` fills the size and `keep it whole` cuts nothing and extends the colour of the edges. The image is never deformed.
 - **`prompt`:** the positive prompt saved inside the image by A1111-style tools, by the `Anima Image Saver` or in a ComfyUI workflow with core text nodes; empty when there is none. Quality tags (`masterpiece`, `score_9`, `highres`...) are left out, so you put your own.
