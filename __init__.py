@@ -2364,8 +2364,9 @@ from .anima_loader_nodes import (
 from .anima_multi_lora_nodes import HaDeSAnimaMultiLora
 from .anima_interpreter_nodes import HaDeSAnimaPromptInterpreter
 from .anima_image_saver_nodes import HaDeSAnimaImageSaver, record_outputs
+from .anima_prompt_preview_nodes import HaDeSAnimaPromptPreview
 
-for _recorded in (HaDeSAnimaPromptStudio, HaDeSAnimaKSampler, HaDeSAnimaDualPassKSampler, HaDeSAnimaTriplePassKSampler):
+for _recorded in (HaDeSAnimaPromptStudio, HaDeSAnimaPromptInterpreter, HaDeSAnimaKSampler, HaDeSAnimaDualPassKSampler, HaDeSAnimaTriplePassKSampler):
     record_outputs(_recorded)
 
 # ==============================================================================
@@ -2720,6 +2721,7 @@ NODE_CLASS_MAPPINGS = {
     "HaDeSAnimaPromptStudio": HaDeSAnimaPromptStudio,
     "HaDeSAnimaPromptBoard": HaDeSAnimaPromptBoard,
     "HaDeSAnimaPromptInterpreter": HaDeSAnimaPromptInterpreter,
+    "HaDeSAnimaPromptPreview": HaDeSAnimaPromptPreview,
     "HaDeSAnimaArtistCharacterPicker": HaDeSAnimaArtistCharacterPicker,
     "HaDeSAnimaAttentionGuidance": HaDeSAnimaAttentionGuidance,
     "HaDeSAnimaLatentPipelineGuard": HaDeSAnimaLatentPipelineGuard,
@@ -2754,6 +2756,7 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "HaDeSAnimaPromptStudio": "Anima Prompt Studio",
     "HaDeSAnimaPromptBoard": "Anima Prompt Board",
     "HaDeSAnimaPromptInterpreter": "Anima 9B Interpreter",
+    "HaDeSAnimaPromptPreview": "Anima Prompt Preview",
     "HaDeSAnimaArtistCharacterPicker": "Anima Artist & Character Picker",
     "HaDeSAnimaAttentionGuidance": "Anima Attention Guidance (NAG)",
     "HaDeSAnimaLatentPipelineGuard": "Anima Latent",

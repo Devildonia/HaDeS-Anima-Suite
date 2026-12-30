@@ -7,7 +7,7 @@ import { LOADER_NODE_DISPATCH } from "./hades_loaders_ui.js";
 import { MULTILORA_NODE_DISPATCH } from "./hades_multilora_ui.js";
 
 // =============================================================================
-// HADES ANIMA SUITE UI - EXTENSION ORCHESTRATOR (31 NODES)
+// HADES ANIMA SUITE UI - EXTENSION ORCHESTRATOR (32 NODES)
 // =============================================================================
 const NODE_SETUP_DISPATCH = {
     ...MERGER_NODE_DISPATCH,

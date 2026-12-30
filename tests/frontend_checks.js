@@ -12,7 +12,7 @@ async (mode) => {
     LGraphCanvas.active_canvas = app.canvas;
 
     const types = Object.keys(LiteGraph.registered_node_types).filter((t) => t.startsWith("HaDeSAnima")).sort();
-    if (types.length !== 31) fail(`expected 31 HaDeS node types, got ${types.length}`);
+    if (types.length !== 32) fail(`expected 32 HaDeS node types, got ${types.length}`);
 
     const nodes = [];
     let x = 0;
@@ -327,6 +327,25 @@ async (mode) => {
         app.graph.remove(vanilla);
     }
     loraOptions.recipes = savedRecipes;
+
+    // Prompt Preview: Changes colours the words, Final and the vanilla view show the text alone, the choice is saved
+    const preview = LiteGraph.createNode("HaDeSAnimaPromptPreview");
+    app.graph.add(preview);
+    const previewBox = preview.widgets.find((w) => w.name === "hades_prompt_preview").element;
+    const spans = () => previewBox.querySelectorAll("span").length;
+    preview.onExecuted({ text: ["a red cat, sitting"], original: ["a blue cat"], parts: [[["same", "a "], ["removed", "blue "], ["added", "red "], ["same", "cat, "], ["added", "sitting"]]], words: [2, 1], pieces: [6, 450] });
+    if (spans() !== 3 || !previewBox.textContent.includes("blue")) fail("Prompt Preview: Changes does not mark the words");
+    widgetsModule.setNodeClassicUI(preview, true, false, true);
+    if (spans() || !previewBox.textContent.includes("a red cat, sitting") || !previewBox.textContent.includes("6 of 512")) fail("Prompt Preview: the vanilla view does not show the plain text and its summary");
+    if (preview.widgets.find((w) => w.element === previewBox).hidden) fail("Prompt Preview: the text is hidden in the vanilla view");
+    widgetsModule.setNodeClassicUI(preview, false, false, true);
+    preview.properties.hades_preview = "final";
+    const previewCopy = LiteGraph.createNode("HaDeSAnimaPromptPreview");
+    app.graph.add(previewCopy);
+    previewCopy.configure({ ...preview.serialize(), id: previewCopy.id });
+    previewCopy.onExecuted({ text: ["<b>x</b>"], original: ["y"], parts: [[["removed", "y "], ["added", "<b>x</b>"]]], words: [1, 1], pieces: [600, 450] });
+    const copyBox = previewCopy.widgets.find((w) => w.name === "hades_prompt_preview").element;
+    if (copyBox.textContent !== "<b>x</b>") fail(`Prompt Preview: Final shows '${copyBox.textContent}'`);
 
     // 9B Interpreter: the thinking row says when it has no effect, a folded request keeps its text, the native inputs keep their order
     const interpreter = LiteGraph.createNode("HaDeSAnimaPromptInterpreter");

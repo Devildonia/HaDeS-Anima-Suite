@@ -2051,7 +2051,7 @@ def test_25_info_meta_contract():
                 assert keys == set(schema[node_id]), f"{cls.name}/{node_id}: keys {sorted(keys)} != schema {sorted(schema[node_id])}"
                 covered.add(cls.name)
                 seen_ids.add(node_id)
-    missing = node_classes - covered - {"HaDeSAnimaSuiteTelemetry", "HaDeSAnimaSamplerMetadata", "HaDeSAnimaPromptBoard", "HaDeSAnimaPromptInterpreter", "HaDeSAnimaImageSaver"}
+    missing = node_classes - covered - {"HaDeSAnimaSuiteTelemetry", "HaDeSAnimaSamplerMetadata", "HaDeSAnimaPromptBoard", "HaDeSAnimaPromptInterpreter", "HaDeSAnimaPromptPreview", "HaDeSAnimaImageSaver"}
     assert not missing, f"Nodes without a HADES_META trailer: {sorted(missing)}"
     assert seen_ids == set(schema), f"Schema ids never emitted: {sorted(set(schema) - seen_ids)}"
 
@@ -3099,6 +3099,55 @@ def test_39_image_saver():
     print("[OK] Test 39: Anima Image Saver writes the settings really sampled, prompts, model and LoRAs, and what each switch leaves out")
 
 
+def test_44_prompt_preview():
+    mod = sys.modules[hades.HaDeSAnimaPromptPreview.__module__]
+
+    def marked(original, text):
+        parts, added, removed = mod.compare(original, text)
+        assert "".join(t for kind, t in parts if kind != "removed") == text
+        return [t.strip(" ,.") for kind, t in parts if kind == "added"], [t.strip() for kind, t in parts if kind == "removed"], added, removed
+
+    assert marked("long_hair, 1girl, Red Dress", "long hair, 1girl, red dress") == ([], [], 0, 0)
+    assert marked("a red cat (sleeping:1.2)", "a blue cat (sleeping:1.3), on a sofa") == (["blue", "1.3), on a sofa"], ["red", "1.2"], 5, 2)
+    assert mod.compare("red shirt, no glasses", "red shirt")[0] == [["same", "red shirt"], ["removed", " no glasses "]]
+    # A lone "a" between two changes is not a match
+    assert marked("clockmaker holding a watch in his workshop", "clockmaker repairs a clock in his workshop")[:2] == (["repairs a clock"], ["holding a watch"])
+    assert mod.compare("un gato naranja duerme sobre el sofá", "an orange cat sleeps on the sofa")[0] is None
+    assert mod.compare("猫が寝ている", "a sleeping cat")[0] is None
+
+    def node(cls, **inputs):
+        return {"class_type": cls, "inputs": inputs}
+
+    prompt = {
+        "1": node("HaDeSAnimaPromptInterpreter", prompt="un gato"),
+        "2": node("HaDeSAnimaPromptBoard", positive=["1", 0], negative="blurry"),
+        "3": node("HaDeSAnimaPromptStudio", board=["2", 0], positive_prompt="unused", negative_prompt="unused"),
+        "4": node("HaDeSAnimaPromptStudio", positive_prompt="as typed", negative_prompt="bad hands"),
+        "5": node("SomeCaptioner", image=["9", 0]),
+        "6": node("PrimitiveStringMultiline", value="from a primitive"),
+        "7": node("HaDeSAnimaPromptInterpreter", prompt=["6", 0]),
+        "8": node("HaDeSAnimaPromptPreview", text=["3", 2]),
+    }
+    for link, typed in ((["1", 0], "un gato"), (["3", 2], "un gato"), (["3", 3], "blurry"), (["4", 2], "as typed"), (["4", 3], "bad hands"),
+                        (["4", 4], None), (["5", 0], None), (["7", 0], "from a primitive"), (["8", 0], "un gato")):
+        assert mod.read_original(prompt, link) == typed, link
+
+    old, mod.count_pieces = mod.count_pieces, lambda text: len(text.split())
+    try:
+        out = hades.HaDeSAnimaPromptPreview().preview("a cat", hades_prompt=prompt, hades_node_id="8")
+        assert out["result"] == ("a cat",) and out["ui"]["original"] == ["un gato"] and out["ui"]["parts"] == [None]
+        assert hades.HaDeSAnimaPromptPreview().preview("a cat", original="a cat", hades_prompt=prompt, hades_node_id="8")["ui"]["words"] == [0, 0]
+    finally:
+        mod.count_pieces = old
+
+    # The Image Saver writes what the 9B wrote, not the request
+    images = hades.anima_image_saver_nodes
+    prompt["10"] = node("CLIPTextEncode", text=["7", 0])
+    assert images.read_text(prompt, ["10", 0], {"7": ["a red cat", None]}.get) == "a red cat"
+
+    print("[OK] Test 44: Prompt Preview finds the typed prompt and marks what changed")
+
+
 def test_43_prompt_interpreter():
     mod = sys.modules[hades.HaDeSAnimaPromptInterpreter.__module__]
     pipe = sys.modules[hades.HaDeSAnimaPromptStudio.__module__]
@@ -3210,4 +3259,5 @@ if __name__ == "__main__":
     test_41_second_audit_regressions()
     test_42_audit_minor_fixes()
     test_43_prompt_interpreter()
-    print("\nALL 43 HADES ANIMA SUITE TEST SUITES PASSED!")
+    test_44_prompt_preview()
+    print("\nALL 44 HADES ANIMA SUITE TEST SUITES PASSED!")

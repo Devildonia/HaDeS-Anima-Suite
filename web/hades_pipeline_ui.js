@@ -173,6 +173,117 @@ export function setupPromptInterpreterUI(node) {
     finalizeHadesNode(node, 440);
 }
 
+export function setupPromptPreviewUI(node) {
+    const box = document.createElement("div");
+    Object.assign(box.style, {
+        overflowY: "auto", boxSizing: "border-box", padding: "8px 10px", borderRadius: "4px", whiteSpace: "pre-wrap", overflowWrap: "anywhere",
+        userSelect: "text", cursor: "text", font: "12px/1.55 Inter, system-ui, sans-serif", color: HADES_THEME.textPrimary, background: HADES_THEME.bgControl,
+    });
+    // Selecting text would drag the node, and the wheel would zoom the graph
+    for (const type of ["pointerdown", "pointermove", "mousedown"]) box.addEventListener(type, (e) => e.stopPropagation());
+    box.addEventListener("wheel", (e) => box.scrollHeight > box.clientHeight && !e.ctrlKey && e.stopPropagation());
+    // Before applyNodeFrameStyle: like a native text box, it stays in the vanilla view
+    const boxWidget = node.addDOMWidget("hades_prompt_preview", "HADES_PREVIEW", box, { serialize: false, hideOnZoom: false, getMinHeight: () => 170 });
+    boxWidget.serialize = false;
+    applyNodeFrameStyle(node);
+    node.properties.hades_preview ??= "changes";
+
+    let result = null;
+    let copied = false;
+    const isRewritten = () => result?.original && !result.parts;
+    const summary = () => {
+        const size = `${result.pieces} of 512 tokens`;
+        if (!result.original) return `Original not found  |  ${size}`;
+        if (isRewritten()) return `Rewritten  |  ${size}`;
+        return result.added || result.removed ? `+${result.added}  \u2212${result.removed} words  |  ${size}` : `No changes  |  ${size}`;
+    };
+    const add = (text, style) => {
+        const span = document.createElement("span");
+        span.textContent = text;
+        Object.assign(span.style, style);
+        box.append(span);
+    };
+    const heading = { display: "block", font: "600 9px Inter, system-ui, sans-serif", letterSpacing: "0.6px", color: HADES_THEME.textMuted, margin: "0 0 3px" };
+    const render = () => {
+        const isVanilla = isNodeClassicUI(node);
+        box.replaceChildren();
+        box.style.color = result ? HADES_THEME.textPrimary : HADES_THEME.textMuted;
+        if (!result) {
+            box.textContent = "Run the workflow to see the prompt Anima receives.";
+        } else if (isVanilla) {
+            box.textContent = `[${summary()}]\n\n${result.text}`;
+        } else if (node.properties.hades_preview === "final" || !result.original) {
+            box.textContent = result.text;
+        } else if (isRewritten()) {
+            add("YOU WROTE", heading);
+            add(result.original, { display: "block", color: HADES_THEME.textSecondary, marginBottom: "12px" });
+            add("ANIMA RECEIVES", heading);
+            add(result.text);
+        } else {
+            for (const [kind, text] of result.parts) {
+                if (kind === "same") box.append(text);
+                else if (kind === "added") add(text, { color: HADES_THEME.ok });
+                else add(text, { color: HADES_THEME.danger, textDecoration: "line-through" });
+            }
+        }
+    };
+    const view = (name, label, tooltip) => ({
+        label,
+        tooltip,
+        isActive: () => node.properties.hades_preview === name,
+        onClick: () => {
+            node.properties.hades_preview = name;
+            render();
+        },
+    });
+    const banner = node.addCustomWidget(
+        createSpectralBannerWidget(node, {
+            title: "",
+            getStatusText: () => (result ? summary().toUpperCase() : "WAITING FOR A RUN"),
+            getStatusColor: () => (!result ? HADES_THEME.textMuted : result.pieces > result.limit ? HADES_THEME.warn : HADES_THEME.ok),
+            actions: [
+                view("final", "Final", "<strong>Final</strong><br>The prompt as Anima receives it."),
+                view("changes", "Changes", "<strong>Changes</strong><br>Green: added. Red: removed. A prompt in another language, or written again from scratch, shows both texts."),
+                {
+                    get label() { return copied ? "Copied" : "Copy"; },
+                    tooltip: "<strong>Copy</strong><br>Copies the final prompt.",
+                    onClick: async () => {
+                        if (!result) return;
+                        await navigator.clipboard.writeText(result.text);
+                        copied = true;
+                        node.setDirtyCanvas(true, true);
+                        setTimeout(() => {
+                            copied = false;
+                            node.setDirtyCanvas(true, true);
+                        }, 1200);
+                    },
+                },
+            ],
+        })
+    );
+    node.widgets = [banner, ...node.widgets.filter((w) => w !== banner)];
+    node._hadesSyncView = render;
+
+    const origOnConfigure = node.onConfigure;
+    node.onConfigure = function () {
+        origOnConfigure?.apply(this, arguments);
+        render();
+    };
+    const origOnExecuted = node.onExecuted;
+    node.onExecuted = function (output) {
+        origOnExecuted?.apply(this, arguments);
+        if (output?.parts) {
+            const [added, removed] = output.words;
+            const [pieces, limit] = output.pieces;
+            result = { text: output.text[0], original: output.original[0], parts: output.parts[0], added, removed, pieces, limit };
+        }
+        render();
+        this.setDirtyCanvas(true, true);
+    };
+    render();
+    finalizeHadesNode(node, 440);
+}
+
 export function setupPromptStudioUI(node) {
     applyNodeFrameStyle(node);
     migratePromptStudioInputs(node);
@@ -1769,6 +1880,7 @@ export const PIPELINE_NODE_DISPATCH = {
     HaDeSAnimaPromptStudio: setupPromptStudioUI,
     HaDeSAnimaPromptBoard: setupPromptBoardUI,
     HaDeSAnimaPromptInterpreter: setupPromptInterpreterUI,
+    HaDeSAnimaPromptPreview: setupPromptPreviewUI,
     HaDeSAnimaArtistCharacterPicker: setupArtistCharacterPickerUI,
     HaDeSAnimaAttentionGuidance: setupAttentionGuidanceUI,
     HaDeSAnimaLatentPipelineGuard: setupLatentPipelineGuardUI,
