@@ -35,7 +35,7 @@ Rules:
 - Solve riddles, corrections and slang.
 - One to five short sentences, at most 70 words. Answer only with the text.
 
-Request: un samurái viejo tomando té con su perro
+Request: un samurái viejo tomando té con el perro
 Text: An old samurai with a topknot and a sword at his belt drinks tea from a small cup held in both hands. His dog sits beside him.
 
 Request: a butler and a robot boxing, a woman watches
