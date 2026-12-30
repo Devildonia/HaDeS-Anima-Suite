@@ -293,6 +293,17 @@ async (mode) => {
     expectSettings("alone", "32", "4.50", "INHERIT", "er_sde", false);
     turbo.connect(0, turboSampler, "turbo");
     expectSettings("with a turbo", "8", "3.50", "9.00", "euler", true);
+    // At 0 the row shows the file's 8 steps: the buttons go on from there, down as well as up
+    const turboSteps = turbo.widgets.find((w) => w.name === "steps");
+    const stepsRow = turbo.widgets.find((w) => w.name === "hades_slider_steps");
+    turbo.showAdvanced = true;
+    stepsRow.draw(document.createElement("canvas").getContext("2d"), turbo, 420, 0);
+    for (const [button, expected] of [["dec", 7], ["inc", 9]]) {
+        const zone = stepsRow._zones[button];
+        widgetsModule.setWidgetValue(turboSteps, 0, turbo);
+        stepsRow.mouse({ type: "pointerdown" }, [zone.x + zone.w / 2, stepsRow._zones.rowY + 5], turbo);
+        if (turboSteps.value !== expected) fail(`Turbo LoRA: ${button} from the file's 8 steps gives ${turboSteps.value}`);
+    }
     widgetsModule.setWidgetValue(turbo.widgets.find((w) => w.name === "steps"), 6, turbo);
     expectSettings("with 6 steps set on the turbo", "6", "3.50", "9.00", "euler", true);
     widgetsModule.setWidgetValue(turbo.widgets.find((w) => w.name === "enabled"), false, turbo);

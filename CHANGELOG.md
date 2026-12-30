@@ -7,6 +7,9 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- **Anima Turbo LoRA, going below the file's steps:** the row showed the file's 8 steps but counted from 0, so `−` did nothing and `+` jumped to 1. Steps, CFG and shift now go up and down from the number shown.
+
 ## [0.6.2] - 2026-12-30
 
 ### Added

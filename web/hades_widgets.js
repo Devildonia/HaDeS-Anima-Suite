@@ -1326,10 +1326,13 @@ export function createSpectralSliderWidget(node, backingWidget, config = {}) {
         decimals = 2,
         isInt = false,
         zeroLabel = null, // text, or a function that returns it
+        zeroValue = null, // function: the number 0 stands for, when the interface knows it
         override = null, // as in the combo rows
         marker = null,
         tooltip = config.tooltip || escapeTooltip(backingWidget?.tooltip || backingWidget?.options?.tooltip || ""),
     } = config;
+
+    const effectiveValue = () => Number(backingWidget?.value) || zeroValue?.() || 0;
 
     return {
         name: `hades_slider_${backingWidget?.name || label}`,
@@ -1390,7 +1393,7 @@ export function createSpectralSliderWidget(node, backingWidget, config = {}) {
 
             const trackX = ctrlX + btnW;
             const trackW = ctrlW - btnW * 2;
-            const norm = Math.max(0, Math.min(1, (curVal - visMin) / (visMax - visMin || 1)));
+            const norm = Math.max(0, Math.min(1, ((curVal || zeroValue?.() || 0) - visMin) / (visMax - visMin || 1)));
 
 
             ctx.font = HADES_FONT.text;
@@ -1493,13 +1496,13 @@ export function createSpectralSliderWidget(node, backingWidget, config = {}) {
                 if ((override?.() ?? null) !== null) return true;
 
                 if (mx >= z.dec.x && mx <= z.dec.x + z.dec.w) {
-                    const next = clampNum(Number(backingWidget.value) - step, min, max, isInt ? 0 : decimals);
+                    const next = clampNum(effectiveValue() - step, min, max, isInt ? 0 : decimals);
                     setWidgetValue(backingWidget, next, n);
                     return true;
                 }
 
                 if (mx >= z.inc.x && mx <= z.inc.x + z.inc.w) {
-                    const next = clampNum(Number(backingWidget.value) + step, min, max, isInt ? 0 : decimals);
+                    const next = clampNum(effectiveValue() + step, min, max, isInt ? 0 : decimals);
                     setWidgetValue(backingWidget, next, n);
                     return true;
                 }
@@ -1516,7 +1519,7 @@ export function createSpectralSliderWidget(node, backingWidget, config = {}) {
 
                 if (mx >= z.numBox.x && mx <= z.numBox.x + z.numBox.w) {
                     this._dragStartX = mx;
-                    this._dragStartVal = Number(backingWidget.value);
+                    this._dragStartVal = effectiveValue();
                     this._didDrag = false;
                     return true;
                 }

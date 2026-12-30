@@ -276,8 +276,9 @@ export function setupAnimaTurboUI(node) {
         const value = settings()[key];
         return value === null ? "KSAMPLER" : value === "auto" ? "AUTO" : `${Number(value.toFixed(2))} FILE`;
     };
+    const fileNumber = (key) => () => (typeof settings()[key] === "number" ? settings()[key] : 0);
     const slider = (widget, tag, key, config) =>
-        createSpectralSliderWidget(node, widget, { tag, tagWidth: TAG_W, label: "", min: 0, visMin: 0, defaultVal: 0, zeroLabel: fromFile(key), ...config });
+        createSpectralSliderWidget(node, widget, { tag, tagWidth: TAG_W, label: "", min: 0, visMin: 0, defaultVal: 0, zeroLabel: fromFile(key), zeroValue: fileNumber(key), ...config });
     const advanced = [
         slider(wSteps, "STEPS", "steps", { max: 50, visMax: 20, step: 1, isInt: true }),
         slider(wCfg, "CFG", "cfg", { max: 20, visMax: 8, step: 0.1 }),
