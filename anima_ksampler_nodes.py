@@ -446,7 +446,7 @@ class HaDeSAnimaTurbo:
                 "lora_name": (names, {"recipes": recipes, "tooltip": "A few-step Anima LoRA. Those that name their own settings come first."}),
                 "strength": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 2.0, "step": 0.01, "tooltip": "1.0 is the strength few-step LoRAs are trained for. 0 is the same as off."}),
                 "enabled": ("BOOLEAN", {"default": True, "tooltip": "Off: the KSampler applies no LoRA and samples with its own settings."}),
-                "steps": ("INT", {"advanced": True, "default": 0, "min": 0, "max": 50, "tooltip": "0 = what the LoRA file asks for."}),
+                "steps": ("INT", {"advanced": True, "default": 0, "min": 0, "max": 50, "tooltip": "0 = what the LoRA file asks for. A refining pass needs fewer: if it leaves blotches, try 2 on a turbo node of its own."}),
                 "cfg": ("FLOAT", {"advanced": True, "default": 0.0, "min": 0.0, "max": 20.0, "step": 0.1, "tooltip": "0 = what the LoRA file asks for. At 1 the negative prompt does nothing."}),
                 "flow_shift": ("FLOAT", {"advanced": True, "default": 0.0, "min": 0.0, "max": 10.0, "step": 0.05, "tooltip": "0 = what the LoRA file asks for, or the KSampler's when it names none. In a refining pass, 0 = the KSampler's."}),
                 "sampler_name": ([AUTO, *ANIMA_SAMPLER_LIST], {"advanced": True, "default": AUTO}),
