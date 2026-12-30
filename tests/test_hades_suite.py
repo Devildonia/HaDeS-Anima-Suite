@@ -3120,6 +3120,16 @@ def test_39_image_saver():
             listed["2"]["inputs"]["enabled"] = False
             assert saver.read_loras(listed, ["2"]) == {}
 
+            # A LoRA that only reaches the 9B Interpreter is not in the image, until the KSampler takes it too
+            aside = copy.deepcopy(prompt)
+            aside["2"] = node("HaDeSAnimaMultiLora", model=["1", 0], clip=["1", 1], enabled=True, loras=json.dumps(rows))
+            aside["12"] = node("HaDeSAnimaPromptInterpreter", model=["2", 0], clip=["2", 1], prompt="x")
+            aside["3"]["inputs"].update(clip=["12", 1], positive_prompt=["12", 0])
+            for source, loras in ((["1", 0], {}), (["2", 0], {"style.safetensors": 0.6})):
+                aside["5"]["inputs"]["model"] = source
+                sampled("5", aside, turbo="", turbo_strength=0.0)
+                assert saver.read_generation(aside, "9")["loras"] == loras, source
+
             # A model merged in the workflow has no file to hash; text from core nodes; no sampler at all
             merged = copy.deepcopy(prompt)
             merged["7"] = node("UNETLoader", unet_name="other.safetensors")

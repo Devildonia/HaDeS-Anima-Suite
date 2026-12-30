@@ -21,6 +21,7 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 ### Fixed
 - **Weights inside a sentence** in Anima Prompt Studio: `A woman holds a (red umbrella:2) in the rain, under a bridge.` was cut at its commas and reordered, because any weight made the line count as a tag list. The sentence now stays as written. A weight inside a tag, such as `wearing a (blue coat:1.4)`, is no longer escaped and works.
 - **Right click in Nodes 2.0** opened the menu and also pressed the row under it: a switch changed, a slider went back to its default. Now it only opens the menu.
+- **Anima Image Saver** listed LoRAs whose `MODEL` never reached the KSampler. Only those that act on the image are written now.
 - **Quantized models with `model.diffusion_model.` or Diffusers key names** in the Diffusion Model Loader lost the list of their quantized layers.
 - **Anima Model Saver** stopped with an error when saving in fp8 a model loaded in fp8.
 - **Multi-Model Merger and CLIP Merger** refuse a quantized base model or first text encoder. Before, its layers were left out of the merge without a warning.

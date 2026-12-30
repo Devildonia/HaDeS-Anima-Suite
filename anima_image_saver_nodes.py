@@ -159,7 +159,9 @@ def read_generation(prompt, node_id):
     if not is_link(link):
         return None
     upstream = [nid for nid, _ in walk_up(prompt, link)]
-    generation, loras = None, read_loras(prompt, upstream)
+    # A LoRA that only reaches the text side (the 9B Interpreter's model input, a clip) does not draw
+    drawing = walk_up(prompt, link, follow=lambda name, inputs, slot: not name.startswith(("positive", "negative", "conditioning", "clip")))
+    generation, loras = None, read_loras(prompt, [nid for nid, _ in drawing])
     for nid in upstream:
         meta = next((m for m in map(parse_info_meta, filter(None, records(nid) or [])) if m), None)
         if meta is None or meta["node"] not in SAMPLER_NODES:
