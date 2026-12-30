@@ -348,7 +348,7 @@ No group isolates one attribute: each moves composition, structure, texture and 
 - **Class:** `HaDeSAnimaPromptInterpreter`
 - **Purpose:** Qwen3.5-9B, the text encoder of MOSS-Image, rewrites your request for Anima in plain English. Write it in any language and connect `text` to the Prompt Studio or to the Prompt Board's positive.
 - **Needs:** a Qwen3.5-9B file in `models/text_encoders` (9.7 GB in INT8) and a ComfyUI version that supports MOSS-Image.
-- **`mode`:** `caption` says what you ask for and adds nothing. `detailed` also adds pose, setting, light and textures, within the length Anima reads well (450 of 512 tokens). Over 60 words the request is copied sentence by sentence, and `detailed` adds two or three at the end.
+- **`mode`:** `caption` says what you ask for, with only the details that make it easy to recognize (a chef gets his white hat, a woman on a train gets nothing). `detailed` also adds pose, setting, light and textures, within the length Anima reads well (450 of 512 tokens). Over 60 words the request is copied sentence by sentence, and `detailed` adds two or three at the end.
 - **Kept as written:** `fixed_words` (quality tags, LoRA trigger words), artists with `@` and lettering in quotes.
 - **`seed`:** other details for the same request in `detailed`. While the node keeps its settings it keeps its text, too; after restarting ComfyUI a word can change.
 - **`thinking` (advanced):** how much the 9B may think before it writes; `0` writes at once. Used in `caption` up to 60 words and in `detailed` above 60; the row says `NOT USED` otherwise.

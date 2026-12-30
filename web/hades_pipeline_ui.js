@@ -154,7 +154,7 @@ export function setupPromptInterpreterUI(node) {
                 label: mode === "caption" ? "Caption" : "Detailed",
                 isActive: () => wMode.value === mode,
                 tooltip: mode === "caption"
-                    ? "<strong>Caption</strong><br>What you ask for, said clearly. Nothing added."
+                    ? "<strong>Caption</strong><br>What you ask for, said clearly, with only the details that make it easy to recognize."
                     : "<strong>Detailed</strong><br>Keeps what you ask for and adds pose, setting, light and textures, within the length Anima reads well.",
                 onClick: () => setWidgetValue(wMode, mode, node),
             })),

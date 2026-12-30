@@ -3199,6 +3199,9 @@ def test_43_prompt_interpreter():
     assert len(node.writer.asked) == asked, "the same settings keep their text, and caption has no seed"
     node.interpret("a gate", "caption", thinking=100, **args)
     assert len(node.writer.asked) == asked + 2, "thinking, then writing"
+    node.interpret("a gate. Wait, I need to check the constraint", "caption", thinking=100, **args)
+    assert len(node.writer.asked) == asked + 5, "thinking that spills into the answer is written again without it"
+    assert mod.tidy("A wizard reads a book. He wears no hat.") == "A wizard reads a book."
     try:
         node.interpret("a gate", "caption", thinking=0, **{**args, "adapter": "x_9b_adapter.safetensors"})
         raise AssertionError("an adapter without clip must fail")

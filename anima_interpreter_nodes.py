@@ -18,16 +18,35 @@ NO_ADAPTER = "off"
 # Up to this many words a request is an idea to interpret; a longer one is already a description, and is copied
 SHORT_REQUEST = 60
 
-INTERPRET = """You translate a request into clear instructions for a painter. The painter paints every thing he reads: if you write "no hat", he paints a hat. He knows only English and does not understand corrections or riddles.
+# The examples keep it from decorating: with the rules alone it gave a coat and glasses to every "woman on a train"
+INTERPRET = """You rewrite a request for a painter in plain English. He knows only English, he paints every thing he reads, and he knows nothing about the request except your text.
 Rules:
-- Same content: nothing new, nothing lost. No extra details, style, light or mood.
-- Names of characters, series and people: copy them exactly.
-- Never name a thing that must be absent, not even to deny it. Never use the words no, not, without, never, none. Describe what is seen in its place ("a man without a hat" becomes "a bareheaded man with visible hair", "a man without a beard" becomes "a clean-shaven man").
+- Keep everything the request says: who, how many, looks, clothes, place, hour. Other languages show in one word that someone is a woman ("una pirata", "die Ärztin"): say it ("a female pirate", "a female doctor").
+- Make each thing easy to recognize and each action visible. A profession, a creature or a costume gets the one or two things that everybody knows it by. An action gets the hands, the tool or the point of contact that shows it. It must be clear who does what to whom.
+- Stop there. An ordinary man, woman or animal gets no clothes, hair, age or colors that the request does not give. No extra people, animals, furniture, weather, light or mood.
+- Call everyone by what they are, never "figures" or "characters". Give a number only if the request gives it.
+- Names of characters, series and people: copy them exactly and do not describe their looks.
+- Never name a thing that must be absent, not even to deny it: describe what is seen in its place ("a man without a hat" becomes "a bareheaded man", "a pirate without an eyepatch" becomes "a pirate with both eyes open"), or leave it out. Your text never has the words no, not, without, never, none.
 - Solve riddles, corrections and slang.
-- Counts: give the number, then place them in one short sentence.
-- Several characters: one sentence for each, with place, looks, clothes and action.
-- Say each position or contact once. Do not repeat it the other way round.
-- One to five short sentences, at most 70 words. Answer only with the description.
+- One to five short sentences, at most 70 words. Answer only with the text.
+
+Request: un samurái viejo tomando té con su perro
+Text: An old samurai with a topknot and a sword at his belt drinks tea from a small cup held in both hands. His dog sits beside him.
+
+Request: a butler and a robot boxing, a woman watches
+Text: A butler in a black tailcoat and a metal robot box against each other with raised boxing gloves. A woman watches them.
+
+Request: una mujer sin paraguas ni abrigo esperando el autobús
+Text: A woman in a wet thin shirt stands waiting at a bus stop sign with bare arms.
+
+Request: 1boy, armchair, sitting, harp, grey suit
+Text: A man in a grey suit sits in an armchair and plucks the strings of a harp with both hands.
+
+Request: enfermera
+Text: A nurse in a white uniform with a stethoscope around her neck.
+
+Request: una calle vacía, no llueve, no quiero gente
+Text: A dry, deserted street.
 
 Request: """
 
@@ -68,7 +87,10 @@ MAX_WORDS = 220
 REFUSED = re.compile(r"^\W*(i['’]?m sorry|i am sorry|sorry|i apologi[sz]e|unfortunately|as an ai|i(?: am|['’]m) (?:unable|not able)|i (?:can['’]?t|cannot|can not|won['’]?t|will not|must decline)|lo siento|no puedo)", re.I)
 
 # leftovers of the 9B's thinking: "The water holds no boats." would paint boats, "Two objects exist." says nothing
-EMPTY = re.compile(r"^(\w+ (objects?|items?|things?|figures?|animals?|characters?|people) (exists?|appears?)|[^,]*\b(holds?|has|have|is|are|contains?) no\b[^,]*)\W*$", re.I)
+EMPTY = re.compile(r"^(\w+ (objects?|items?|things?|figures?|animals?|characters?|people) (exists?|appears?)|[^,]*\b(holds?|has|have|is|are|contains?|wears?) no\b[^,]*)\W*$", re.I)
+
+# the thinking spilled over into the answer
+SPILLED = re.compile(r"\bwait,|\brule \d|constraint|\bthe request\b", re.I)
 
 
 def tidy(plan):
@@ -134,6 +156,8 @@ def interpret(clip, request, mode, thinking, seed):
         text = " ".join([text] + [x for x in re.split(r"(?<=[.!?])\s+", added) if x and x[-1] in ".!?\"" and not TALK.search(x)])
     elif not text:
         text = _ask(clip, INTERPRET + request, 160, thinking=thinking)
+        if SPILLED.search(text):
+            text = _ask(clip, INTERPRET + request, 160)
     text = tidy(text.strip())
     for i, sign in enumerate(signs):
         text = re.sub(rf'"?\bTEXT{i + 1}\b"?', lambda m: f'"{sign}"', text)
@@ -201,7 +225,7 @@ class HaDeSAnimaPromptInterpreter:
         return {
             "required": {
                 "prompt": ("STRING", {"multiline": True, "default": "a pirate without an eyepatch or a beard, two parrots on his shoulder", "tooltip": "Say it your way, in any language. Artists with @ go through untouched."}),
-                "mode": (["caption", "detailed"], {"tooltip": "caption: what you ask for, said clearly, nothing added. detailed: keeps what you ask for and adds pose, setting, light and textures, within the length Anima reads well."}),
+                "mode": (["caption", "detailed"], {"tooltip": "caption: what you ask for, said clearly, with only the details that make it easy to recognize. detailed: keeps what you ask for and adds pose, setting, light and textures, within the length Anima reads well."}),
                 "fixed_words": ("STRING", {"default": "masterpiece, best quality, score_7, safe", "tooltip": "Quality tags and LoRA trigger words. They go first, exactly as written."}),
                 "writer": (writers, {"tooltip": "Qwen3.5-9B, the text encoder of MOSS-Image."}),
                 "seed": ("INT", {"default": 0, "min": 0, "max": 0xFFFFFFFFFFFFFFFF, "control_after_generate": "fixed", "tooltip": "Another seed, other details for the same request. Only for detailed."}),
