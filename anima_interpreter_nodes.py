@@ -1,12 +1,15 @@
 """Anima 9B Interpreter: Qwen3.5-9B rewrites a request for Anima and, with an adapter file, also reads it in place of the 0.6B."""
 import functools
+import hashlib
 import json
 import os
 import re
 
 import torch
+from safetensors import safe_open
 
 import comfy.model_management
+import comfy.utils
 import folder_paths
 import nodes
 from comfy.sd1_clip import escape_important, token_weights, unescape_important
@@ -80,6 +83,27 @@ Description:"""
 MORE = """This is the description of an anime picture. Write two or three more sentences, at most 50 words in total, with small concrete things it does not say yet: a gesture, an object nearby, a worn or wet texture, where the light falls. They must fit everything that is already there. No new people, animals or written words. Do not repeat it, do not talk about the picture, its style or its mood. Answer only with the new sentences.
 
 Description: """
+# With a picture on the image input
+CHANGE = """You see a picture, and someone asks for a new version of it. Describe the finished new version in plain English for a painter. He does not see the picture, he knows nothing about the request, and he paints every thing he reads.
+Rules:
+- The request rules. Everything it does not touch stays as in the picture: who is there, man or woman, age, looks, clothes, pose, what each one does, place, light, framing and drawing style.
+- If the request asks for another style or technique, start with it and leave out the old one.
+- If the request changes one thing for another, write only the new one. Another hour, season or weather changes the sky, the light and the ground too.
+- Names of characters, series and people: copy them exactly.
+- Never name a thing that must be absent, not even to deny it. Your text never has the words no, not, without, never, none, instead, remains, still.
+- Never speak of the picture, the original, the change or the request.
+- At most 90 words, in plain sentences. Answer only with the description.
+
+Request: """
+# Asked for the style and the new scene at once, it dressed the new people with the clothes of the picture
+STYLE = """Look only at how this picture is made. Describe its style for a painter who will use it for something else, in plain English.
+- Begin with the technique, as one names it at a glance: "A watercolor painting", "A flat cartoon with bold ink outlines", "Anime cel shading", "A dark oil painting", "A pencil sketch".
+- Then the line, the shading, the palette, the light and how the background is treated.
+- Never name what is in the picture: no people, animals, clothes, objects or places. Never speak of "the picture", "the image" or "the subject".
+- Two sentences, at most 45 words. Answer only with them."""
+IMAGE_USES = ["change it", "use its style"]
+# What the 9B sees: enough to read a scene, and a big photo does not take more memory
+MAX_PIXELS = 600_000
 # sentences where the 9B talks about the task instead of the picture
 TALK = re.compile(r"^only |^wait\b|word count|concrete things|open to|interpretation|initial request|paragraph|emotional|(scene|image|moment|air) (feels|captures|radiates)|capturing|camera lens|unspecified|undefined|not specified|the request|requested|the (artist|painter|viewer)|no (other|additional|extra|people|text)\b|the (scene|image|composition) (includes only|focuses)", re.I)
 # Anima pads the text to 512 pieces of T5 and was not taught with more; the rest is left for an artist, a character or a LoRA
@@ -136,25 +160,31 @@ def _generate(clip, tokens, length, seed, sample):
     return clip.decode(clip.generate(tokens, do_sample=sample, max_length=length, min_p=0.0, repetition_penalty=1.0, seed=seed, **options))
 
 
-def _ask(clip, text, length, seed=0, sample=False, thinking=0):
+def _ask(clip, text, length, seed=0, sample=False, thinking=0, image=None):
     if not thinking:
-        answer = _generate(clip, clip.tokenize(text, min_length=1, thinking=False), length, seed, sample)
+        answer = _generate(clip, clip.tokenize(text, min_length=1, thinking=False, image=image), length, seed, sample)
     else:
         # Left alone the 9B never stops thinking: it gets a budget and then it must write
-        head = f"<|im_start|>user\n{text}<|im_end|>\n<|im_start|>assistant\n<think>\n"
-        thought = _generate(clip, clip.tokenize(head, min_length=1), thinking, seed, sample).split("</think>")[0]
+        eyes = "" if image is None else "<|vision_start|><|image_pad|><|vision_end|>"
+        head = f"<|im_start|>user\n{eyes}{text}<|im_end|>\n<|im_start|>assistant\n<think>\n"
+        thought = _generate(clip, clip.tokenize(head, min_length=1, image=image), thinking, seed, sample).split("</think>")[0]
         tail = f"{head}{thought}\n\nTime to write the final description.\n</think>\n\n"
-        answer = _generate(clip, clip.tokenize(tail, min_length=1), length, seed, sample)
+        answer = _generate(clip, clip.tokenize(tail, min_length=1, image=image), length, seed, sample)
     return " ".join(answer.split("</think>")[-1].split())
 
 
-def interpret(clip, request, mode, thinking, seed):
+def interpret(clip, request, mode, thinking, seed, image=None):
     # The words of a sign are set aside: read as part of the request, "NO ENTRY" became "ENTRY"
     signs = re.findall(r'"([^"]+)"', request)
     for i, sign in enumerate(signs):
         request = request.replace(f'"{sign}"', f'"TEXT{i + 1}"')
     words = len(request.split())
-    text = _ask(clip, CLEAN + request, words * 3) if words > SHORT_REQUEST else ""
+    if image is not None:
+        text = _ask(clip, CHANGE + request, 200, thinking=thinking, image=image)
+        if SPILLED.search(text):
+            text = _ask(clip, CHANGE + request, 200, image=image)
+    else:
+        text = _ask(clip, CLEAN + request, words * 3) if words > SHORT_REQUEST else ""
     if mode == "detailed":
         if text:
             added = _ask(clip, MORE + text, 100, seed, True, thinking)
@@ -248,6 +278,8 @@ class HaDeSAnimaPromptInterpreter:
             "optional": {
                 "clip": ("CLIP", {"tooltip": "Anima's own text encoder. Only for the clip output."}),
                 "model": ("MODEL", {"tooltip": "The Anima model. Only to mix the 9B's reading with the 0.6B's."}),
+                "image": ("IMAGE", {"tooltip": "A picture for the 9B to look at. It needs a writer with vision, such as qwen3.5_9b_anima_vision."}),
+                "image_use": (IMAGE_USES, {"tooltip": "change it: describes the picture with the change you ask for. Without a request, it describes the picture as it is. use its style: describes your request in the style of the picture."}),
             },
         }
 
@@ -257,7 +289,7 @@ class HaDeSAnimaPromptInterpreter:
     CATEGORY = "HaDeS/Anima Pipeline"
     DESCRIPTION = "Qwen3.5-9B turns your request, in any language, into a clear description for Anima. Connect text to the prompt."
 
-    def interpret(self, prompt, mode, fixed_words, writer, seed, thinking, adapter, adapter_amount, negative_from_anima, clip=None, model=None):
+    def interpret(self, prompt, mode, fixed_words, writer, seed, thinking, adapter, adapter_amount, negative_from_anima, clip=None, model=None, image=None, image_use="change it"):
         reads = adapter != NO_ADAPTER and adapter_amount > 0
         if reads and clip is None:
             raise ValueError("Anima 9B Interpreter: the adapter needs Anima's text encoder on the clip input.")
@@ -267,10 +299,21 @@ class HaDeSAnimaPromptInterpreter:
             self.writer = nodes.CLIPLoader().load_clip(writer, "moss_image")[0]
             self.writer_name = writer
             self.written.clear()
+        seen = None
+        if image is not None:
+            with safe_open(folder_paths.get_full_path_or_raise("text_encoders", writer), "pt") as f:
+                if not any("visual." in key for key in f.keys()):
+                    raise ValueError(f"Anima 9B Interpreter: {writer} cannot see images. Choose a writer with vision, such as qwen3.5_9b_anima_vision, or disconnect the image.")
+            image = image[:1]
+            height, width = image.shape[1:3]
+            if height * width > MAX_PIXELS:
+                scale = (MAX_PIXELS / (height * width)) ** 0.5
+                image = comfy.utils.common_upscale(image.movedim(-1, 1), round(width * scale), round(height * scale), "area", "disabled").movedim(1, -1)
+            seen = (hashlib.sha256(image.cpu().numpy().tobytes()).digest(), image_use)
         # The same settings give the same text: tiny differences in the 9B's numbers between runs can change a word, and the rest after it
-        asked = (prompt, mode, fixed_words, thinking, seed if mode == "detailed" else 0)
+        asked = (prompt, mode, fixed_words, thinking, seed if mode == "detailed" else 0, seen)
         if asked not in self.written:
-            self.written[asked] = self.write(prompt, mode, fixed_words, thinking, seed)
+            self.written[asked] = self.write(prompt, mode, fixed_words, thinking, seed, image, image_use)
         text = self.written[asked]
         if reads:
             clip = NineBClip(self.reader(adapter), adapter_amount, clip, model, negative_from_anima)
@@ -278,13 +321,19 @@ class HaDeSAnimaPromptInterpreter:
             clip = ExecutionBlocker("Anima 9B Interpreter: the clip output needs the clip input connected.")
         return {"ui": {"written": [text], "pieces": [count_pieces(text)]}, "result": (text, clip)}
 
-    def write(self, prompt, mode, fixed_words, thinking, seed):
+    def write(self, prompt, mode, fixed_words, thinking, seed, image, image_use):
         artists, request = split_request(prompt)
+        style = ""
+        if image is not None and image_use == "change it":
+            request = request or "the same picture"
+        elif image is not None:
+            style, image = _ask(self.writer, STYLE, 90, image=image), None
 
         def join(mode):
-            text = interpret(self.writer, request, mode, thinking, seed) if request else ""
+            text = interpret(self.writer, request, mode, thinking, seed, image) if request else ""
             if not text or REFUSED.match(text):
                 text = request
+            text = f"{style} {text}"
             return ", ".join(x.strip().strip(",") for x in (fixed_words, *artists, text) if x.strip())
 
         # A request that is already long has no room for more details

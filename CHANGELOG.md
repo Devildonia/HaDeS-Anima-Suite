@@ -5,6 +5,11 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [Unreleased]
+
+### Added
+- **Image input in Anima 9B Interpreter:** with a writer that has vision, the 9B looks at a picture and describes it with the change you ask for, or writes your request in its style.
+
 ## [0.6.1] - 2026-12-30
 
 ### Added

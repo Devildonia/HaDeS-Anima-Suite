@@ -127,16 +127,16 @@ export function setupPromptBoardUI(node) {
 export function setupPromptInterpreterUI(node) {
     applyNodeFrameStyle(node);
     const findW = (name) => node.widgets.find((w) => w.name === name);
-    const [wPrompt, wMode, wFixed, wWriter, wSeed, wThinking, wAdapter, wAmount, wNegative] = [
-        "prompt", "mode", "fixed_words", "writer", "seed", "thinking", "adapter", "adapter_amount", "negative_from_anima",
+    const [wPrompt, wMode, wFixed, wWriter, wSeed, wThinking, wAdapter, wAmount, wNegative, wImageUse] = [
+        "prompt", "mode", "fixed_words", "writer", "seed", "thinking", "adapter", "adapter_amount", "negative_from_anima", "image_use",
     ].map(findW);
     const wControl = wSeed.linkedWidgets?.[0];
-    [wMode, wFixed, wWriter, wThinking, wAdapter, wAmount, wNegative].forEach(hideBackingWidget);
+    [wMode, wFixed, wWriter, wThinking, wAdapter, wAmount, wNegative, wImageUse].forEach(hideBackingWidget);
     const TAG_W = 76;
     const hasAdapter = () => wAdapter.value !== "off";
     // As in Python: caption thinks about a request of up to 60 words, detailed about a longer one
     const thinks = () => {
-        if (isInputLinked(node, "prompt")) return true;
+        if (isInputLinked(node, "prompt") || isInputLinked(node, "image")) return true;
         const words = String(wPrompt.value).split(",").filter((part) => !part.trim().startsWith("@")).join(" ").split(/\s+/).filter(Boolean);
         return (wMode.value === "caption") === (words.length <= 60);
     };
@@ -162,6 +162,13 @@ export function setupPromptInterpreterUI(node) {
     );
     installTextBoxes(node, [{ box: wPrompt, tag: "REQUEST", color: HADES_THEME.ok, minHeight: 130 }]);
     node.addCustomWidget(createStyledTextRowWidget(node, wFixed, { tag: "FIXED", tagWidth: TAG_W, color: HADES_THEME.warn, promptTitle: "Quality tags and LoRA words, exactly as written", emptyPlaceholder: "empty" }));
+    const imageRow = node.addCustomWidget(createStyledComboWidget(node, wImageUse, { tag: "IMAGE", tagWidth: TAG_W }));
+    const syncTextBox = node._hadesSyncView;
+    node._hadesSyncView = () => {
+        syncTextBox();
+        imageRow.hidden = isNodeClassicUI(node) || !isInputLinked(node, "image");
+    };
+    node._hadesSyncView();
     node.addCustomWidget(createStyledComboWidget(node, wWriter, { tag: "WRITER", tagWidth: TAG_W, cleanFileNames: true }));
     createSeedRows(node, wSeed, wControl, "Another seed, other details for the same request. Only for Detailed.");
 

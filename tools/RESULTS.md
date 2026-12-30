@@ -22,6 +22,7 @@ LoRA needs. Failed attempts are included. Block groups, schedulers, `flow_shift`
 | Turbo LoRAs work in blocks 16-27 | 6 prompts x 1 seed, three turbos | Screen; the three agree |
 | Prompt weights need higher values than SDXL and do not burn | 304, 2-3 seeds | Clear by eye, not blind; one SDXL model |
 | A 9B that rewrites the prompt gets more of the scene right | 45 scenes x 2 seeds, with and without | Clear effect; judged by a 9B, not by people |
+| With an image, the 9B's text makes image to image follow a short request | 12 changes x 2 seeds, with and without | Clear effect against the request alone; no hand-written description was tried |
 | With the 9B, prompts in other languages work | 1 sentence x 9 languages x 2 seeds, with and without | Clear, but a single sentence |
 
 ## Setup
@@ -357,7 +358,7 @@ Here the 9B does not replace Anima's encoder. It rewrites the prompt in plain En
 ![Four scenes, the same seed: Anima with the sentence as typed, and with the text the 9B wrote](../docs/images/nine_b_scenes.webp)
 
 **Setup:** `anima-base-v1.0`, `qwen_3_06b_base`, euler_ancestral / simple, 28 steps, CFG 5, shift 3.9, 896 x 1152 for the languages; 24 steps, shift 3.5, 832 x 1024 for the scenes. Prefix and negative as in [Setup](#setup); for the languages the negative has `blurry, jpeg artifacts` instead of `artist name`. Seeds 71 / 72, no picture repeated or left out.
-Writer: `qwen3.5_9b_anima_lite4.safetensors` (5.5 GB, SHA256 `a3e21f538b9193b82953dd1d682ca498d35230bda5b0150958fddef27a66faf9`), `caption`, `thinking` 500. Judge: `qwen3.5_9b_int8_convrot` looks at each picture and answers short questions fixed before drawing; it does not see the prompt.
+Writer: `qwen3.5_9b_anima_vision.safetensors` (6.28 GB, SHA256 `d7b3cc31d7c396f9a4b532458b06955bf0ff242c0a987ecdddee5c3bfce8a548`), `caption`, `thinking` 500. Judge: `qwen3.5_9b_int8_convrot` looks at each picture and answers short questions fixed before drawing; it does not see the prompt.
 
 ### Hard scenes, already in English
 
@@ -365,16 +366,16 @@ Writer: `qwen3.5_9b_anima_lite4.safetensors` (5.5 GB, SHA256 `a3e21f538b9193b829
 
 | Scenes | Pictures | Anima alone | The 9B writes |
 |---|---|---|---|
-| Contact (who carries, feeds or shaves whom) | 36 | 19 | 23 |
+| Contact (who carries, feeds or shaves whom) | 36 | 19 | 28 |
 | Looks of two or three characters | 24 | 22 | 23 |
 | Two actions at once | 20 | 5 | 12 |
-| Three characters | 10 | 3 | 9 |
-| **All** | **90** | **49** | **67** |
+| Three characters | 10 | 3 | 6 |
+| **All** | **90** | **49** | **69** |
 
-- **+18 pictures** (95 % interval over scenes: +7 to +29). 18 scenes get better, 6 get worse and 21 stay the same.
+- **+20 pictures** (95 % interval over scenes: +8 to +32). 18 scenes get better, 5 get worse and 22 stay the same.
 - **What helps** is naming what makes each thing recognizable and what the hands do: the chef gets a white hat, the vampire sits in a dental chair. A version of the instructions that only kept to the request got 54, almost no gain.
-- **Four versions of the instructions** were compared on these same scenes: 54, 66, 71 and the published one, 67. The last three are too close to rank, and new scenes could give a smaller gain.
-- **What it breaks:** it can swap who does what. "A policeman being handcuffed by a thief" became a policeman who handcuffs the thief.
+- **Four versions of the instructions** were compared on these same scenes: 54, 66, 71 and the published one, 67 with an earlier file and 69 with this one. The last three are too close to rank, and new scenes could give a smaller gain.
+- **What it breaks:** it can swap who does what. With the earlier file, "a policeman being handcuffed by a thief" became a policeman who handcuffs the thief.
 - The writer and the judge are the same family of model, so the judge may read its own way of describing kindly. The four scenes above were chosen because they show the difference; they are not the average.
 
 ### The same sentence in nine languages
@@ -386,22 +387,52 @@ Writer: `qwen3.5_9b_anima_lite4.safetensors` (5.5 GB, SHA256 `a3e21f538b9193b829
 | Anima alone | 11 / 12 | 1 / 96 |
 | The 9B writes | 12 / 12 | 92 / 96 |
 
-Spanish, French, German, Russian, Japanese, Chinese, Korean and Arabic got 11 or 12 each with the 9B. By eye there are faults the questions miss: an extra person in Russian and two foxes in one Chinese picture. One sentence shows that it works, not how often. The instructions of `caption` were refined after this test and it was not repeated.
+Spanish, French, German, Russian, Japanese, Chinese, Korean and Arabic got 11 or 12 each with the 9B. By eye there are faults the questions miss: an extra person in Russian and two foxes in one Chinese picture. One sentence shows that it works, not how often. This test used an earlier file (`qwen3.5_9b_anima_lite4`, 5.5 GB, without vision) and earlier instructions, and was not repeated.
+
+### Changing an image
+
+The 9B looks at a picture and writes the whole scene with the change; Anima redraws the picture from its latent (image to image, denoise 0.7, 28 steps, 832 x 1024, seeds 171 / 172). The other arm uses the same picture and settings with the request alone, in English. The pictures come from the scenes above.
+
+![Four pictures, the request alone and the text of the 9B](../docs/images/nine_b_changes.webp)
+
+| 12 changes x 2 seeds | The request alone | The 9B writes |
+|---|---|---|
+| The change is there | 11 of 24 | 20 of 24 |
+| The change is there and the rest was kept | 2 of 24 | 20 of 24 |
+
+- **What fails:** a change of technique. "In watercolor" and "black and white, manga style" stayed half way in the four pictures: the latent keeps the old colours. From an empty latent, or with more denoise, they come out, with another framing.
+- **Half right:** the red umbrella was only partly red, and where the bear was removed Anima painted something else with its shape. The judge accepted both.
+- **It is not an editor.** The whole picture is drawn again: faces, clothes and small objects change a little.
+- A person who describes the whole picture by hand would do better than the request alone. That was not measured.
+- **Style from a picture** (3 pictures x 2 scenes x 2 seeds, by eye): technique, line and palette carry over. It is a description, so it does not copy an author's hand.
+
+### Speed and the MTP layers
+
+Tokens per second on the 5090, one run each. The MTP layers let ComfyUI write several words at once.
+
+| File | Size | Tokens per second | One `caption`, `thinking` 500 |
+|---|---|---|---|
+| Last layer in 4 bits, no MTP, no vision | 5.50 GB | 39 | 15.7 s |
+| The same with MTP | 5.78 GB | 83 | 6.3 s |
+| **The same with MTP and vision** (published) | 6.28 GB | 83 | 6.1 s, 6.4 s with an image |
+
+Taking the MTP layers out to save 0.28 GB makes it write at half the speed. Moving the last layer from 8 to 4 bits costs no speed.
 
 ### On smaller cards
 
-The 5090 with its memory limited to the size of each card, 1152 x 1536, 28 steps, `detailed` (writes at once, without thinking). Seconds per picture and extra system RAM at the peak; one run each.
+The 5090 with its memory limited to the size of each card, 1152 x 1536, 28 steps, `qwen3.5_9b_anima_vision`. Seconds per picture with the 9B's text included, one run each; the first column also loads the model. `caption` has `thinking` 500, and is
+the first time the 9B is loaded; the image column is `caption` with a picture and image to image at denoise 0.7. The last column is the highest extra system RAM.
 
-| Memory | Anima alone | The 9B writes | Extra RAM |
-|---|---|---|---|
-| 12 GB | 14 | 15 | 5 GB |
-| 8 GB | 15 | 16 | 5 GB |
-| 6 GB | 16 | 26 | 9 GB |
-| 4 GB | 16 | 39 | 14 GB |
+| Memory | Anima alone | `detailed` | `caption` | `caption` with an image | Extra RAM |
+|---|---|---|---|---|---|
+| 12 GB | 18 | 14 | 17 | 17 | 4 GB |
+| 8 GB | 15 | 14 | 17 | 18 | 6 GB |
+| 6 GB | 15 | 17 | 30 | 32 | 10 GB |
+| 4 GB | 15 | 28 | 59 | 64 | 12 GB |
 
-The pictures are identical at every limit. `caption` with `thinking` 500 adds about 12 s for each new text on the full 5090. Not measured: a real small card, a PC with 16 GB of RAM, AMD.
+Looking at a picture did not raise the peak of the card. A real card of that size is slower than a 5090: compare the columns, not the seconds. Not measured: a real small card, a PC with 16 GB of RAM, AMD.
 
-Prompts, texts written, questions and the result of every picture: [`nine_exam.json`](lab/nine_exam.json) and [`nine_languages.json`](lab/nine_languages.json).
+Prompts, texts written, questions and the result of every picture: [`nine_exam.json`](lab/nine_exam.json), [`nine_languages.json`](lab/nine_languages.json) and [`nine_images.json`](lab/nine_images.json).
 
 ## Smaller checks
 

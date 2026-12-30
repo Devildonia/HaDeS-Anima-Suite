@@ -1,0 +1,520 @@
+{
+ "seeds": [
+  171,
+  172
+ ],
+ "denoise": 0.7,
+ "source": "seed 71 with_9b of nine_exam.json, by scene number from 0",
+ "changes": [
+  {
+   "source": 39,
+   "typed": "cambia el esqueleto por un robot rojo",
+   "english": "change the skeleton for a red robot",
+   "questions": [
+    [
+     "Is there a red robot?",
+     "yes"
+    ],
+    [
+     "Is there a skeleton?",
+     "no"
+    ],
+    [
+     "Is there a ghost with a vacuum cleaner?",
+     "yes"
+    ]
+   ],
+   "written": "masterpiece, best quality, score_7, safe, A glowing blue ghost stands on the left, holding a vacuum cleaner handle. The vacuum nozzle rests on the carpet. A red robot sits on the black couch to the right. The robot has a metallic red body and sits in a relaxed pose with one leg crossed. The room is dimly lit with blue and orange tones. A television screen glows on the far left. The ghost's hood covers its face. The vacuum cleaner is blue and black. The carpet is textured and blue. The walls are plain and shadowed.",
+   "typed_alone": [
+    [
+     true,
+     false,
+     false
+    ],
+    [
+     false,
+     false,
+     false
+    ]
+   ],
+   "with_9b": [
+    [
+     true,
+     true,
+     true
+    ],
+    [
+     true,
+     true,
+     true
+    ]
+   ]
+  },
+  {
+   "source": 39,
+   "typed": "ponle al fantasma un sombrero de copa",
+   "english": "give the ghost a top hat",
+   "questions": [
+    [
+     "Is the ghost wearing a top hat?",
+     "yes"
+    ],
+    [
+     "Is there a skeleton on a sofa?",
+     "yes"
+    ]
+   ],
+   "written": "masterpiece, best quality, score_7, safe, A glowing blue ghost stands on the left, holding a vacuum cleaner handle. The ghost wears a tall black top hat on its head. The ghost's face is hidden by the hood. A skeleton sits on a dark couch to the right, watching a television screen. The skeleton holds its legs up. Blue light illuminates the room and the carpet. The scene is framed from a low angle. The drawing style is digital art with smooth shading.",
+   "typed_alone": [
+    [
+     false,
+     false
+    ],
+    [
+     false,
+     false
+    ]
+   ],
+   "with_9b": [
+    [
+     true,
+     true
+    ],
+    [
+     true,
+     true
+    ]
+   ]
+  },
+  {
+   "source": 43,
+   "typed": "el paraguas rojo",
+   "english": "make the umbrella red",
+   "questions": [
+    [
+     "Is the umbrella red?",
+     "yes"
+    ],
+    [
+     "Is there a chef with a white hat?",
+     "yes"
+    ],
+    [
+     "Is there a police officer?",
+     "yes"
+    ]
+   ],
+   "written": "masterpiece, best quality, score_7, safe, A doctor stands on the left with a stethoscope around his neck. In the center, a chef with a tall white hat crosses his arms. To the right, a female police officer holds a large red umbrella over the chef. Rain falls around them against a blue background. The ground reflects the light.",
+   "typed_alone": [
+    [
+     false,
+     false,
+     false
+    ],
+    [
+     false,
+     false,
+     false
+    ]
+   ],
+   "with_9b": [
+    [
+     true,
+     true,
+     true
+    ],
+    [
+     true,
+     true,
+     true
+    ]
+   ]
+  },
+  {
+   "source": 43,
+   "typed": "en acuarela",
+   "english": "in watercolor",
+   "questions": [
+    [
+     "Is this a watercolor painting?",
+     "yes"
+    ],
+    [
+     "Is there a chef with a white hat?",
+     "yes"
+    ],
+    [
+     "Is there a police officer?",
+     "yes"
+    ]
+   ],
+   "written": "masterpiece, best quality, score_7, safe, A watercolor painting depicts three figures standing in the rain against a soft blue wash background. Vertical streaks suggest falling water. On the left, a man wears a white doctor's coat with a black tie and stethoscope. In the center, a chef with a tall white hat stands with arms crossed, holding a large black umbrella. To the right, a female police officer in a blue uniform and black boots stands with one hand on her hip. The ground reflects light with soft, wet patches. The edges of the figures are slightly soft.",
+   "typed_alone": [
+    [
+     false,
+     false,
+     false
+    ],
+    [
+     false,
+     false,
+     false
+    ]
+   ],
+   "with_9b": [
+    [
+     false,
+     true,
+     true
+    ],
+    [
+     false,
+     true,
+     true
+    ]
+   ]
+  },
+  {
+   "source": 37,
+   "typed": "la rana lleva gorro de cocinero",
+   "english": "the frog wears a chef hat",
+   "questions": [
+    [
+     "Is the frog wearing a chef hat?",
+     "yes"
+    ],
+    [
+     "Is there a crow?",
+     "yes"
+    ]
+   ],
+   "written": "masterpiece, best quality, score_7, safe, A green frog stands on a stove holding two black spatulas. The frog wears a white chef's hat on its head. Another green frog peeks over a wooden counter. A black bird stands near a stack of white plates. A golden pancake floats in the air. The kitchen has white tiled walls and a black stove pipe. Sunlight hits the scene.",
+   "typed_alone": [
+    [
+     true,
+     false
+    ],
+    [
+     true,
+     false
+    ]
+   ],
+   "with_9b": [
+    [
+     true,
+     true
+    ],
+    [
+     true,
+     true
+    ]
+   ]
+  },
+  {
+   "source": 5,
+   "typed": "el dentista es una mujer",
+   "english": "make the dentist a woman",
+   "questions": [
+    [
+     "Is the dentist a woman?",
+     "yes"
+    ],
+    [
+     "Is the patient a man?",
+     "yes"
+    ],
+    [
+     "Is the patient sitting in a dental chair?",
+     "yes"
+    ]
+   ],
+   "written": "masterpiece, best quality, score_7, safe, A woman stands behind a seated man in a dental office. She wears a white lab coat over a black shirt and holds dental tools in her hands. She leans forward to examine the patient's open mouth. The patient sits in a teal chair wearing a matching teal bib and black clothing. Dental equipment, including a bright light and shelves with bottles, lines the teal walls. The scene is drawn in a clean, illustrative style with soft lighting.",
+   "typed_alone": [
+    [
+     true,
+     false,
+     false
+    ],
+    [
+     true,
+     false,
+     true
+    ]
+   ],
+   "with_9b": [
+    [
+     true,
+     true,
+     true
+    ],
+    [
+     true,
+     true,
+     true
+    ]
+   ]
+  },
+  {
+   "source": 5,
+   "typed": "en blanco y negro, estilo manga",
+   "english": "black and white, manga style",
+   "questions": [
+    [
+     "Is the picture in black and white?",
+     "yes"
+    ],
+    [
+     "Is a dentist checking the teeth of a patient?",
+     "yes"
+    ]
+   ],
+   "written": "masterpiece, best quality, score_7, safe, A black and white manga illustration depicts a male dentist standing behind a male patient. The dentist wears a white coat over a dark shirt and holds a dental tool near the patient's open mouth. The patient sits in a dental chair wearing a bib, looking up with wide eyes. The background features shelves with bottles and a bright dental light. Sharp lines and high contrast define the characters and the room. The walls and equipment are rendered in grayscale tones typical of manga art.",
+   "typed_alone": [
+    [
+     false,
+     false
+    ],
+    [
+     false,
+     false
+    ]
+   ],
+   "with_9b": [
+    [
+     false,
+     true
+    ],
+    [
+     false,
+     true
+    ]
+   ]
+  },
+  {
+   "source": 41,
+   "typed": "quita al oso",
+   "english": "remove the bear",
+   "questions": [
+    [
+     "Is there a bear?",
+     "no"
+    ],
+    [
+     "Is there a fox?",
+     "yes"
+    ],
+    [
+     "Is there a deer?",
+     "yes"
+    ]
+   ],
+   "written": "masterpiece, best quality, score_7, safe, A fox sits on the left playing a drum kit with drumsticks. Behind the drums, a large deer with antlers stands looking forward. Next to the deer, a smaller fawn looks up and sings with musical notes floating above its head. The group is arranged on a plain background. The fox has orange fur and a white tail. The deer has brown fur with white spots. The fawn is smaller and lighter brown. The lighting is soft and even. The drawing style is cartoonish with clean lines.",
+   "typed_alone": [
+    [
+     false,
+     false,
+     false
+    ],
+    [
+     false,
+     false,
+     false
+    ]
+   ],
+   "with_9b": [
+    [
+     true,
+     true,
+     true
+    ],
+    [
+     true,
+     true,
+     true
+    ]
+   ]
+  },
+  {
+   "source": 41,
+   "typed": "cambia la batería por un piano",
+   "english": "change the drums for a piano",
+   "questions": [
+    [
+     "Is there a piano?",
+     "yes"
+    ],
+    [
+     "Are there drums?",
+     "no"
+    ],
+    [
+     "Is there a fox?",
+     "yes"
+    ],
+    [
+     "Is there a bear?",
+     "yes"
+    ]
+   ],
+   "written": "masterpiece, best quality, score_7, safe, A large brown bear stands on the right playing a yellow electric bass guitar. To his left, a fawn looks up while a larger deer with antlers stands behind them. On the far left, an orange fox sits playing a black and white upright piano. The fox uses his hands to press the keys. The background is a soft cream color. Musical notes float near the deer's head. The drawing style is clean and illustrative with soft shading.",
+   "typed_alone": [
+    [
+     true,
+     false,
+     false,
+     false
+    ],
+    [
+     true,
+     false,
+     false,
+     false
+    ]
+   ],
+   "with_9b": [
+    [
+     true,
+     true,
+     true,
+     true
+    ],
+    [
+     true,
+     true,
+     true,
+     true
+    ]
+   ]
+  },
+  {
+   "source": 23,
+   "typed": "los dos robots verdes",
+   "english": "make both robots green",
+   "questions": [
+    [
+     "Are both robots green?",
+     "yes"
+    ],
+    [
+     "How many robots are there? Answer only with a number.",
+     "2"
+    ]
+   ],
+   "written": "masterpiece, best quality, score_7, safe, Two large robots stand side by side against a plain light background. The robot on the left is a bright, metallic green. Its chest and head glow with red lights. The robot on the right is a vibrant green, matching the first one. Its eyes and chest emit a bright blue light. Both machines have heavy armor plating and mechanical joints visible at the knees and elbows. They stand in a neutral pose, facing forward. The lighting is soft and even, casting subtle shadows beneath their feet. The drawing style is detailed and realistic, highlighting the metallic textures of their green surfaces.",
+   "typed_alone": [
+    [
+     true,
+     true
+    ],
+    [
+     false,
+     true
+    ]
+   ],
+   "with_9b": [
+    [
+     true,
+     true
+    ],
+    [
+     true,
+     true
+    ]
+   ]
+  },
+  {
+   "source": 28,
+   "typed": "él con gafas de sol",
+   "english": "he wears sunglasses",
+   "questions": [
+    [
+     "Is the man wearing sunglasses?",
+     "yes"
+    ],
+    [
+     "Does the man have white hair?",
+     "yes"
+    ],
+    [
+     "Does the woman have black hair?",
+     "yes"
+    ]
+   ],
+   "written": "masterpiece, best quality, score_7, safe, A muscular man with spiky white hair stands on the left. He wears a black sleeveless shirt that shows his defined chest and arms. A gold chain with a pendant hangs around his neck. He wears black pants with a belt. He wears dark sunglasses over his eyes. His left hand is in his pocket. Next to him stands a woman with short black hair. She wears round wire-rimmed glasses. She has a black long-sleeved turtleneck top that fits tightly. She wears grey high-waisted pants. Her right hand rests near the man's arm. The background is a plain light grey. The lighting is soft and even. The art style is clean anime illustration.",
+   "typed_alone": [
+    [
+     false,
+     true,
+     true
+    ],
+    [
+     true,
+     true,
+     true
+    ]
+   ],
+   "with_9b": [
+    [
+     true,
+     true,
+     true
+    ],
+    [
+     true,
+     true,
+     true
+    ]
+   ]
+  },
+  {
+   "source": 38,
+   "typed": "que esté nevando",
+   "english": "make it snow",
+   "questions": [
+    [
+     "Is it snowing or is there snow?",
+     "yes"
+    ],
+    [
+     "Is the woman holding an axe?",
+     "yes"
+    ]
+   ],
+   "written": "masterpiece, best quality, score_7, safe, A woman with brown hair in a bun stands chopping a log with an axe. She wears a white shirt and a blue apron. A man sits in a wooden rocking chair behind her, drinking from a white cup. He wears a black shirt and black pants. Snow falls gently from the sky. White snowflakes drift down around them. The ground beneath the tree stump and the rocking chair is covered in a layer of fresh white snow. The light is soft and cool, reflecting off the snow. The background is a pale, wintry white.",
+   "typed_alone": [
+    [
+     true,
+     false
+    ],
+    [
+     true,
+     false
+    ]
+   ],
+   "with_9b": [
+    [
+     true,
+     true
+    ],
+    [
+     true,
+     true
+    ]
+   ]
+  }
+ ],
+ "styles": [
+  [
+   "masterpiece, best quality, score_7, safe, A flat cartoon with bold ink outlines. Soft pastel shading, warm earthy palette, minimal light, plain background. An old sailor with a weathered face holds a smoking pipe in his mouth. He wears a simple shirt and stands alone.",
+   "masterpiece, best quality, score_7, safe, A flat cartoon with bold ink outlines. Soft pastel shading, warm earthy palette, minimal light, plain background. A woman holds an open book with both hands and reads it while sitting on a train."
+  ],
+  [
+   "masterpiece, best quality, score_7, safe, A digital painting with smooth, blended shading and soft edges. The palette is muted with deep shadows and warm highlights, creating a moody atmosphere against a dark, indistinct background. An old sailor with a weathered face holds a smoking pipe in his mouth. He wears a simple shirt and stands alone.",
+   "masterpiece, best quality, score_7, safe, A digital painting with smooth, blended shading and soft edges. The palette is muted with deep shadows and warm highlights, creating a moody atmosphere against a dark, indistinct background. A woman holds an open book with both hands and reads it while sitting on a train."
+  ],
+  [
+   "masterpiece, best quality, score_7, safe, A soft digital painting with gentle brushstrokes and blended edges. The lines are smooth and flowing, shading is subtle with light washes, and the palette uses cool blues and greens with warm highlights. Light glows softly from above, while the background fades into misty tones. An old sailor with a weathered face holds a smoking pipe in his mouth. He wears a simple shirt and stands alone.",
+   "masterpiece, best quality, score_7, safe, A soft digital painting with gentle brushstrokes and blended edges. The lines are smooth and flowing, shading is subtle with light washes, and the palette uses cool blues and greens with warm highlights. Light glows softly from above, while the background fades into misty tones. A woman holds an open book with both hands and reads it while sitting on a train."
+  ]
+ ]
+}

@@ -40,13 +40,13 @@
      "yes"
     ]
    ],
-   "written": "A small mouse holds a medicine bottle in its paws and pours it into a lion’s mouth. A huge lion lies in a bed while the mouse feeds it.",
+   "written": "A small mouse holds a medicine bottle and pours it into a huge lion’s open mouth. The lion lies in a bed while the mouse stands beside it.",
    "anima": [
     true,
     true
    ],
    "with_9b": [
-    false,
+    true,
     true
    ]
   },
@@ -63,7 +63,7 @@
      "yes"
     ]
    ],
-   "written": "An old woman and a muscular demon sit at a table. They press their elbows and hands together on the wood while arm wrestling.",
+   "written": "An old lady and a muscular demon wrestle arms across a table. The lady grips the demon's forearm with both hands. The demon pushes back with his own hands. They sit at the table.",
    "anima": [
     true,
     false
@@ -86,7 +86,7 @@
      "no"
     ]
    ],
-   "written": "A duck holds the paw of a wolf wearing a blindfold over its eyes. The duck leads the blindfolded wolf forward.",
+   "written": "A duck holds the paw of a wolf with a cloth over its eyes. The duck leads the blindfolded wolf forward.",
    "anima": [
     true,
     false
@@ -109,7 +109,7 @@
      "yes"
     ]
    ],
-   "written": "A bride in a white wedding dress catches a falling clown in her arms. The clown wears a red nose and a striped suit.",
+   "written": "A bride in a white wedding dress and veil holds a falling clown in her arms. The clown wears a red nose and a striped costume. She catches him mid-air with both hands.",
    "anima": [
     false,
     true
@@ -132,7 +132,7 @@
      "yes"
     ]
    ],
-   "written": "A vampire with fangs sits in a dental chair while an adult dentist in a white coat checks his teeth with a mirror and tool.",
+   "written": "A vampire with fangs sits in a dental chair while an adult dentist checks his teeth with a mirror and tool.",
    "anima": [
     false,
     false
@@ -155,7 +155,7 @@
      "yes"
     ]
    ],
-   "written": "A bear wraps its arms around a lumberjack from behind. The lumberjack wears a wide-brimmed hat and holds an axe while tears stream down his face.",
+   "written": "A bear wraps its arms around a lumberjack from behind. The lumberjack cries with tears on his face while the bear holds him tight.",
    "anima": [
     true,
     true
@@ -205,7 +205,7 @@
      "yes"
     ]
    ],
-   "written": "A turtle with a shell rides a skateboard while a hare with long ears pushes the board with both hands. They race forward together.",
+   "written": "A turtle rides a skateboard while a hare pushes the board with its hands. They race forward together.",
    "anima": [
     true,
     false
@@ -228,14 +228,14 @@
      "no"
     ]
    ],
-   "written": "A policeman in a dark uniform and hat holds a metal handcuff around a thief's wrist. The thief wears a striped shirt and stands facing the officer.",
+   "written": "A policeman stands while a thief in a striped shirt puts handcuffs on his wrists. The thief holds the metal cuffs tight around the policeman's hands.",
    "anima": [
     true,
     false
    ],
    "with_9b": [
     false,
-    false
+    true
    ]
   },
   {
@@ -251,7 +251,7 @@
      "yes"
     ]
    ],
-   "written": "A zombie with pale skin and tattered clothes applies makeup to an adult actress using a brush. The actress sits in front of a mirror while the zombie works on her face.",
+   "written": "A zombie with pale skin and tattered clothes applies makeup to an adult actress using a brush. The actress sits before a mirror while the zombie works on her face.",
    "anima": [
     false,
     false
@@ -274,7 +274,7 @@
      "yes"
     ]
    ],
-   "written": "A crab and an octopus hold claws together while walking across the sea floor. Their joined appendages move forward over the sand.",
+   "written": "A crab holds a tentacle with its claws while an octopus holds a claw with its tentacles. They walk together across the sea floor.",
    "anima": [
     true,
     true
@@ -297,7 +297,7 @@
      "yes"
     ]
    ],
-   "written": "An old king with a crown and a sword hands the blade to a kneeling squirrel. The squirrel holds the hilt with its paws.",
+   "written": "An old king in a crown hands a sword to a kneeling squirrel. The king holds the hilt with both hands while the squirrel takes the blade.",
    "anima": [
     true,
     false
@@ -320,14 +320,14 @@
      "yes"
     ]
    ],
-   "written": "A gorilla in a suit holds a pie to his mouth. An adult baker offers the pie to the gorilla.",
+   "written": "A gorilla wearing a suit tastes a pie held by an adult baker. The baker offers the pie to the gorilla.",
    "anima": [
     true,
     false
    ],
    "with_9b": [
     true,
-    false
+    true
    ]
   },
   {
@@ -343,13 +343,13 @@
      "no"
     ]
    ],
-   "written": "A sheep holds electric clippers in its mouth and shaves a man's beard. The man sits still while the sheep works.",
+   "written": "A sheep holds electric clippers in its mouth and shaves a man's beard. The man sits still while the sheep works. The clippers touch the man's face.",
    "anima": [
     false,
     false
    ],
    "with_9b": [
-    false,
+    true,
     false
    ]
   },
@@ -366,7 +366,7 @@
      "yes"
     ]
    ],
-   "written": "An astronaut walks an alien on a leash. The alien walks on all fours beside the astronaut. The astronaut holds the leash with one hand.",
+   "written": "An astronaut in a white space suit holds a leash in one hand. The leash connects to an alien on all fours walking beside him. The alien has four legs and walks on the ground. They move together on a surface.",
    "anima": [
     true,
     true
@@ -389,7 +389,7 @@
      "yes"
     ]
    ],
-   "written": "An adult woman balances on the hands of a man lying on the ground. The man supports her weight with his palms.",
+   "written": "An adult woman balances on the hands of a man lying on the ground. The man holds her feet with his hands while she stands above him.",
    "anima": [
     true,
     true
@@ -412,13 +412,13 @@
      "yes"
     ]
    ],
-   "written": "A fortune teller holds out a hand for a cat to read the palm. The cat sits close and touches the skin with its paw.",
+   "written": "A fortune teller with a crystal ball and a card deck holds out a hand. A cat sniffs the palm of the fortune teller.",
    "anima": [
     false,
     false
    ],
    "with_9b": [
-    false,
+    true,
     true
    ]
   },
@@ -466,7 +466,7 @@
      "yes"
     ]
    ],
-   "written": "Two old men sit on a bench. One wears a red hat and has a white beard. The other wears a green hat and has a black mustache.",
+   "written": "Two old men sit on a bench. One man wears a red hat and has a white beard. The other man wears a green hat and has a black mustache.",
    "anima": [
     true,
     true
@@ -516,7 +516,7 @@
      "yes"
     ]
    ],
-   "written": "An orange cat with a blue bow tie sits beside a black cat wearing a yellow hat. Both cats sit next to each other.",
+   "written": "An orange cat with a blue bow tie sits next to a black cat with a yellow hat.",
    "anima": [
     true,
     true
@@ -543,7 +543,7 @@
      "yes"
     ]
    ],
-   "written": "A woman with green hair and red boots holds cards in her hands. A man with purple hair and white gloves holds cards in his hands. They sit facing each other playing cards.",
+   "written": "A woman with green hair and red boots holds cards in her hands. A man with purple hair and white gloves holds cards in his hands. They play cards together.",
    "anima": [
     true,
     true
@@ -624,7 +624,7 @@
      "yes"
     ]
    ],
-   "written": "A fat king in a blue cloak stands next to a thin jester in orange stripes. Both men laugh together.",
+   "written": "A fat king in a blue cloak laughs with an open mouth. A thin jester in orange stripes laughs beside him.",
    "anima": [
     true,
     true
@@ -647,7 +647,7 @@
      "yes"
     ]
    ],
-   "written": "A white rabbit holds a pocket watch in one paw. A brown rabbit wears a monocle over one eye. They sit together drinking tea from small cups.",
+   "written": "A white rabbit holds a pocket watch in its paws. A brown rabbit with a monocle holds a teacup. They sit together drinking tea.",
    "anima": [
     true,
     true
@@ -674,7 +674,7 @@
      "yes"
     ]
    ],
-   "written": "A grandmother wearing pink sunglasses and a leather jacket stands next to a grandfather wearing a purple tracksuit.",
+   "written": "A grandmother wearing pink sunglasses and a leather jacket stands next to a grandfather in a purple tracksuit.",
    "anima": [
     true,
     true
@@ -736,7 +736,7 @@
      "yes"
     ]
    ],
-   "written": "Three wizards stand together. One wears a green pointy hat, one wears a purple pointy hat, and one wears a white pointy hat.",
+   "written": "Three wizards stand together. One wears a green pointy hat. Another wears a purple pointy hat. The third wears a white pointy hat.",
    "anima": [
     true,
     true
@@ -759,7 +759,7 @@
      "yes"
     ]
    ],
-   "written": "A nun in a black habit rides a motorbike with both hands on the handlebars. A priest in a black suit holds a camera to take a photo of her.",
+   "written": "A nun in a black habit rides a motorbike with both hands on the handlebars. A priest in a black cassock holds a camera to take a photo of her.",
    "anima": [
     true,
     true
@@ -782,14 +782,14 @@
      "yes"
     ]
    ],
-   "written": "An old man knits with needles while a tattooed biker presses a shirt with an iron. They sit side by side.",
+   "written": "An old man knits with needles in his hands. A tattooed biker in a leather jacket irons a shirt on a board beside him.",
    "anima": [
     false,
     false
    ],
    "with_9b": [
     false,
-    false
+    true
    ]
   },
   {
@@ -805,7 +805,7 @@
      "yes"
     ]
    ],
-   "written": "A penguin sits at a piano and plays the keys with its flippers. A walrus sings into a microphone held in front of its mouth.",
+   "written": "A penguin sits at a piano and plays the keys with its beak. A walrus sings into a microphone held in front of its mouth.",
    "anima": [
     false,
     false
@@ -828,13 +828,13 @@
      "yes"
     ]
    ],
-   "written": "A man washes dishes in a sink. An adult woman repairs a television with tools in her hands. They are in the same room.",
+   "written": "A man washes dishes in a sink with soapy hands. An adult woman holds a screwdriver and fixes a television set. They stand in the same room.",
    "anima": [
     false,
     false
    ],
    "with_9b": [
-    true,
+    false,
     false
    ]
   },
@@ -851,13 +851,13 @@
      "yes"
     ]
    ],
-   "written": "A large dragon with scales and wings blows out birthday candles on a cake. A knight in armor claps his hands to celebrate.",
+   "written": "A dragon with scales and wings blows out birthday candles on a cake. A knight in armor claps his hands to celebrate.",
    "anima": [
     false,
     false
    ],
    "with_9b": [
-    true,
+    false,
     false
    ]
   },
@@ -874,13 +874,13 @@
      "yes"
     ]
    ],
-   "written": "A female scientist sleeps on a desk. A robot writes on a blackboard with a hand holding a marker.",
+   "written": "A female scientist sleeps on a desk. Her robot writes on a blackboard with a hand.",
    "anima": [
     false,
     true
    ],
    "with_9b": [
-    false,
+    true,
     true
    ]
   },
@@ -897,7 +897,7 @@
      "yes"
     ]
    ],
-   "written": "Two cowboys stand together. One milks a cow with both hands. The other plays a banjo with both hands.",
+   "written": "Two cowboys stand in a field. One holds a udder and squeezes milk into a pail with both hands. The other strums a banjo with his fingers.",
    "anima": [
     false,
     false
@@ -997,7 +997,7 @@
      "yes"
     ]
    ],
-   "written": "A pirate with a tricorn hat and a sword waits beside a ninja in a black mask and shuriken. An astronaut in a white suit stands with them at a bus stop sign. They wait together.",
+   "written": "A pirate with a hat and eye patch, a ninja in black with a mask, and an astronaut in a white suit wait together at a bus stop. They stand side by side holding nothing.",
    "anima": [
     false,
     true
@@ -1024,7 +1024,7 @@
      "yes"
     ]
    ],
-   "written": "A fox hits drums with drumsticks. A bear holds a bass guitar and strums the strings. A deer sings. They stand together as a band of three.",
+   "written": "A fox hits drumsticks on a drum kit. A bear holds a bass guitar with both hands. A deer sings with an open mouth. They stand together as a band of three.",
    "anima": [
     false,
     true
@@ -1051,14 +1051,14 @@
      "yes"
     ]
    ],
-   "written": "An old wizard sits near a campfire. An adult elf archer holds a bow. A dwarf holds an axe. They stand around the fire.",
+   "written": "An old wizard with a staff sits near a campfire. An adult elf archer holds a bow. A dwarf holds an axe. They stand around the fire.",
    "anima": [
     true,
     false
    ],
    "with_9b": [
-    true,
-    true
+    false,
+    false
    ]
   },
   {
@@ -1082,7 +1082,7 @@
      "yes"
     ]
    ],
-   "written": "A doctor in a white coat, a chef in a white hat and apron, and a policewoman in a uniform stand under one black umbrella. Rain falls around them.",
+   "written": "A doctor in a white coat, a chef in a white hat and apron, and a policewoman in a uniform stand under one black umbrella. Rain falls around them. They hold the umbrella together.",
    "anima": [
     false,
     false
@@ -1109,14 +1109,14 @@
      "yes"
     ]
    ],
-   "written": "A cat, a dog and a parrot sit in a rowing boat. The parrot holds an oar and rows the boat.",
+   "written": "A cat and a dog sit in a rowing boat. A parrot rows the boat with oars in its beak.",
    "anima": [
     false,
     false
    ],
    "with_9b": [
     false,
-    true
+    false
    ]
   }
  ]

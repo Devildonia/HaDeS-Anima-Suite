@@ -349,12 +349,15 @@ No group isolates one attribute: each moves composition, structure, texture and 
 - **Purpose:** Qwen3.5-9B, the text encoder of MOSS-Image, rewrites your request for Anima in plain English. Write it in any language and connect `text` to the Prompt Studio or to the Prompt Board's positive.
 - **Needs:** a Qwen3.5-9B file in `models/text_encoders` with `qwen3.5_9b` in its name (9.7 GB in INT8) and a ComfyUI version that supports MOSS-Image.
 - **`mode`:** `caption` says what you ask for, with only the details that make it easy to recognize (a chef gets his white hat, a woman on a train gets nothing). `detailed` also adds pose, setting, light and textures, within the length Anima reads well (450 of 512 tokens). Over 60 words the request is copied sentence by sentence, and `detailed` adds two or three at the end.
+- **`image` (optional):** the 9B looks at a picture and writes the prompt from it. It needs a writer with vision, and reads any size (big pictures are reduced for it). `image_use` chooses what it does:
+  - `change it`: describes the picture with the change you ask for ("give the ghost a top hat"). Without a request it describes the picture as it is. For image to image, also send the picture through a `VAE Encode` to the KSampler's latent, with a denoise of 0.6-0.75. The 9B only writes: the KSampler redraws everything, so small details and faces change. If the colours drift, ComfyUI's `Transfer Color` (`reinhard_lab`) takes them back from the first picture; not when the change you asked for is a colour.
+  - `use its style`: describes how the picture is made (technique, line, palette, light) and then your request. It is inspired by the style, not a copy of it.
 - **Kept as written:** `fixed_words` (quality tags, LoRA trigger words), artists with `@` and lettering in quotes.
 - **`seed`:** other details for the same request in `detailed`. While the node keeps its settings it keeps its text, too; after restarting ComfyUI a word can change.
 - **`thinking` (advanced):** how much the 9B may think before it writes; `0` writes at once. Used in `caption` up to 60 words and in `detailed` above 60; the row says `NOT USED` otherwise.
 - **`adapter` (advanced, experimental):** `off` by default. With an adapter file (`9b_adapter` in its name, in `models/text_encoders`) the `clip` output reads the prompt with the 9B, mixed with Anima's own encoder by `adapter_amount`. Connect `clip` and `model`. The negative stays with Anima's encoder unless `negative_from_anima` is off.
 - **With LoRAs:** the `model` input is only for mixing the two readings and does not reach the image. Connect the LoRA node's `MODEL` to the KSampler too, and its `CLIP` to this node's `clip`, never after it.
-- **Measured:** on 45 hard scenes with two seeds, Anima drew 49 of 90 as asked with the sentence as typed and 67 with the 9B's text ([results](tools/RESULTS.md#a-9b-that-writes-the-prompt)).
+- **Measured:** on 45 hard scenes with two seeds, Anima drew 49 of 90 as asked with the sentence as typed and 69 with the 9B's text ([results](tools/RESULTS.md#a-9b-that-writes-the-prompt)).
 - **Limits:** it can still name what you asked to leave out ("without glasses"), and `detailed` can add something odd. Read `text` before a long batch.
 
 #### 32. `Anima Prompt Preview`

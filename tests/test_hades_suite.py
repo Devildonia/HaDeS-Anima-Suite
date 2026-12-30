@@ -3257,7 +3257,37 @@ def test_43_prompt_interpreter():
                           ("A street with cars and no people or animals.", "A street with cars."),
                           ("A dog sits and no longer barks.", "A dog sits and no longer barks.")):
         assert mod.tidy(written) == kept, mod.tidy(written)
+    # With a picture: it reaches the 9B small, another picture is another text, and a writer without vision says so
+    import tempfile
+    from safetensors.torch import save_file
     fp = mod.folder_paths
+    old_path = fp.get_full_path_or_raise
+    with tempfile.TemporaryDirectory() as folder:
+        for name, key in (("eyes", "model.visual.x"), ("blind", "model.x")):
+            save_file({key: torch.zeros(1)}, os.path.join(folder, name + ".safetensors"))
+        fp.get_full_path_or_raise = lambda kind, name: os.path.join(folder, name)
+        try:
+            node.writer_name = "eyes.safetensors"
+            seen = []
+            node.writer.tokenize = lambda text, image=None, **kw: seen.append(image) or text
+            photo = {**args, "writer": "eyes.safetensors", "image": torch.zeros(2, 2000, 3000, 3)}
+            assert node.interpret("a red hat", "caption", thinking=0, **photo)["result"][0] == "best quality, a red hat"
+            assert seen[0].shape[0] == 1 and seen[0].shape[1] * seen[0].shape[2] <= mod.MAX_PIXELS * 1.01, seen[0].shape
+            node.interpret("a red hat", "caption", thinking=0, **photo)
+            assert len(seen) == 1, "the same picture keeps its text"
+            node.interpret("a red hat", "caption", thinking=0, **{**photo, "image": torch.ones(1, 64, 64, 3)})
+            assert len(seen) == 2 and seen[1].shape == (1, 64, 64, 3), "a small picture stays as it is"
+            node.interpret("a red hat", "caption", thinking=0, image_use="use its style", **photo)
+            assert seen[2] is not None and seen[3] is None, "the new scene is written without seeing the picture"
+            node.writer_name = "blind.safetensors"
+            try:
+                node.interpret("a red hat", "caption", thinking=0, **{**photo, "writer": "blind.safetensors"})
+                raise AssertionError("a writer without vision must say so")
+            except ValueError as e:
+                assert "cannot see images" in str(e), e
+        finally:
+            fp.get_full_path_or_raise = old_path
+            node.writer, node.writer_name = Writer(), "9b"
     old_list, fp.get_filename_list = fp.get_filename_list, lambda folder: ["qwen_3_06b_base.safetensors", "sub/Qwen3.5-9B_x.safetensors", "a_9b_adapter.safetensors"]
     try:
         assert mod.HaDeSAnimaPromptInterpreter.INPUT_TYPES()["required"]["writer"][0] == ["sub/Qwen3.5-9B_x.safetensors"]
