@@ -114,6 +114,65 @@ export function setupPromptBoardUI(node) {
     finalizeHadesNode(node, 440);
 }
 
+export function setupPromptInterpreterUI(node) {
+    applyNodeFrameStyle(node);
+    const findW = (name) => node.widgets.find((w) => w.name === name);
+    const [wPrompt, wMode, wFixed, wWriter, wSeed, wThinking, wAdapter, wAmount, wNegative] = [
+        "prompt", "mode", "fixed_words", "writer", "seed", "thinking", "adapter", "adapter_amount", "negative_from_anima",
+    ].map(findW);
+    const wControl = wSeed.linkedWidgets?.[0];
+    [wMode, wFixed, wWriter, wThinking, wAdapter, wAmount, wNegative].forEach(hideBackingWidget);
+    const TAG_W = 76;
+    const hasAdapter = () => wAdapter.value !== "off";
+    // As in Python: caption thinks about a request of up to 60 words, detailed about a longer one
+    const thinks = () => {
+        if (isInputLinked(node, "prompt")) return true;
+        const words = String(wPrompt.value).split(",").filter((part) => !part.trim().startsWith("@")).join(" ").split(/\s+/).filter(Boolean);
+        return (wMode.value === "caption") === (words.length <= 60);
+    };
+    let pieces = null; // length of the last text, in the pieces Anima reads
+
+    node.addCustomWidget(
+        createSpectralBannerWidget(node, {
+            title: "",
+            getStatusText: () => {
+                const reader = hasAdapter() && wAmount.value > 0 ? `9B READS ${Math.round(wAmount.value * 100)}%` : "9B WRITES";
+                return pieces === null ? reader : `${reader}  |  ${pieces} OF 512 TOKENS`;
+            },
+            getStatusColor: () => (pieces > 512 ? HADES_THEME.warn : HADES_THEME.ok),
+            actions: ["caption", "detailed"].map((mode) => ({
+                label: mode === "caption" ? "Caption" : "Detailed",
+                isActive: () => wMode.value === mode,
+                tooltip: mode === "caption"
+                    ? "<strong>Caption</strong><br>What you ask for, said clearly. Nothing added."
+                    : "<strong>Detailed</strong><br>Keeps what you ask for and adds pose, setting, light and textures, within the length Anima reads well.",
+                onClick: () => setWidgetValue(wMode, mode, node),
+            })),
+        })
+    );
+    installTextBoxes(node, [{ box: wPrompt, tag: "REQUEST", color: HADES_THEME.ok, minHeight: 130 }]);
+    node.addCustomWidget(createStyledTextRowWidget(node, wFixed, { tag: "FIXED", tagWidth: TAG_W, color: HADES_THEME.warn, promptTitle: "Quality tags and LoRA words, exactly as written", emptyPlaceholder: "empty" }));
+    node.addCustomWidget(createStyledComboWidget(node, wWriter, { tag: "WRITER", tagWidth: TAG_W, cleanFileNames: true }));
+    createSeedRows(node, wSeed, wControl, "Another seed, other details for the same request. Only for Detailed.");
+
+    const advanced = [
+        createSpectralSliderWidget(node, wThinking, { tag: "THINK", label: "Tokens before writing", min: 0, max: 2000, visMin: 0, visMax: 2000, step: 50, defaultVal: 500, isInt: true, zeroLabel: "OFF", override: () => (thinks() ? null : "NOT USED") }),
+        createStyledComboWidget(node, wAdapter, { tag: "ADAPTER", tagWidth: TAG_W, cleanFileNames: true }),
+        createSpectralSliderWidget(node, wAmount, { tag: "AMOUNT", label: "Read by the 9B", min: 0, max: 1, visMin: 0, visMax: 1, step: 0.05, defaultVal: 0.7, override: () => (hasAdapter() ? null : "NOT USED") }),
+        createStyledToggleWidget(node, wNegative, { tag: "NEGATIVE", tagWidth: TAG_W, label: "Who reads the negative", onText: "ANIMA", offText: "9B" }),
+    ];
+    node.addCustomWidget(createAdvancedFoldRow(advanced.length));
+    for (const row of advanced) node.addCustomWidget(foldWhenAdvanced(node, row));
+
+    const origOnExecuted = node.onExecuted;
+    node.onExecuted = function (output) {
+        origOnExecuted?.apply(this, arguments);
+        if (output?.pieces) pieces = output.pieces[0];
+        this.setDirtyCanvas(true, true);
+    };
+    finalizeHadesNode(node, 440);
+}
+
 export function setupPromptStudioUI(node) {
     applyNodeFrameStyle(node);
     migratePromptStudioInputs(node);
@@ -1709,6 +1768,7 @@ export function setupImageSaverUI(node) {
 export const PIPELINE_NODE_DISPATCH = {
     HaDeSAnimaPromptStudio: setupPromptStudioUI,
     HaDeSAnimaPromptBoard: setupPromptBoardUI,
+    HaDeSAnimaPromptInterpreter: setupPromptInterpreterUI,
     HaDeSAnimaArtistCharacterPicker: setupArtistCharacterPickerUI,
     HaDeSAnimaAttentionGuidance: setupAttentionGuidanceUI,
     HaDeSAnimaLatentPipelineGuard: setupLatentPipelineGuardUI,

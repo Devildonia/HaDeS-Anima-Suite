@@ -10,6 +10,7 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 ### Added
 - **Example workflow for Anima Awakens** (`examples/HaDeS Anima Suite - Anima Awakens Example.json`): the five nodes of the first tutorial video, with their values.
 - **Prompt weights on Anima, measured** (`tools/RESULTS.md`): 304 images, with an SDXL model beside it.
+- **Anima 9B Interpreter** (node 31): Qwen3.5-9B turns a request in any language into a clear description for Anima, as asked (`caption`) or with more detail (`detailed`). An optional, experimental adapter lets the 9B also read the prompt.
 - **Turbo inputs in Dual-Pass and Triple-Pass:** `turbo_pass1`, `turbo_pass2` and, in Triple-Pass, `turbo_pass3` take the `Anima Turbo LoRA` node, so any pass can run in few steps without loading the LoRA apart or copying its values. The Image Saver lists those LoRAs too.
 
 ### Fixed

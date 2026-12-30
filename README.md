@@ -99,7 +99,7 @@ Choose how much of each model goes into every group of blocks, try the result in
 
 ## What the suite does, in detail
 
-30 ComfyUI nodes for the **Anima** model family (CircleStone Labs / Comfy Org: `MiniTrainDIT` DiT + `Qwen3-0.6B` text encoder + 6-layer `llm_adapter` + 16-channel Wan 2.1 VAE): loaders, block, multi-model (TIES / DARE / Model Stock / SLERP) and LoRA mergers, a LoRA extractor and resizer, per-block LoRA strength, a model saver, prompt and pipeline helpers (including a local artist / character catalog), three samplers with a metadata reader for image savers and a telemetry node, with a shared canvas UI.
+31 ComfyUI nodes for the **Anima** model family (CircleStone Labs / Comfy Org: `MiniTrainDIT` DiT + `Qwen3-0.6B` text encoder + 6-layer `llm_adapter` + 16-channel Wan 2.1 VAE): loaders, block, multi-model (TIES / DARE / Model Stock / SLERP) and LoRA mergers, a LoRA extractor and resizer, per-block LoRA strength, a model saver, prompt and pipeline helpers (including a local artist / character catalog), three samplers with a metadata reader for image savers and a telemetry node, with a shared canvas UI.
 
 Claims about what block groups, presets and schedulers do are measured with [`tools/anima_ablation.py`](tools/anima_ablation.py); results are in [`tools/ABLATION_RESULTS.md`](tools/ABLATION_RESULTS.md). Lettering, LoRA training, forgetting and turbo LoRA tests are in [`tools/RESULTS.md`](https://github.com/Devildonia/HaDeS-Anima-Suite/blob/main/tools/RESULTS.md).
 
@@ -113,6 +113,7 @@ Claims about what block groups, presets and schedulers do are measured with [`to
    - **Prompt Studio:** strips `score_*` (and optionally `masterpiece`) tags for Anima-Aesthetic, normalizes Booru tags while keeping kaomojis and whitelisted tokens, builds the `ye-pop` / `deviantart` header, and scales the `T5XXL` emphasis weights.
    - **Loader:** model, text encoder and VAE in one node. It lists only Anima models and takes from an all-in-one file whatever it includes.
    - **Prompt Board:** large text boxes for the Prompt Studio's positive, negative, character and artist, sent through one cable.
+   - **9B Interpreter:** Qwen3.5-9B turns a request in any language into a clear description for Anima.
    - **NAG:** Normalized Attention Guidance on cross-attention, for negative prompts at `CFG = 1.0` (Turbo / Lightning).
    - **Latent:** 16-channel latents with VAE validation (blocks the 64-channel Qwen-Image 2.1 VAE), 11 aspect presets, sizes snapped to 32 px.
    - **Corner Shield:** detects and heals or masks scribble-like marks in image corners.
@@ -159,9 +160,10 @@ HaDeS Anima Suite
 │   ├── 20. Anima LoRA Extractor
 │   ├── 21. Anima LoRA Block Weight (deprecated)
 │   └── 22. Anima LoRA Resize
-├── HaDeS/Anima Pipeline (9 Nodes)
+├── HaDeS/Anima Pipeline (10 Nodes)
 │   ├── 6. Anima Prompt Studio
 │   ├── 26. Anima Prompt Board
+│   ├── 31. Anima 9B Interpreter
 │   ├── 23. Anima Artist & Character Picker
 │   ├── 7. Anima Attention Guidance (NAG)
 │   ├── 8. Anima Latent
@@ -339,6 +341,17 @@ No group isolates one attribute: each moves composition, structure, texture and 
 - **Use:** connect `board` to the Prompt Studio's `board` input. The four texts then replace the Studio's own fields and its `artist` / `character` inputs, even when a box is empty, and the Studio hides those rows. `character` and `artist` take commas or one entry per line; the Picker can be linked to them.
 - **UI:** click a box's title to fold it; a folded box shows the start of its text and is still used. Extra height goes to the positive prompt first.
 
+#### 31. `Anima 9B Interpreter`
+- **Class:** `HaDeSAnimaPromptInterpreter`
+- **Purpose:** Qwen3.5-9B, the text encoder of MOSS-Image, rewrites your request for Anima in plain English. Write it in any language and connect `text` to the Prompt Studio or to the Prompt Board's positive.
+- **Needs:** a Qwen3.5-9B file in `models/text_encoders` (9.7 GB in INT8) and a ComfyUI version that supports MOSS-Image.
+- **`mode`:** `caption` says what you ask for and adds nothing. `detailed` also adds pose, setting, light and textures, within the length Anima reads well (450 of 512 tokens). Over 60 words the request is copied sentence by sentence, and `detailed` adds two or three at the end.
+- **Kept as written:** `fixed_words` (quality tags, LoRA trigger words), artists with `@` and lettering in quotes.
+- **`seed`:** other details for the same request in `detailed`. While the node keeps its settings it keeps its text, too; after restarting ComfyUI a word can change.
+- **`thinking` (advanced):** how much the 9B may think before it writes; `0` writes at once. Used in `caption` up to 60 words and in `detailed` above 60; the row says `NOT USED` otherwise.
+- **`adapter` (advanced, experimental):** `off` by default. With an adapter file (`9b_adapter` in its name, in `models/text_encoders`) the `clip` output reads the prompt with the 9B, mixed with Anima's own encoder by `adapter_amount`. Connect `clip` and `model`. The negative stays with Anima's encoder unless `negative_from_anima` is off.
+- **Limits:** it can still name what you asked to leave out ("without glasses"), and `detailed` can add something odd. Read `text` before a long batch.
+
 #### 23. `Anima Artist & Character Picker`
 - **Class:** `HaDeSAnimaArtistCharacterPicker`
 - **Purpose:** Picks artists, a character and a series from a local Danbooru tag catalog shipped in `web/data/` (83,355 artists, 57,653 characters, 12,405 series with at least 20 posts; nothing is downloaded) and outputs them in Anima prompt form for Prompt Studio's `artist` / `character` inputs or any text node.
@@ -514,13 +527,15 @@ Comfyui-HaDeS-Anima-BlockMerger/
 ├── .github/workflows/ci.yml  # CI (Python 3.10-3.12 + JS syntax checks)
 ├── __init__.py               # 34-band topology, Diffusers remapper, info contract, 5 mergers, Model Saver, LoRA Extractor, LoRA Block Weight, LoRA Resize
 ├── anima_pipeline_nodes.py   # Prompt Studio, Prompt Board, Artist & Character Picker, NAG, Latent, LoRA Remapper, Corner Shield, Telemetry
+├── anima_interpreter_nodes.py # 9B Interpreter
+├── anima_9b_adapter.py       # The 9B Interpreter's optional adapter
 ├── anima_ksampler_nodes.py   # Single, Dual-Pass and Triple-Pass KSamplers, Turbo LoRA, Sampler Metadata, Anima schedulers
 ├── anima_multi_lora_nodes.py # Multi-LoRA
 ├── anima_image_saver_nodes.py # Image Saver and the record of what each node sampled
 ├── anima_loader_nodes.py     # Anima Loader, model / text encoder / VAE loaders and VAE Decode
 ├── web/
 │   ├── icon.png
-│   ├── hades_suite.js        # Extension entry point and settings (30 nodes)
+│   ├── hades_suite.js        # Extension entry point and settings (31 nodes)
 │   ├── data/                 # Local Danbooru tag catalog (artists, characters, series) for the picker
 │   ├── hades_widgets.js      # Shared canvas widgets, design tokens, Vue-node adapter
 │   ├── hades_mergers_ui.js   # Merger, LoRA, Saver, Extractor, Block Weight and Resize node UIs
@@ -537,7 +552,7 @@ Comfyui-HaDeS-Anima-BlockMerger/
 │   ├── RESULTS.md            # Lettering, training and turbo LoRA tests
 │   └── lab/                  # Scripts behind RESULTS.md (not in the Registry package)
 ├── tests/
-│   ├── test_hades_suite.py   # 42 test suites (standalone stubs or real ComfyUI)
+│   ├── test_hades_suite.py   # 43 test suites (standalone stubs or real ComfyUI)
 │   ├── smoke_test.py         # Boots a real ComfyUI server and runs graphs through it
 │   ├── frontend_test.py      # The HaDeS widgets in a headless browser (classic + Nodes 2.0)
 │   └── frontend_checks.js    # In-page checks used by frontend_test.py
@@ -565,7 +580,7 @@ python tests/smoke_test.py --comfy-dir /path/to/ComfyUI
 
 Add `--models --lora <an Anima LoRA>` to also merge, apply a LoRA, sample, extract a LoRA and save a ConvRot INT8 checkpoint with real Anima models (defaults: `anima-base-v1.0`, `anima-aesthetic-v1.1`, `qwen_3_06b_base`, `qwen_image_vae`; override with `--unet`, `--unet2`, `--clip`, `--vae`). Run it from the ComfyUI environment before a release.
 
-The frontend test opens that server in a headless browser and checks the HaDeS widgets on all 30 nodes, in the classic canvas and in Nodes 2.0: native widgets hidden, links dropped on a row reaching its input, sockets on their rows, the vanilla view complete and the dropdown filter box. It needs `pip install playwright`; CI runs it with Playwright's Chromium, locally `--channel msedge` or `--channel chrome` uses an installed browser:
+The frontend test opens that server in a headless browser and checks the HaDeS widgets on all 31 nodes, in the classic canvas and in Nodes 2.0: native widgets hidden, links dropped on a row reaching its input, sockets on their rows, the vanilla view complete and the dropdown filter box. It needs `pip install playwright`; CI runs it with Playwright's Chromium, locally `--channel msedge` or `--channel chrome` uses an installed browser:
 
 ```bash
 python tests/frontend_test.py --comfy-dir /path/to/ComfyUI --channel msedge

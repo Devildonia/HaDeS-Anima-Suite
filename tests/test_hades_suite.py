@@ -125,6 +125,20 @@ def _install_standalone_comfy_stubs():
     sys.modules["comfy.weight_adapter"] = comfy.weight_adapter
     sys.modules["comfy.patcher_extension"] = comfy.patcher_extension
 
+    comfy.sd1_clip = types.ModuleType("comfy.sd1_clip")
+    comfy.sd1_clip.escape_important = comfy.sd1_clip.unescape_important = lambda text: text
+    comfy.sd1_clip.token_weights = lambda text, weight: [(text, weight)]
+    sys.modules["comfy.sd1_clip"] = comfy.sd1_clip
+    sys.modules["comfy.text_encoders"] = types.ModuleType("comfy.text_encoders")
+    anima = types.ModuleType("comfy.text_encoders.anima")
+    anima.T5XXLTokenizer = type("T5XXLTokenizer", (), {"tokenize_with_weights": lambda self, text: [text.split()]})
+    sys.modules["comfy.text_encoders.anima"] = anima
+    sys.modules["nodes"] = types.ModuleType("nodes")
+    sys.modules["comfy_execution"] = types.ModuleType("comfy_execution")
+    graph = types.ModuleType("comfy_execution.graph")
+    graph.ExecutionBlocker = type("ExecutionBlocker", (), {"__init__": lambda self, message: setattr(self, "message", message)})
+    sys.modules["comfy_execution.graph"] = graph
+
     comfy.lora_convert = types.ModuleType("comfy.lora_convert")
     comfy.lora_convert.convert_lora = lambda sd: sd
     sys.modules["comfy.lora_convert"] = comfy.lora_convert
@@ -2037,7 +2051,7 @@ def test_25_info_meta_contract():
                 assert keys == set(schema[node_id]), f"{cls.name}/{node_id}: keys {sorted(keys)} != schema {sorted(schema[node_id])}"
                 covered.add(cls.name)
                 seen_ids.add(node_id)
-    missing = node_classes - covered - {"HaDeSAnimaSuiteTelemetry", "HaDeSAnimaSamplerMetadata", "HaDeSAnimaPromptBoard", "HaDeSAnimaImageSaver"}
+    missing = node_classes - covered - {"HaDeSAnimaSuiteTelemetry", "HaDeSAnimaSamplerMetadata", "HaDeSAnimaPromptBoard", "HaDeSAnimaPromptInterpreter", "HaDeSAnimaImageSaver"}
     assert not missing, f"Nodes without a HADES_META trailer: {sorted(missing)}"
     assert seen_ids == set(schema), f"Schema ids never emitted: {sorted(set(schema) - seen_ids)}"
 
@@ -3085,6 +3099,73 @@ def test_39_image_saver():
     print("[OK] Test 39: Anima Image Saver writes the settings really sampled, prompts, model and LoRAs, and what each switch leaves out")
 
 
+def test_43_prompt_interpreter():
+    mod = sys.modules[hades.HaDeSAnimaPromptInterpreter.__module__]
+    pipe = sys.modules[hades.HaDeSAnimaPromptStudio.__module__]
+
+    assert mod.split_request("@hayao miyazaki, a cat, by the sea") == (["@miyazaki hayao"], "a cat, by the sea")
+
+    class Writer:
+        """Answers with the request it was given; counts how often it is asked."""
+        def __init__(self):
+            self.asked = []
+
+        def tokenize(self, text, **kw):
+            return text
+
+        def generate(self, text, **kw):
+            self.asked.append(text)
+            return text.split("Request: ")[-1].split("<|im_end|>")[0].replace("\nWrite between 90 and 130 words, one paragraph.\nDescription:", ".")
+
+        def decode(self, text):
+            return text
+
+    node = hades.HaDeSAnimaPromptInterpreter()
+    node.writer, node.writer_name = Writer(), "9b"
+    args = dict(fixed_words="best quality", writer="9b", seed=1, adapter="off", adapter_amount=0.7, negative_from_anima=True)
+    text, clip = node.interpret('@wlop, a gate with "NO ENTRY" on it', "caption", thinking=0, **args)["result"]
+    assert text == 'best quality, @wlop, a gate with "NO ENTRY" on it', text
+    assert '"TEXT1"' in node.writer.asked[0] and "NO ENTRY" not in node.writer.asked[0].split("Request: ")[-1], "sign texts do not reach the 9B"
+    assert type(clip).__name__ == "ExecutionBlocker", "the clip output needs the clip input"
+    asked = len(node.writer.asked)
+    node.interpret('@wlop, a gate with "NO ENTRY" on it', "caption", thinking=0, **{**args, "seed": 2})
+    assert len(node.writer.asked) == asked, "the same settings keep their text, and caption has no seed"
+    node.interpret("a gate", "caption", thinking=100, **args)
+    assert len(node.writer.asked) == asked + 2, "thinking, then writing"
+    try:
+        node.interpret("a gate", "caption", thinking=0, **{**args, "adapter": "x_9b_adapter.safetensors"})
+        raise AssertionError("an adapter without clip must fail")
+    except ValueError as e:
+        assert "clip input" in str(e), e
+
+    # The 9B reads the positive; the negative and an empty text stay with Anima's own encoder
+    class Clip:
+        def tokenize(self, text, **kw):
+            return {"own": text}
+
+        def encode_from_tokens_scheduled(self, tokens, add_dict={}, **kw):
+            assert "text" not in tokens
+            return ["own", tokens["own"]]
+
+    own = Clip()
+    read = []
+    reader = lambda text: read.append(text) or torch.ones(1, 512, 1024)
+    studio = lambda clip, negative: pipe.HaDeSAnimaPromptStudio().process_prompt(
+        "Anima Base 2B (Keep Quality Tags)", "Raw Pass-Through", True, 1.0, "", "", "a gate", negative, clip=clip)[:2]
+    positive, negative = studio(mod.NineBClip(reader, 1.0, own, None, True), "blurry")
+    assert positive[0][0].shape == (1, 512, 1024) and negative == ["own", "blurry"] and len(read) == 1, (negative, read)
+    _, negative = studio(mod.NineBClip(reader, 1.0, own, None, False), "blurry")
+    assert torch.is_tensor(negative[0][0]) and read[-1] == "blurry", "negative_from_anima off"
+    _, negative = studio(mod.NineBClip(reader, 1.0, own, None, False), "")
+    assert negative == ["own", ""], "an empty text never reaches the adapter"
+
+    ours, other = torch.zeros(1, 8, 4), torch.zeros(1, 8, 4)
+    ours[0, :3] = torch.eye(4)[:3]
+    other[0, :4] = torch.eye(4)[[3, 0, 1, 2]]  # the same pieces, one late
+    assert torch.equal(mod.align(ours, other), ours), "pieces are matched, not taken by position"
+    print("[OK] Test 43: 9B Interpreter keeps artists, signs and its text, and the negative stays with Anima's encoder")
+
+
 if __name__ == "__main__":
     test_1_dynamic_topology_and_diffusers_keys()
     test_2_qr_svd_accuracy_and_speed()
@@ -3128,4 +3209,5 @@ if __name__ == "__main__":
     test_40_multi_lora()
     test_41_second_audit_regressions()
     test_42_audit_minor_fixes()
-    print("\nALL 42 HADES ANIMA SUITE TEST SUITES PASSED!")
+    test_43_prompt_interpreter()
+    print("\nALL 43 HADES ANIMA SUITE TEST SUITES PASSED!")

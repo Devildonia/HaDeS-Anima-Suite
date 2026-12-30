@@ -12,7 +12,7 @@ async (mode) => {
     LGraphCanvas.active_canvas = app.canvas;
 
     const types = Object.keys(LiteGraph.registered_node_types).filter((t) => t.startsWith("HaDeSAnima")).sort();
-    if (types.length !== 30) fail(`expected 30 HaDeS node types, got ${types.length}`);
+    if (types.length !== 31) fail(`expected 31 HaDeS node types, got ${types.length}`);
 
     const nodes = [];
     let x = 0;
@@ -309,7 +309,51 @@ async (mode) => {
         }
         app.graph.remove(passSampler);
     }
+    // The vanilla view of every sampler: the inputs a turbo replaces are greyed out there too, and come back
+    for (const [type, name, input] of [["HaDeSAnimaKSampler", "steps", "turbo"], ["HaDeSAnimaDualPassKSampler", "steps_pass2", "turbo_pass2"], ["HaDeSAnimaTriplePassKSampler", "steps_stage3", "turbo_pass3"]]) {
+        const vanilla = LiteGraph.createNode(type);
+        app.graph.add(vanilla);
+        widgetsModule.setNodeClassicUI(vanilla, true, true);
+        const steps = vanilla.widgets.find((w) => w.name === name);
+        turbo.connect(0, vanilla, input);
+        if (steps.hidden || !steps.disabled) fail(`${type}: the vanilla view does not grey out ${name} with a turbo`);
+        vanilla.disconnectInput(vanilla.inputs.findIndex((i) => i.name === input));
+        if (steps.hidden || steps.disabled) fail(`${type}: the vanilla view keeps ${name} greyed out without the turbo`);
+        const copy = LiteGraph.createNode(type);
+        app.graph.add(copy);
+        copy.configure({ ...vanilla.serialize(), id: copy.id });
+        if (copy.widgets.find((w) => w.name === name).value !== steps.value) fail(`${type}: ${name} changes when the vanilla view is saved and loaded`);
+        app.graph.remove(copy);
+        app.graph.remove(vanilla);
+    }
     loraOptions.recipes = savedRecipes;
+
+    // 9B Interpreter: the thinking row says when it has no effect, a folded request keeps its text, the native inputs keep their order
+    const interpreter = LiteGraph.createNode("HaDeSAnimaPromptInterpreter");
+    app.graph.add(interpreter);
+    const own = (name) => interpreter.widgets.find((w) => w.name === name);
+    interpreter.showAdvanced = true;
+    const thinkingRow = () => {
+        const texts = [];
+        const ctx = document.createElement("canvas").getContext("2d");
+        ctx.fillText = (text) => texts.push(text);
+        own("hades_slider_thinking").draw(ctx, interpreter, 440, 0);
+        return texts.join("|");
+    };
+    for (const [modeName, words, used] of [["caption", 10, true], ["caption", 80, false], ["detailed", 10, false], ["detailed", 80, true]]) {
+        own("mode").value = modeName;
+        own("prompt").value = "word ".repeat(words);
+        if (thinkingRow().includes("NOT USED") === used) fail(`9B Interpreter, ${modeName} with ${words} words: the thinking row draws '${thinkingRow()}'`);
+    }
+    interpreter.showAdvanced = false;
+    own("hades_box_prompt").mouse(new PointerEvent("pointerdown"), [60, 60], interpreter);
+    if (!own("prompt").hidden) fail("9B Interpreter: the request box does not fold");
+    const interpreterCopy = LiteGraph.createNode("HaDeSAnimaPromptInterpreter");
+    app.graph.add(interpreterCopy);
+    interpreterCopy.configure({ ...interpreter.serialize(), id: interpreterCopy.id });
+    for (const name of ["prompt", "mode", "fixed_words", "seed", "thinking", "adapter", "adapter_amount", "negative_from_anima"]) {
+        if (interpreterCopy.widgets.find((w) => w.name === name).value !== own(name).value) fail(`9B Interpreter: ${name} changes when saved and loaded`);
+    }
 
     // Diffusion Model Loader: the shift row shows only in a workflow saved with a value of its own
     const oldLoader = LiteGraph.createNode("HaDeSAnimaModelLoader");

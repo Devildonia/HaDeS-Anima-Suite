@@ -26,6 +26,7 @@ from . import (
     parse_info_meta,
     strip_info_meta,
 )
+from .anima_interpreter_nodes import NineBClip
 
 # ==============================================================================
 # 6. HADES ANIMA PROMPT STUDIO & AESTHETIC GUARD
@@ -700,7 +701,7 @@ class HaDeSAnimaPromptStudio:
         )
 
         pos_cond = _encode_anima_clip_with_t5_scale(clip, fmt_pos, t5_weight_multiplier=t5_weight_multiplier)
-        neg_cond = _encode_anima_clip_with_t5_scale(clip, fmt_neg, t5_weight_multiplier=1.0)
+        neg_cond = _encode_anima_clip_with_t5_scale(clip.negative_clip if isinstance(clip, NineBClip) else clip, fmt_neg, t5_weight_multiplier=1.0)
         total_stripped = pos_stats["stripped_slop"] + neg_stats["stripped_slop"]
 
         info_lines = [

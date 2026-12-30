@@ -1,0 +1,272 @@
+"""Anima 9B Interpreter: Qwen3.5-9B rewrites a request for Anima and, with an adapter file, also reads it in place of the 0.6B."""
+import functools
+import json
+import os
+import re
+
+import torch
+
+import comfy.model_management
+import folder_paths
+import nodes
+from comfy.sd1_clip import escape_important, token_weights, unescape_important
+from comfy.text_encoders.anima import T5XXLTokenizer
+from comfy_execution.graph import ExecutionBlocker
+
+_CATALOG_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web", "data")
+NO_ADAPTER = "off"
+# Up to this many words a request is an idea to interpret; a longer one is already a description, and is copied
+SHORT_REQUEST = 60
+
+INTERPRET = """You translate a request into clear instructions for a painter. The painter paints every thing he reads: if you write "no hat", he paints a hat. He knows only English and does not understand corrections or riddles.
+Rules:
+- Same content: nothing new, nothing lost. No extra details, style, light or mood.
+- Names of characters, series and people: copy them exactly.
+- Never name a thing that must be absent, not even to deny it. Never use the words no, not, without, never, none. Describe what is seen in its place ("a man without a hat" becomes "a bareheaded man with visible hair", "a man without a beard" becomes "a clean-shaven man").
+- Solve riddles, corrections and slang.
+- Counts: give the number, then place them in one short sentence.
+- Several characters: one sentence for each, with place, looks, clothes and action.
+- Say each position or contact once. Do not repeat it the other way round.
+- One to five short sentences, at most 70 words. Answer only with the description.
+
+Request: """
+
+# a long request is already a description: summarized, it loses the hour, the camera or the palette
+CLEAN = """Copy this request for a painter in plain English, sentence by sentence and in the same order.
+- Leave out only empty praise that shows nothing, such as "exceptional", "museum-quality", "sophisticated", "extraordinary detail" or "film quality".
+- Keep everything else with its own words: ages, hour, weather, places, clothes, hands, positions, camera, colors, palette, art style and technique. Add nothing.
+- If something must be absent, do not name it: describe what is seen in its place ("a man without a hat" becomes "a bareheaded man").
+Answer only with the text.
+
+Request: """
+
+
+# after the MOSS Prompt Enhancer's detailed mode, without lenses or photo genres
+DETAILED = """You are an anime illustrator. Someone asks you for a picture, and you describe the finished picture as if it were in front of you, in plain English.
+Start with everything they ask for, exactly as they ask it. Then choose the rest yourself: the pose, what each hand does, the expression, the clothes nobody described, three or four concrete things around, where the light comes from and what it touches. State each choice as a fact. Only people, animals and written words that were asked for. People are adults unless an age is given. Characters with a name keep their own look: write only their name, pose, expression and place.
+What must be absent is never mentioned.
+
+Request: 1girl, bakery, morning
+Description: A young woman stands behind the wooden counter of a small bakery in the morning, sliding a tray of round loaves onto a shelf with both hands. She wears a cream blouse with rolled sleeves and a brown apron dusted with flour, and her dark hair is tied in a loose bun. She smiles at the bread with half-closed eyes. Baskets of rolls, a brass scale and a jar of wooden spoons crowd the counter. Low sunlight enters through the shop window on the left, lights the steam rising from the tray and leaves long shadows on the tiled floor.
+
+Request: un caballero sin casco ni barba, lluvia
+Description: A knight with wet blond hair and a tired, clean-shaven face kneels on one knee in heavy rain, both hands resting on the pommel of a long sword planted in the mud. He wears dented steel plate armor and a torn blue cloak that sticks to his back. Behind him are a broken wooden fence, a leaning banner and puddles full of ripples. Grey light falls from the clouds above and shines on the wet metal of his shoulders.
+
+Request: {request}
+Write between 90 and 130 words, one paragraph.
+Description:"""
+# a long request is copied and only gets this at the end: asked to expand it, the 9B fills it with empty sentences
+MORE = """This is the description of an anime picture. Write two or three more sentences, at most 50 words in total, with small concrete things it does not say yet: a gesture, an object nearby, a worn or wet texture, where the light falls. They must fit everything that is already there. No new people, animals or written words. Do not repeat it, do not talk about the picture, its style or its mood. Answer only with the new sentences.
+
+Description: """
+# sentences where the 9B talks about the task instead of the picture
+TALK = re.compile(r"^only |^wait\b|word count|concrete things|open to|interpretation|initial request|paragraph|emotional|(scene|image|moment|air) (feels|captures|radiates)|capturing|camera lens|unspecified|undefined|not specified|the request|requested|the (artist|painter|viewer)|no (other|additional|extra|people|text)\b|the (scene|image|composition) (includes only|focuses)", re.I)
+# Anima pads the text to 512 pieces of T5 and was not taught with more; the rest is left for an artist, a character or a LoRA
+MAX_PIECES = 450
+MAX_WORDS = 220
+
+REFUSED = re.compile(r"^\W*(i['’]?m sorry|i am sorry|sorry|i apologi[sz]e|unfortunately|as an ai|i(?: am|['’]m) (?:unable|not able)|i (?:can['’]?t|cannot|can not|won['’]?t|will not|must decline)|lo siento|no puedo)", re.I)
+
+# leftovers of the 9B's thinking: "The water holds no boats." would paint boats, "Two objects exist." says nothing
+EMPTY = re.compile(r"^(\w+ (objects?|items?|things?|figures?|animals?|characters?|people) (exists?|appears?)|[^,]*\b(holds?|has|have|is|are|contains?) no\b[^,]*)\W*$", re.I)
+
+
+def tidy(plan):
+    kept = [re.sub(r"(,| and| or) no [^,.]*", "", x) for x in re.split(r"(?<=[.!?]) +", plan) if not EMPTY.match(x)]
+    return " ".join(kept) or plan
+
+
+@functools.lru_cache(maxsize=None)
+def _catalog_names(kind):
+    with open(os.path.join(_CATALOG_DIR, f"anima_{kind}.json"), encoding="utf-8") as f:
+        names = (tag.replace("_", " ").lower() for tag in json.load(f)["tags"])
+        return frozenset(name.split(" (")[0] if kind == "characters" else name for name in names)
+
+
+def split_request(prompt):
+    """-> (artist tags, the rest as one text). Artists skip the 9B; Anima learned Japanese names surname first."""
+    artists, rest = [], []
+    for part in filter(None, (p.strip() for p in prompt.replace("\n", " ").split(","))):
+        is_artist = part.startswith("@")
+        known = _catalog_names("artists" if is_artist else "characters")
+        name = part.lstrip("@ ").replace("\\", "").lower()
+        turned = " ".join(reversed(name.split()))
+        if name not in known and turned in known:
+            part = "@" + turned if is_artist else turned
+        (artists if is_artist else rest).append(part)
+    return artists, ", ".join(rest)
+
+
+def count_pieces(text):
+    return sum(len(batch) for batch in T5XXLTokenizer().tokenize_with_weights(text))
+
+
+def _generate(clip, tokens, length, seed, sample):
+    options = dict(temperature=0.7, top_k=40, top_p=0.9) if sample else dict(temperature=1.0, top_k=50, top_p=1.0)
+    return clip.decode(clip.generate(tokens, do_sample=sample, max_length=length, min_p=0.0, repetition_penalty=1.0, seed=seed, **options))
+
+
+def _ask(clip, text, length, seed=0, sample=False, thinking=0):
+    if not thinking:
+        answer = _generate(clip, clip.tokenize(text, min_length=1, thinking=False), length, seed, sample)
+    else:
+        # Left alone the 9B never stops thinking: it gets a budget and then it must write
+        head = f"<|im_start|>user\n{text}<|im_end|>\n<|im_start|>assistant\n<think>\n"
+        thought = _generate(clip, clip.tokenize(head, min_length=1), thinking, seed, sample).split("</think>")[0]
+        tail = f"{head}{thought}\n\nTime to write the final description.\n</think>\n\n"
+        answer = _generate(clip, clip.tokenize(tail, min_length=1), length, seed, sample)
+    return " ".join(answer.split("</think>")[-1].split())
+
+
+def interpret(clip, request, mode, thinking, seed):
+    # The words of a sign are set aside: read as part of the request, "NO ENTRY" became "ENTRY"
+    signs = re.findall(r'"([^"]+)"', request)
+    for i, sign in enumerate(signs):
+        request = request.replace(f'"{sign}"', f'"TEXT{i + 1}"')
+    words = len(request.split())
+    text = _ask(clip, CLEAN + request, words * 3) if words > SHORT_REQUEST else ""
+    if mode == "detailed":
+        if text:
+            added = _ask(clip, MORE + text, 100, seed, True, thinking)
+        else:
+            # Without thinking: with it, it wrote down its own word count and people nobody asked for
+            added = _ask(clip, DETAILED.format(request=request), 260, seed, True)
+        text = " ".join([text] + [x for x in re.split(r"(?<=[.!?])\s+", added) if x and x[-1] in ".!?\"" and not TALK.search(x)])
+    elif not text:
+        text = _ask(clip, INTERPRET + request, 160, thinking=thinking)
+    text = tidy(text.strip())
+    for i, sign in enumerate(signs):
+        text = re.sub(rf'"?\bTEXT{i + 1}\b"?', lambda m: f'"{sign}"', text)
+    return text
+
+
+def align(ours, other):
+    """Each piece of the 0.6 takes the piece of the 9B that says the same, in order: the adapter counts pieces by itself and is often one off."""
+    n, m = (max(1, int((x.abs().sum(-1) > 0).sum())) for x in (ours, other))
+    like = torch.nn.functional.normalize(ours[0, :n], dim=-1) @ torch.nn.functional.normalize(other[0, :m], dim=-1).T
+    best, steps = like[0], []
+    for row in like[1:]:
+        # stay on the same piece, go to the next one (free) or skip one
+        ways = torch.stack([torch.nn.functional.pad(best, (k, 0), value=-1e9)[:m] - (0 if k == 1 else 0.1) for k in range(3)])
+        top, step = ways.max(0)
+        best = row + top
+        steps.append(step.tolist())
+    path = [int(best.argmax())]
+    for step in reversed(steps):
+        path.append(path[-1] - step[path[-1]])
+    out = torch.zeros_like(ours)
+    out[0, :n] = other[0, path[::-1]]
+    return out
+
+
+class NineBClip:
+    """Stands in for Anima's CLIP: the 9B reads the text through its adapter, alone or mixed with the 0.6B."""
+    def __init__(self, read, amount, clip, model, negative_from_anima):
+        self.read, self.amount, self.clip, self.model = read, amount, clip, model
+        self.negative_clip = clip if negative_from_anima else self
+
+    def tokenize(self, text, **kwargs):
+        return {**self.clip.tokenize(text, **kwargs), "text": text}
+
+    def encode_from_tokens_scheduled(self, tokens, add_dict={}, **kwargs):
+        tokens = dict(tokens)
+        text = tokens.pop("text")
+        # The adapter never learned an empty text: as the negative it ruins the image
+        if not text.strip():
+            return self.clip.encode_from_tokens_scheduled(tokens, add_dict=add_dict, **kwargs)
+        # The 9B reads the words without their weights
+        context = self.read("".join(unescape_important(t) for t, _ in token_weights(escape_important(text), 1.0))).float()
+        if self.amount < 1:
+            cond, extra = self.clip.encode_from_tokens_scheduled(tokens)[0]
+            comfy.model_management.load_models_gpu([self.model])
+            dtype, device = self.model.model.get_dtype_inference(), self.model.load_device
+            weights = extra["t5xxl_weights"][None, :, None]
+            ours = self.model.model.diffusion_model.preprocess_text_embeds(cond.to(device, dtype), extra["t5xxl_ids"][None].to(device)).float().cpu()
+            context = torch.lerp(ours, align(ours, context), self.amount)
+            context[:, :weights.shape[1]] *= weights.to(context)
+        return [[context.to(comfy.model_management.intermediate_device()), dict(add_dict)]]
+
+
+class HaDeSAnimaPromptInterpreter:
+    def __init__(self):
+        self.writer = self.writer_name = None
+        self.adapter = self.adapter_name = None
+        self.written = {}
+
+    @classmethod
+    def INPUT_TYPES(s):
+        files = folder_paths.get_filename_list("text_encoders")
+        adapters = [f for f in files if "9b_adapter" in f.lower()]
+        writers = sorted((f for f in files if f not in adapters), key=lambda f: "qwen3.5_9b" not in f.lower())
+        return {
+            "required": {
+                "prompt": ("STRING", {"multiline": True, "default": "a pirate without an eyepatch or a beard, two parrots on his shoulder", "tooltip": "Say it your way, in any language. Artists with @ go through untouched."}),
+                "mode": (["caption", "detailed"], {"tooltip": "caption: what you ask for, said clearly, nothing added. detailed: keeps what you ask for and adds pose, setting, light and textures, within the length Anima reads well."}),
+                "fixed_words": ("STRING", {"default": "masterpiece, best quality, score_7, safe", "tooltip": "Quality tags and LoRA trigger words. They go first, exactly as written."}),
+                "writer": (writers, {"tooltip": "Qwen3.5-9B, the text encoder of MOSS-Image."}),
+                "seed": ("INT", {"default": 0, "min": 0, "max": 0xFFFFFFFFFFFFFFFF, "control_after_generate": "fixed", "tooltip": "Another seed, other details for the same request. Only for detailed."}),
+                "thinking": ("INT", {"advanced": True, "default": 500, "min": 0, "max": 2000, "step": 50, "tooltip": "How many tokens the 9B may think before it writes; 0 writes at once. More takes longer and does not make the text longer. Used in caption up to 60 words and in detailed above 60."}),
+                "adapter": ([NO_ADAPTER] + adapters, {"advanced": True, "tooltip": "Experimental. off: the 9B only writes and Anima reads the text with its own encoder. A file with 9b_adapter in its name, in models/text_encoders: the clip output reads the prompt with the 9B."}),
+                "adapter_amount": ("FLOAT", {"advanced": True, "default": 0.7, "min": 0.0, "max": 1.0, "step": 0.05, "tooltip": "How much of the 9B's reading, the rest is the 0.6B's. Below 1.0 it needs the model input."}),
+                "negative_from_anima": ("BOOLEAN", {"advanced": True, "default": True, "tooltip": "With an adapter, Prompt Studio reads the negative with Anima's own encoder. Off: the 9B reads it too."}),
+            },
+            "optional": {
+                "clip": ("CLIP", {"tooltip": "Anima's own text encoder. Only for the clip output."}),
+                "model": ("MODEL", {"tooltip": "The Anima model. Only to mix the 9B's reading with the 0.6B's."}),
+            },
+        }
+
+    RETURN_TYPES = ("STRING", "CLIP")
+    RETURN_NAMES = ("text", "clip")
+    FUNCTION = "interpret"
+    CATEGORY = "HaDeS/Anima Pipeline"
+    DESCRIPTION = "Qwen3.5-9B turns your request, in any language, into a clear description for Anima. Connect text to the prompt."
+
+    def interpret(self, prompt, mode, fixed_words, writer, seed, thinking, adapter, adapter_amount, negative_from_anima, clip=None, model=None):
+        reads = adapter != NO_ADAPTER and adapter_amount > 0
+        if reads and clip is None:
+            raise ValueError("Anima 9B Interpreter: the adapter needs Anima's text encoder on the clip input.")
+        if reads and adapter_amount < 1 and model is None:
+            raise ValueError("Anima 9B Interpreter: to mix the 9B with the 0.6B connect the model input, or set adapter_amount to 1.0.")
+        if self.writer_name != writer:
+            self.writer = nodes.CLIPLoader().load_clip(writer, "moss_image")[0]
+            self.writer_name = writer
+            self.written.clear()
+        # The same settings give the same text: tiny differences in the 9B's numbers between runs can change a word, and the rest after it
+        asked = (prompt, mode, fixed_words, thinking, seed if mode == "detailed" else 0)
+        if asked not in self.written:
+            self.written[asked] = self.write(prompt, mode, fixed_words, thinking, seed)
+        text = self.written[asked]
+        if reads:
+            clip = NineBClip(self.reader(adapter), adapter_amount, clip, model, negative_from_anima)
+        elif clip is None:
+            clip = ExecutionBlocker("Anima 9B Interpreter: the clip output needs the clip input connected.")
+        return {"ui": {"written": [text], "pieces": [count_pieces(text)]}, "result": (text, clip)}
+
+    def write(self, prompt, mode, fixed_words, thinking, seed):
+        artists, request = split_request(prompt)
+
+        def join(mode):
+            text = interpret(self.writer, request, mode, thinking, seed) if request else ""
+            if not text or REFUSED.match(text):
+                text = request
+            return ", ".join(x.strip().strip(",") for x in (fixed_words, *artists, text) if x.strip())
+
+        # A request that is already long has no room for more details
+        if mode == "detailed" and len(request.split()) <= MAX_WORDS:
+            text = join("detailed")
+            if count_pieces(text) <= MAX_PIECES:
+                return text
+        return join("caption")
+
+    def reader(self, name):
+        from .anima_9b_adapter import load_adapter, run_adapter
+        if self.adapter_name != name:
+            self.adapter = load_adapter(folder_paths.get_full_path_or_raise("text_encoders", name))
+            self.adapter_name = name
+        writer, adapter = self.writer, self.adapter
+
+        def read(text):
+            literal = re.sub(r"(?<!\\)([()])", r"\\\1", text)
+            return run_adapter(adapter, writer.encode_from_tokens(writer.tokenize(literal)))
+        return read
