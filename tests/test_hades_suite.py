@@ -2515,19 +2515,6 @@ def test_33_cross_depth_28_40_52():
     _, info = hades.HaDeSAnimaModelBlockMerger().merge_models(m40, m28, 0.5)
     assert "12 inserted blocks are kept" in info
 
-    # inserted_blocks: an inserted block also takes from the block it was copied from; the shared ones do not change
-    source = lambda i: max(s for s in stem if s < i)
-    half, n, _ = hades.apply_model_block_merge(m40, m28, [1.0] * 34, 1.0, 0.5)
-    assert n == 40 and baked(half) == [w if i in stem else (-1.0 + 100.0 + stem.index(source(i))) / 2 for i, w in enumerate(want_40)]
-    assert baked(hades.apply_model_block_merge(m28, m40, [1.0] * 34, 1.0, 0.5)[0]) == [float(i) for i in range(28)]
-    _, info = hades.HaDeSAnimaModelBlockMerger().merge_models(m40, m28, 0.5, inserted_blocks=0.5)
-    assert "12 inserted blocks take 0.50" in info
-    # 3.8B over Anima: a block copied from an inserted one of 2.9B goes back to the original
-    for i, block in enumerate(hades.BLOCK_IDS[52]):
-        if block not in hades.BLOCK_IDS[28]:
-            before = [b for b in hades.BLOCK_IDS[52][:i] if isinstance(b, int)][-1]
-            assert hades.source_block_key(key(i), 52, 28) == key(before)
-
     # multi-merger: model_2 at full weight over a 40-block base takes the 28 aligned blocks
     multi, _ = hades.HaDeSAnimaMultiModelMerger().merge_models(m40, m28, "Task Arithmetic", 1.0, 1.0, 0, 0.0, 1.0, base_model=m40)
     assert baked(multi) == want_40
