@@ -340,6 +340,13 @@ def align_block_key(key, n_from, n_to):
     return f"{key[:start]}{BLOCK_IDS[n_to].index(block)}{key[end:]}"
 
 
+def source_block_key(key, n_from, n_to):
+    """For a key of an inserted block: the key, in the smaller model, of the block it was copied from."""
+    start, end = _DIT_BLOCK_RE.search(key).span(1)
+    block = next(b for b in reversed(BLOCK_IDS[n_from][:int(key[start:end])]) if b in BLOCK_IDS[n_to])
+    return f"{key[:start]}{BLOCK_IDS[n_to].index(block)}{key[end:]}"
+
+
 def require_alignable(node, n_a, n_b):
     if n_a != n_b and not (n_a in BLOCK_IDS and n_b in BLOCK_IDS):
         raise ValueError(f"HaDeS {node}: a {n_a}-block and a {n_b}-block model cannot be combined; "
@@ -586,17 +593,18 @@ def require_unquantized(key, *weights):
             )
 
 
-def depth_note(n_dit, others):
+def depth_note(n_dit, others, inserted_ratio=0.0):
     """What a merge of models of different depth did with the blocks only one of them has."""
     if all(n == n_dit for n in others):
         return ""
     shared = min(n_dit, *others)
     if shared < n_dit:
-        return f" | {shared} blocks aligned to the model's {n_dit}; its {n_dit - shared} inserted blocks are kept"
+        inserted = f"take {inserted_ratio:.2f} of the blocks they were copied from" if inserted_ratio else "are kept"
+        return f" | {shared} blocks aligned to the model's {n_dit}; its {n_dit - shared} inserted blocks {inserted}"
     return f" | {max(others)}-block model aligned to {n_dit}; its {max(others) - n_dit} inserted blocks are left out"
 
 
-def apply_model_block_merge(model1, model2, block_ratios_34, fallback_ratio):
+def apply_model_block_merge(model1, model2, block_ratios_34, fallback_ratio, inserted_ratio=0.0):
     m = model1.clone()
     base_sd1 = m.model.state_dict()
     base_sd2 = model2.model.state_dict()
@@ -614,6 +622,9 @@ def apply_model_block_merge(model1, model2, block_ratios_34, fallback_ratio):
 
     for k, base_w1 in base_sd1.items():
         k2 = align_block_key(k, n_dit, n_dit2)
+        is_inserted = k2 is None and inserted_ratio != 0.0 and n_dit > n_dit2
+        if is_inserted:
+            k2 = source_block_key(k, n_dit, n_dit2)
         if k2 not in base_sd2:
             continue
         if valid_keys is not None and k not in valid_keys:
@@ -633,7 +644,7 @@ def apply_model_block_merge(model1, model2, block_ratios_34, fallback_ratio):
 
         compatible_keys += 1
         block_idx = get_anima_block_idx(k, n_dit=n_dit, n_adapter=n_adapter)
-        target_ratio = block_ratios_34[block_idx] if block_idx is not None else fallback_ratio
+        target_ratio = inserted_ratio if is_inserted else block_ratios_34[block_idx] if block_idx is not None else fallback_ratio
 
         if abs(target_ratio) > 1e-5:
             patch_key = f"diffusion_model.{k}" if not k.startswith("diffusion_model.") else k
@@ -676,6 +687,7 @@ class HaDeSAnimaModelBlockMerger:
             },
             "optional": {
                 "recipe_override": ("STRING", {"default": "", "tooltip": "Optional 34-float CSV vector or JSON recipe from Predictive Merger"}),
+                "inserted_blocks": ("FLOAT", {"advanced": True, "default": 0.0, "min": 0.0, "max": 1.0, "step": 0.01, "tooltip": "Only when model1 is deeper than model2 (2.9B or 3.8B with a smaller Anima): how much of model2 goes into the blocks it does not have, from the block each one was copied from. 0.0 keeps model1's."}),
             }
         }
         tooltips = {
@@ -697,7 +709,7 @@ class HaDeSAnimaModelBlockMerger:
     FUNCTION = "merge_models"
     CATEGORY = "HaDeS/Anima Mergers"
 
-    def merge_models(self, model1, model2, base_ratio, recipe_override="", **kwargs):
+    def merge_models(self, model1, model2, base_ratio, recipe_override="", inserted_blocks=0.0, **kwargs):
         override_ratios = parse_recipe_override(recipe_override, self.GROUP_MAP)
         if override_ratios is not None:
             final_ratios = override_ratios
@@ -709,13 +721,13 @@ class HaDeSAnimaModelBlockMerger:
                 for idx in indices:
                     final_ratios[idx] = ratio_val
 
-        m, merged_blocks, (n_dit, n_adapter) = apply_model_block_merge(model1, model2, final_ratios, base_ratio)
+        m, merged_blocks, (n_dit, n_adapter) = apply_model_block_merge(model1, model2, final_ratios, base_ratio, inserted_blocks)
         mode_str = "Recipe Override" if override_ratios is not None else "Manual Groups"
         return (
             m,
             format_info(
                 f"HaDeS Anima Model Merged ({mode_str}) | Topology: {n_dit}+{n_adapter} | Modified Tensors: {merged_blocks}"
-                + depth_note(n_dit, [detect_anima_topology(model2.model.state_dict().keys())[0]]),
+                + depth_note(n_dit, [detect_anima_topology(model2.model.state_dict().keys())[0]], inserted_blocks),
                 "model_block_merger", mode=mode_str, n_dit=n_dit, n_adapter=n_adapter, modified_tensors=merged_blocks,
             ),
         )

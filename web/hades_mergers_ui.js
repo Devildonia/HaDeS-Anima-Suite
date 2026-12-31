@@ -45,9 +45,12 @@ export function setupManualBlockMergerUI(node) {
     }
     const wRecipe = findW("recipe_override");
     hideBackingWidget(wRecipe);
+    const wInserted = findW("inserted_blocks");
+    hideBackingWidget(wInserted);
 
     const setAllGroups = (ratioObj) => {
         if (wRecipe) setWidgetValue(wRecipe, "", node);
+        setWidgetValue(wInserted, 0, node);
         for (const k of groupKeys) {
             if (backingMap[k] && ratioObj[k] !== undefined) {
                 setWidgetValue(backingMap[k], ratioObj[k], node);
@@ -183,6 +186,23 @@ export function setupManualBlockMergerUI(node) {
             })
         );
     }
+
+    node.addCustomWidget(createAdvancedFoldRow(1));
+    node.addCustomWidget(
+        foldWhenAdvanced(node, createSpectralSliderWidget(node, wInserted, {
+            tag: "EXTRA",
+            rangeTag: "2.9B / 3.8B",
+            label: "Model 2 in Extra Blocks",
+            color: HADES_THEME.blue,
+            min: 0,
+            max: 1,
+            visMin: 0,
+            visMax: 1,
+            step: 0.05,
+            defaultVal: 0,
+            tooltip: `<strong>Extra blocks of a deeper Model 1</strong><br>Anima-2.9B and 3.8B have blocks a smaller Model 2 lacks. At 0 they stay as in Model 1. Higher, each one takes that much of the Model 2 block it was copied from. No effect when both models have the same blocks.`,
+        }))
+    );
 
     finalizeHadesNode(node, 430);
 }

@@ -215,6 +215,7 @@ No group isolates one attribute: each moves composition, structure, texture and 
   - `BLOCKS_Layout_Geometry` .. `BLOCKS_Lighting_Sharpness` (`FLOAT`, default `0.50`).
   - `ADAPTER_Text_Alignment` (`FLOAT`, default `0.00`): keeps Model 1's `llm_adapter`.
   - `recipe_override` (`STRING`, optional): 34-float CSV or the JSON export of the Predictive Merger.
+  - `inserted_blocks` (`FLOAT`, `0.0`–`1.0`, default `0.00`, advanced): only when `model1` is deeper than `model2` (2.9B or 3.8B with a smaller Anima). How much of `model2` goes into the blocks it does not have, taken from the block each one was copied from. At `0.0` they stay as in `model1`. Its effect on images has not been measured. In Anima-2.9B preview v1 the 28 shared blocks are identical to `anima-base-v1.0`, so block ratios up to `1.0` keep what its 12 new blocks learned.
 
 <img src="https://raw.githubusercontent.com/Devildonia/HaDeS-Anima-Suite/main/docs/images/block_merger.webp" alt="Anima Model Block Merger" width="480">
 
