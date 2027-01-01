@@ -1,0 +1,526 @@
+{
+ "images": {
+  "model": "anima-base-v1.0",
+  "size": "1152x1536",
+  "seed": 42,
+  "steps": 28,
+  "cfg": 4.5,
+  "sampler": "euler / simple",
+  "shift": 3.0,
+  "negative": "worst quality, low quality, score_1, score_2, score_3, artist name, nsfw, explicit",
+  "prompts": {
+   "chef": "masterpiece, best quality, score_7, safe, 1boy, solo, adult man, chef uniform, white apron, holding a large fish with both hands, standing in a busy fish market, full body, from a distance",
+   "violin": "masterpiece, best quality, score_7, safe, 1girl, solo, adult woman, long green coat, scarf, playing the violin on a stone bridge, old town, evening, full body, wide shot",
+   "pair": "masterpiece, best quality, score_7, safe, 1girl, 1boy, adult woman and adult man, winter coats, holding hands, walking in a snowy park, full body, wide shot",
+   "mage": "masterpiece, best quality, score_7, safe, 1girl, solo, adult woman, blue robe, pointed hat, both hands raised, glowing orb between the hands, library, tall bookshelves, full body, wide shot",
+   "cards": "masterpiece, best quality, score_7, safe, 2boys, adult men, old men, sweaters, playing cards at a table in a park, holding playing cards, autumn, full body, wide shot",
+   "piano": "masterpiece, best quality, score_7, safe, 1boy, solo, adult man, black tailcoat, playing a grand piano, concert hall, hands on the keys, from side, wide shot",
+   "archer": "masterpiece, best quality, score_7, safe, 1girl, solo, adult woman, leather armor, cloak, drawing a bow, arrow, forest, full body, wide shot",
+   "tea": "masterpiece, best quality, score_7, safe, 2girls, adult women, kimono, pouring tea from a teapot into a cup, tatami room, sitting, wide shot",
+   "carpenter": "masterpiece, best quality, score_7, safe, 1boy, solo, adult man, beard, work overalls, hammering a nail into a wooden chair, workshop, full body, wide shot",
+   "crowd": "masterpiece, best quality, score_7, safe, 4girls, adult women, raincoats, holding umbrellas, waving, rainy street, full body, wide shot",
+   "gardener": "masterpiece, best quality, score_7, safe, 1girl, solo, adult woman, straw hat, overalls, shirt, holding a bunch of flowers and garden scissors, greenhouse, full body, wide shot",
+   "sailor": "masterpiece, best quality, score_7, safe, 1boy, solo, adult man, sailor coat, pulling a rope with both hands, ship deck, storm, full body, wide shot"
+  }
+ },
+ "detailer": {
+  "writer": "qwen3.5_9b_anima_vision.safetensors",
+  "fixed_words": "masterpiece, best quality, score_7, safe",
+  "denoise": {
+   "hands": 0.6,
+   "face": 0.5
+  },
+  "tries": 3,
+  "seed": 7,
+  "steps": 20,
+  "cfg": 4.5,
+  "sampler": "euler / simple",
+  "surroundings": 2.5,
+  "crop_size": 1024,
+  "feather": 16
+ },
+ "parts": {
+  "hands": [
+   {
+    "image": "chef",
+    "box": [
+     313,
+     760,
+     433,
+     828
+    ],
+    "kept": "version 1",
+    "score": 0.94,
+    "prompt": "masterpiece, best quality, score_7, safe, A hand grips a fish’s belly from below, fingers curled around scales and fins. The fish’s silver scales shimmer under light, its dorsal fin fanned out. Background hints at a kitchen counter with blurred tools.",
+    "by_eye": "better"
+   },
+   {
+    "image": "chef",
+    "box": [
+     723,
+     730,
+     809,
+     791
+    ],
+    "kept": "original",
+    "score": 0.25,
+    "prompt": "masterpiece, best quality, score_7, safe, A right hand grips a large fish horizontally, fingers curled around its silver-scaled body. The fish’s scales shimmer with blue and white tones, while golden fins peek from beneath. Dark water fills the background."
+   },
+   {
+    "image": "violin",
+    "box": [
+     645,
+     786,
+     684,
+     846
+    ],
+    "kept": "original",
+    "score": -0.31,
+    "prompt": "masterpiece, best quality, score_7, safe, A left hand grips the neck of a violin, fingers curled around the scroll. The instrument’s warm wood contrasts with the cool green sleeve and dark background. A bow rests lightly on the strings, poised for motion."
+   },
+   {
+    "image": "violin",
+    "box": [
+     528,
+     780,
+     566,
+     826
+    ],
+    "kept": "original",
+    "score": -1.69,
+    "prompt": "masterpiece, best quality, score_7, safe, A right hand, pale and slender, grips a wooden bow with taut string. The fingers curl around the bow’s grip, thumb resting lightly on top. A green sleeve frames the wrist. In the blurred background, indistinct shapes suggest an urban setting at dusk."
+   },
+   {
+    "image": "pair",
+    "box": [
+     550,
+     842,
+     606,
+     892
+    ],
+    "kept": "version 3",
+    "score": 2.06,
+    "prompt": "masterpiece, best quality, score_7, safe, Two hands, one clenched in a fist, the other partially visible, both rendered in muted purples and blacks. They rest against a stark white background, framed by dark sleeves.",
+    "by_eye": "better"
+   },
+   {
+    "image": "mage",
+    "box": [
+     660,
+     790,
+     707,
+     837
+    ],
+    "kept": "version 1",
+    "score": 0.62,
+    "prompt": "masterpiece, best quality, score_7, safe, A pale hand, fingers splayed, emerges from a deep blue sleeve. It hovers near a translucent teal surface, perhaps glass or water, with faint light reflections dancing across its skin and the fabric.",
+    "by_eye": "as good"
+   },
+   {
+    "image": "mage",
+    "box": [
+     424,
+     786,
+     469,
+     831
+    ],
+    "kept": "original",
+    "score": -1.19,
+    "prompt": "masterpiece, best quality, score_7, safe, A pale hand, fingers splayed, holds a small glowing orb. Blue fabric drapes beside it, casting soft light. Behind, teal bookshelves line the wall."
+   },
+   {
+    "image": "cards",
+    "box": [
+     698,
+     737,
+     773,
+     816
+    ],
+    "kept": "version 2",
+    "score": 1.0,
+    "prompt": "masterpiece, best quality, score_7, safe, An elderly man’s right hand, seen from the side, holds a small coin between thumb and forefinger. His skin is wrinkled and reddish-brown; he wears a dark blue sleeve. Behind him, blurred yellow-green ground and distant chairs suggest an outdoor café scene.",
+    "by_eye": "better"
+   },
+   {
+    "image": "cards",
+    "box": [
+     620,
+     871,
+     692,
+     949
+    ],
+    "kept": "version 2",
+    "score": 1.5,
+    "prompt": "masterpiece, best quality, score_7, safe, A right hand, clad in a dark blue sleeve, grips a fan of blue-backed cards. Scattered on the wooden table are other cards—some face-up with red and white symbols, others face-down. The background is a blurred field of green and yellow.",
+    "by_eye": "as good"
+   },
+   {
+    "image": "cards",
+    "box": [
+     462,
+     865,
+     521,
+     957
+    ],
+    "kept": "original",
+    "score": -0.19,
+    "prompt": "masterpiece, best quality, score_7, safe, A pair of hands in a rust-colored ribbed sweater holds fanned blue-backed cards, resting on a wooden table. Scattered playing cards lie nearby, against a blurred green-and-yellow field backdrop."
+   },
+   {
+    "image": "piano",
+    "box": [
+     377,
+     806,
+     480,
+     837
+    ],
+    "kept": "version 2",
+    "score": 2.06,
+    "prompt": "masterpiece, best quality, score_7, safe, A pair of hands, one resting on a piano keyboard, fingers poised as if mid-play. The other hand holds a white cloth, gently wiping the keys. Warm light casts soft shadows, highlighting the texture of skin and fabric against the dark backdrop of the instrument.",
+    "by_eye": "better"
+   },
+   {
+    "image": "archer",
+    "box": [
+     963,
+     642,
+     1056,
+     703
+    ],
+    "kept": "original",
+    "score": 0.0,
+    "prompt": "masterpiece, best quality, score_7, safe, A right hand grips a dark wooden bowstring, fingers curled around the grip. The thumb rests near the arrow’s fletching, which points rightward. A leather bracer covers the forearm. The background is a soft, blurred green."
+   },
+   {
+    "image": "archer",
+    "box": [
+     434,
+     642,
+     520,
+     703
+    ],
+    "kept": "original",
+    "score": -0.81,
+    "prompt": "masterpiece, best quality, score_7, safe, A right hand grips an arrow shaft, fingers curled around it. The skin is pale pink with subtle shadows. A green sleeve and brown leather bracer frame the wrist. The background is a flat teal-green."
+   },
+   {
+    "image": "tea",
+    "box": [
+     669,
+     770,
+     711,
+     809
+    ],
+    "kept": "original",
+    "score": -0.19,
+    "prompt": "masterpiece, best quality, score_7, safe, A right hand, pale and slender, grips a dark ceramic teapot spout. The fingers curl around the handle, thumb pressing gently. Warm amber light bathes the scene; soft shadows fall across teal fabric and smooth clay. Background is blurred wood and wall."
+   },
+   {
+    "image": "tea",
+    "box": [
+     423,
+     868,
+     457,
+     908
+    ],
+    "kept": "version 2",
+    "score": 1.94,
+    "prompt": "masterpiece, best quality, score_7, safe, A pair of hands, one holding a small bowl of yellow liquid, rests on a red surface. The other hand gently touches the bowl's edge. Green fabric with gold accents frames the scene, while a blurred light background suggests an outdoor setting.",
+    "by_eye": "worse: a bowl inside the hand"
+   },
+   {
+    "image": "tea",
+    "box": [
+     599,
+     754,
+     635,
+     785
+    ],
+    "kept": "original",
+    "score": 0.44,
+    "prompt": "masterpiece, best quality, score_7, safe, A pale hand grips a rounded ceramic vessel with a dark knob, viewed from above. Warm sepone tones dominate; soft shadows define form against a muted beige backdrop."
+   },
+   {
+    "image": "carpenter",
+    "box": [
+     590,
+     739,
+     688,
+     823
+    ],
+    "kept": "original",
+    "score": -0.31,
+    "prompt": "masterpiece, best quality, score_7, safe, A carpenter’s right hand grips a wooden plank, fingers curled tight. Warm sunlight bathes the scene; dust motes float near. The left hand holds a chisel mid-stroke. Blue apron and tan sleeves frame the action."
+   },
+   {
+    "image": "carpenter",
+    "box": [
+     464,
+     671,
+     530,
+     756
+    ],
+    "kept": "original",
+    "score": 0.0,
+    "prompt": "masterpiece, best quality, score_7, safe, A muscular hand grips a wooden tool handle, viewed from the side. The skin is warm-toned, with visible veins and tension. Sawdust floats in golden light around it. Blue overalls drape nearby, their strap fastened with a brass buckle."
+   },
+   {
+    "image": "crowd",
+    "box": [
+     350,
+     768,
+     391,
+     834
+    ],
+    "kept": "original",
+    "score": 0.44,
+    "prompt": "masterpiece, best quality, score_7, safe, A right hand, palm open and fingers spread, reaches upward from a maroon sleeve. Rain falls around it under a dark umbrella’s edge, against a teal sky."
+   },
+   {
+    "image": "crowd",
+    "box": [
+     584,
+     929,
+     614,
+     978
+    ],
+    "kept": "original",
+    "score": 0.38,
+    "prompt": "masterpiece, best quality, score_7, safe, Two hands grip a curved cane handle, viewed from the side. The skin is warm-toned, fingers wrapped tightly around the dark wood. A sleeve cuff peeks out below. Rain streaks fall vertically in the cool blue background."
+   },
+   {
+    "image": "crowd",
+    "box": [
+     412,
+     848,
+     432,
+     897
+    ],
+    "kept": "original",
+    "score": 0.12,
+    "prompt": "masterpiece, best quality, score_7, safe, A right hand grips a vertical black rod, viewed from the side. The skin is brownish-red with a white band around the wrist. Below, a maroon sleeve with white trim appears. The background is a flat teal-blue."
+   },
+   {
+    "image": "crowd",
+    "box": [
+     558,
+     1078,
+     582,
+     1112
+    ],
+    "kept": "original",
+    "score": 0.56,
+    "prompt": "masterpiece, best quality, score_7, safe, A dark-skinned hand, fingers curled slightly, emerges from a maroon sleeve. Raindrops fall around it against a pale blue backdrop."
+   },
+   {
+    "image": "crowd",
+    "box": [
+     912,
+     978,
+     933,
+     1009
+    ],
+    "kept": "original",
+    "score": 0.31,
+    "prompt": "masterpiece, best quality, score_7, safe, A hand, seen from the side, grips a dark object with a reddish-brown hue. The fingers are wrapped tightly around it, showing tension. A blue fabric or sleeve covers part of the arm, and the background is a muted teal with faint white specks."
+   },
+   {
+    "image": "gardener",
+    "box": [
+     695,
+     831,
+     734,
+     886
+    ],
+    "kept": "original",
+    "score": -0.25,
+    "prompt": "masterpiece, best quality, score_7, safe, A slender arm, pale and smooth, extends downward through a cascade of yellow blossoms and green leaves. The hand gently cradles the flowers, fingers slightly curled around their stems. Sunlight filters through, casting soft shadows on the skin and petals."
+   },
+   {
+    "image": "gardener",
+    "box": [
+     457,
+     366,
+     508,
+     404
+    ],
+    "kept": "original",
+    "score": -0.06,
+    "prompt": "masterpiece, best quality, score_7, safe, A right hand grips a bundle of green onions, fingers curled around the stalks. Red-handled scissors cut near the base. The background is a soft grid of white window panes."
+   },
+   {
+    "image": "sailor",
+    "box": [
+     442,
+     624,
+     487,
+     671
+    ],
+    "kept": "original",
+    "score": 0.38,
+    "prompt": "masterpiece, best quality, score_7, safe, A man’s right hand grips a thick rope, seen from below. The skin is tanned, veins visible, fingers curled tightly around the twisted fiber. A dark suit sleeve with a white cuff frames the wrist. Rain streaks fall vertically against a teal sky."
+   },
+   {
+    "image": "sailor",
+    "box": [
+     714,
+     644,
+     753,
+     688
+    ],
+    "kept": "original",
+    "score": 0.56,
+    "prompt": "masterpiece, best quality, score_7, safe, A right hand grips a thick rope, seen from the side. The skin is pale, fingers curled tightly around the twisted fibers. Dark blue sleeve frames the wrist. Background is a flat, cool teal."
+   }
+  ],
+  "face": [
+   {
+    "image": "chef",
+    "box": [
+     514,
+     104,
+     657,
+     301
+    ],
+    "kept": "original",
+    "score": 0.06,
+    "prompt": "masterpiece, best quality, score_7, safe, A man’s face, seen from slightly below, with light brown hair and a subtle smile. His skin is warm-toned, highlighted by soft sunlight. He wears a white chef’s jacket with visible buttons. Behind him, blurred kitchen shelves and warm lighting suggest a bustling restaurant environment."
+   },
+   {
+    "image": "violin",
+    "box": [
+     658,
+     665,
+     735,
+     763
+    ],
+    "kept": "version 2",
+    "score": 1.19,
+    "prompt": "masterpiece, best quality, score_7, safe, A young woman with dark hair and closed eyes, seen from the front, holds a violin against her chest. Her face is soft, with gentle features and a calm expression. She wears a green coat and a red scarf. The background shows blurred buildings with warm lights.",
+    "by_eye": "better"
+   },
+   {
+    "image": "mage",
+    "box": [
+     536,
+     611,
+     594,
+     687
+    ],
+    "kept": "original",
+    "score": -1.56,
+    "prompt": "masterpiece, best quality, score_7, safe, A serene female face, eyes closed, lips slightly parted, rendered in soft pastel tones. A deep blue hood frames her head, draping down to meet a glowing blue garment at her chest. Behind, blurred teal bookshelves suggest a quiet library setting."
+   },
+   {
+    "image": "cards",
+    "box": [
+     335,
+     641,
+     407,
+     739
+    ],
+    "kept": "version 3",
+    "score": 1.25,
+    "prompt": "masterpiece, best quality, score_7, safe, An elderly man’s profile, seen from the right, with white hair and a pinkish-red collared shirt. His face shows deep wrinkles and a gentle smile. Behind him, blurred greenery and golden light suggest an outdoor park scene.",
+    "by_eye": "better"
+   },
+   {
+    "image": "cards",
+    "box": [
+     764,
+     641,
+     831,
+     739
+    ],
+    "kept": "original",
+    "score": 0.12,
+    "prompt": "masterpiece, best quality, score_7, safe, An elderly man’s profile, seen from the right, with weathered skin and gray hair. His hand gestures near his face, fingers slightly curled. He wears a dark blue shirt. Behind him, blurred greenery and a wooden chair sit in soft sunlight."
+   },
+   {
+    "image": "piano",
+    "box": [
+     314,
+     673,
+     349,
+     717
+    ],
+    "kept": "version 2",
+    "score": 1.12,
+    "prompt": "masterpiece, best quality, score_7, safe, A man’s profile, seen from behind and slightly above, his head turned away. His hair is dark with warm highlights catching light on the crown. His ear and jawline are softly rendered in warm tones against a deep black void. He wears a dark garment that blends into shadow.",
+    "by_eye": "better"
+   },
+   {
+    "image": "archer",
+    "box": [
+     562,
+     542,
+     636,
+     656
+    ],
+    "kept": "original",
+    "score": 0.25,
+    "prompt": "masterpiece, best quality, score_7, safe, A woman’s face in profile, holding a bowstring taut, seen from the right. Her skin is warm-toned with soft highlights; dark eyes gaze forward. A green hood frames her head, and an arrow rests against her cheek. Background is muted teal-green."
+   },
+   {
+    "image": "tea",
+    "box": [
+     365,
+     734,
+     435,
+     816
+    ],
+    "kept": "original",
+    "score": 0.56,
+    "prompt": "masterpiece, best quality, score_7, safe, A young woman’s profile, seen from the right, her dark hair tied up with a red flower. Her face is turned downward, eyes closed or looking down, lips slightly parted. She wears a green kimono with gold patterns. A wooden bowl rests near her hand. The background is soft and blurred, with hints of greenery and light."
+   },
+   {
+    "image": "tea",
+    "box": [
+     660,
+     693,
+     727,
+     774
+    ],
+    "kept": "original",
+    "score": -0.88,
+    "prompt": "masterpiece, best quality, score_7, safe, A young woman with dark hair and soft features gazes downward, holding a teapot. Her teal kimono has subtle gold patterns. Warm light filters through shoji screens behind her."
+   },
+   {
+    "image": "carpenter",
+    "box": [
+     520,
+     442,
+     612,
+     562
+    ],
+    "kept": "original",
+    "score": -0.19,
+    "prompt": "masterpiece, best quality, score_7, safe, A bearded man’s face, seen from the right, gazing downward. His brow furrows slightly, lips closed. Warm beige skin, dark beard, light brown hair. Blue suspenders frame his neck against a cream shirt. Background: soft wooden paneling with a latch above."
+   },
+   {
+    "image": "crowd",
+    "box": [
+     975,
+     902,
+     1010,
+     969
+    ],
+    "kept": "original",
+    "score": 0.0,
+    "prompt": "masterpiece, best quality, score_7, safe, A young woman’s profile, seen from the left, her face turned upward. Her dark hair frames her features, and she holds an umbrella above her head. Raindrops fall around her, creating a misty atmosphere. The background is a soft blue hue, suggesting a rainy day."
+   },
+   {
+    "image": "gardener",
+    "box": [
+     583,
+     415,
+     654,
+     488
+    ],
+    "kept": "original",
+    "score": -0.81,
+    "prompt": "masterpiece, best quality, score_7, safe, A young woman’s face, seen from slightly below, wears a wide straw hat and blue overalls. Her dark hair frames soft brown eyes and a gentle smile. Warm light bathes her skin; behind her, blurred window panes suggest daylight. Scissors hover near the top left corner."
+   }
+  ]
+ }
+}

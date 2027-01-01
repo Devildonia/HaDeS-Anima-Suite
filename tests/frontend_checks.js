@@ -12,7 +12,7 @@ async (mode) => {
     LGraphCanvas.active_canvas = app.canvas;
 
     const types = Object.keys(LiteGraph.registered_node_types).filter((t) => t.startsWith("HaDeSAnima")).sort();
-    if (types.length !== 33) fail(`expected 33 HaDeS node types, got ${types.length}`);
+    if (types.length !== 34) fail(`expected 34 HaDeS node types, got ${types.length}`);
 
     const nodes = [];
     let x = 0;

@@ -2366,6 +2366,7 @@ from .anima_interpreter_nodes import HaDeSAnimaPromptInterpreter
 from .anima_image_saver_nodes import HaDeSAnimaImageSaver, record_outputs
 from .anima_prompt_preview_nodes import HaDeSAnimaPromptPreview
 from .anima_image_start_nodes import HaDeSAnimaImageStart
+from .anima_detailer_nodes import HaDeSAnimaDetailer
 
 for _recorded in (HaDeSAnimaPromptStudio, HaDeSAnimaPromptBoard, HaDeSAnimaPromptInterpreter, HaDeSAnimaKSampler, HaDeSAnimaDualPassKSampler, HaDeSAnimaTriplePassKSampler):
     record_outputs(_recorded)
@@ -2733,6 +2734,7 @@ NODE_CLASS_MAPPINGS = {
     "HaDeSAnimaTurbo": HaDeSAnimaTurbo,
     "HaDeSAnimaDualPassKSampler": HaDeSAnimaDualPassKSampler,
     "HaDeSAnimaTriplePassKSampler": HaDeSAnimaTriplePassKSampler,
+    "HaDeSAnimaDetailer": HaDeSAnimaDetailer,
     "HaDeSAnimaSamplerMetadata": HaDeSAnimaSamplerMetadata,
     "HaDeSAnimaLoader": HaDeSAnimaLoader,
     "HaDeSAnimaModelLoader": HaDeSAnimaModelLoader,
@@ -2769,6 +2771,7 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "HaDeSAnimaTurbo": "Anima Turbo LoRA",
     "HaDeSAnimaDualPassKSampler": "Anima Dual-Pass KSampler",
     "HaDeSAnimaTriplePassKSampler": "Anima Triple-Pass KSampler",
+    "HaDeSAnimaDetailer": "Anima Detailer",
     "HaDeSAnimaSamplerMetadata": "Anima Sampler Metadata",
     "HaDeSAnimaLoader": "Anima Loader",
     "HaDeSAnimaModelLoader": "Anima Diffusion Model Loader",

@@ -7,6 +7,9 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- **Anima Detailer** (node 34): redraws the bad parts of a finished image. Write what to fix (hands, a face, any object); the 9B with vision finds it, writes a prompt for each part, and a part changes only if it prefers the new version. Several tries per part, or a painted mask, which also works without the 9B.
+
 ### Fixed
 - **Anima Turbo LoRA, going below the file's steps:** the row showed the file's 8 steps but counted from 0, so `−` did nothing and `+` jumped to 1. Steps, CFG and shift now go up and down from the number shown.
 - **Turbo shift in a refining pass:** a `flow_shift` set by hand on `Anima Turbo LoRA` was ignored in pass 2 and 3 without saying so. It now rules there too, and the KSampler greys out its own; at 0 the KSampler's shift stays, and the turbo node says so.

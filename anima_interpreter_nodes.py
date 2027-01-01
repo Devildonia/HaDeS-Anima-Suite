@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import re
+import weakref
 
 import torch
 from safetensors import safe_open
@@ -251,6 +252,23 @@ def align(ours, other):
     return out
 
 
+# The Interpreter and the Detailer share one 9B; it goes away with the last node that uses it
+_WRITERS = weakref.WeakValueDictionary()
+
+
+def load_writer(name):
+    writer = _WRITERS.get(name)
+    if writer is None:
+        writer = _WRITERS[name] = nodes.CLIPLoader().load_clip(name, "moss_image")[0]
+    return writer
+
+
+def check_vision(node, writer):
+    with safe_open(folder_paths.get_full_path_or_raise("text_encoders", writer), "pt") as f:
+        if not any("visual." in key for key in f.keys()):
+            raise ValueError(f"{node}: {writer} cannot see images. Choose a writer with vision, such as qwen3.5_9b_anima_vision, or disconnect the image.")
+
+
 class NineBClip:
     """Stands in for Anima's CLIP: the 9B reads the text through its adapter, alone or mixed with the 0.6B."""
     def __init__(self, read, amount, clip, model, negative_from_anima):
@@ -327,14 +345,12 @@ class HaDeSAnimaPromptInterpreter:
         if reads and adapter_amount < 1 and model is None:
             raise ValueError("Anima 9B Interpreter: to mix the 9B with the 0.6B connect the model input, or set adapter_amount to 1.0.")
         if self.writer_name != writer:
-            self.writer = nodes.CLIPLoader().load_clip(writer, "moss_image")[0]
+            self.writer = load_writer(writer)
             self.writer_name = writer
             self.written.clear()
         seen = None
         if image is not None:
-            with safe_open(folder_paths.get_full_path_or_raise("text_encoders", writer), "pt") as f:
-                if not any("visual." in key for key in f.keys()):
-                    raise ValueError(f"Anima 9B Interpreter: {writer} cannot see images. Choose a writer with vision, such as qwen3.5_9b_anima_vision, or disconnect the image.")
+            check_vision("Anima 9B Interpreter", writer)
             image = image[:1]
             height, width = image.shape[1:3]
             if height * width > MAX_PIXELS:

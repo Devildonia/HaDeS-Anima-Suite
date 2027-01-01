@@ -1470,7 +1470,67 @@ export function setupSamplerMetadataUI(node) {
     finalizeHadesNode(node, 300);
 }
 
+export function setupDetailerUI(node) {
+    applyNodeFrameStyle(node);
+    const names = ["fix", "fixed_words", "writer", "denoise", "tries", "only_if_better", "seed", "steps", "cfg", "sampler_name", "scheduler", "surroundings", "crop_size", "feather", "max_parts"];
+    const [wFix, wFixed, wWriter, wDenoise, wTries, wBetter, wSeed, wSteps, wCfg, wSampler, wSched, wAround, wCrop, wFeather, wMax] = names.map((name) => node.widgets.find((w) => w.name === name));
+    const wControl = wSeed.linkedWidgets?.[0];
+    [wFix, wFixed, wWriter, wDenoise, wTries, wBetter, wSteps, wCfg, wSampler, wSched, wAround, wCrop, wFeather, wMax].forEach(hideBackingWidget);
+    const TAG_W = 76;
+    const turbo = () => readTurboInput(node);
+    bindTurboSync(node, () => [wSteps, wCfg, wSampler, wSched].forEach((w) => (w.disabled = turbo() !== null)));
+    const isBlind = () => String(wWriter.value).startsWith("off");
+    const notUsed = () => (isBlind() ? "NOT USED" : null);
+    let last = null; // [parts found, parts redrawn] in the last run
+
+    node.addCustomWidget(
+        createSpectralBannerWidget(node, {
+            title: "",
+            getStatusText: () => (last ? `${last[0]} FOUND  |  ${last[1]} REDRAWN` : isBlind() ? "PAINT WHAT TO FIX" : "WRITE WHAT TO FIX"),
+            getStatusColor: () => HADES_THEME.ok,
+            actionsDisabled: isBlind,
+            actions: [["Hands", "hands"], ["Face", "face"], ["Both", "face, hands"]].map(([label, fix]) => ({
+                label,
+                isActive: () => wFix.value === fix,
+                tooltip: `<strong>${label}</strong><br>Writes "${fix}" in FIX. You can write anything else there, such as the sword.`,
+                onClick: () => setWidgetValue(wFix, fix, node),
+            })),
+        })
+    );
+    node.addCustomWidget(createStyledTextRowWidget(node, wFix, { tag: "FIX", tagWidth: TAG_W, color: HADES_THEME.ok, promptTitle: "What to redraw, separated by commas", emptyPlaceholder: "what the mask covers" }));
+    node.addCustomWidget(createStyledTextRowWidget(node, wFixed, { tag: "FIXED", tagWidth: TAG_W, color: HADES_THEME.warn, promptTitle: "Quality tags, artist and LoRA words, exactly as written", emptyPlaceholder: "empty" }));
+    node.addCustomWidget(createStyledComboWidget(node, wWriter, { tag: "9B", tagWidth: TAG_W, cleanFileNames: true }));
+    node.addCustomWidget(createSpectralSliderWidget(node, wDenoise, { tag: "DENOISE", tagWidth: TAG_W, label: "", min: 0.05, max: 1, visMin: 0.05, visMax: 1, step: 0.01, defaultVal: 0.6 }));
+    node.addCustomWidget(createSpectralSliderWidget(node, wTries, { tag: "TRIES", tagWidth: TAG_W, label: "", min: 1, max: 12, visMin: 1, visMax: 12, step: 1, defaultVal: 3, isInt: true, override: notUsed }));
+    node.addCustomWidget(createStyledToggleWidget(node, wBetter, { tag: "CHANGE", tagWidth: TAG_W, label: "", onText: "IF BETTER", offText: "ALWAYS" }));
+    createSeedRows(node, wSeed, wControl);
+
+    const number = (widget, tag, min, max, defaultVal, config) =>
+        createSpectralSliderWidget(node, widget, { tag, tagWidth: TAG_W, label: "", min, max, visMin: min, visMax: max, step: 1, isInt: true, defaultVal, ...config });
+    const advanced = [
+        number(wSteps, "STEPS", 1, 100, 20, { visMax: 60, override: () => turbo()?.steps }),
+        number(wCfg, "CFG", 0, 20, 4.5, { visMax: 8, step: 0.1, isInt: false, override: () => turbo()?.cfg }),
+        createStyledComboWidget(node, wSampler, { tag: "SAMPLER", tagWidth: TAG_W, override: () => turbo()?.sampler }),
+        createStyledComboWidget(node, wSched, { tag: "SCHED", tagWidth: TAG_W, override: () => turbo()?.scheduler }),
+        number(wAround, "AROUND", 1, 4, 2.5, { step: 0.1, isInt: false }),
+        number(wCrop, "CROP", 512, 1536, 1024, { step: 32 }),
+        number(wFeather, "FEATHER", 0, 128, 16),
+        number(wMax, "PARTS", 1, 64, 8, { visMax: 16 }),
+    ];
+    node.addCustomWidget(createAdvancedFoldRow(advanced.length));
+    for (const row of advanced) node.addCustomWidget(foldWhenAdvanced(node, row));
+
+    const origOnExecuted = node.onExecuted;
+    node.onExecuted = function (output) {
+        origOnExecuted?.apply(this, arguments);
+        if (output?.parts) last = output.parts[0];
+        this.setDirtyCanvas(true, true);
+    };
+    finalizeHadesNode(node, 400);
+}
+
 export const KSAMPLER_NODE_DISPATCH = {
+    HaDeSAnimaDetailer: setupDetailerUI,
     HaDeSAnimaKSampler: setupAnimaKSamplerUI,
     HaDeSAnimaTurbo: setupAnimaTurboUI,
     HaDeSAnimaDualPassKSampler: setupAnimaDualPassKSamplerUI,

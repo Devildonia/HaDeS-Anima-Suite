@@ -104,7 +104,7 @@ Choose how much of each model goes into every group of blocks, try the result in
 
 ## What the suite does, in detail
 
-33 ComfyUI nodes for the **Anima** model family (CircleStone Labs / Comfy Org: `MiniTrainDIT` DiT + `Qwen3-0.6B` text encoder + 6-layer `llm_adapter` + 16-channel Wan 2.1 VAE): loaders, block, multi-model (TIES / DARE / Model Stock / SLERP) and LoRA mergers, a LoRA extractor and resizer, per-block LoRA strength, a model saver, prompt and pipeline helpers (including a local artist / character catalog), three samplers with a metadata reader for image savers and a telemetry node, with a shared canvas UI.
+34 ComfyUI nodes for the **Anima** model family (CircleStone Labs / Comfy Org: `MiniTrainDIT` DiT + `Qwen3-0.6B` text encoder + 6-layer `llm_adapter` + 16-channel Wan 2.1 VAE): loaders, block, multi-model (TIES / DARE / Model Stock / SLERP) and LoRA mergers, a LoRA extractor and resizer, per-block LoRA strength, a model saver, prompt and pipeline helpers (including a local artist / character catalog), three samplers with a metadata reader for image savers, a detailer that redraws bad hands and faces, and a telemetry node, with a shared canvas UI.
 
 Claims about what block groups, presets and schedulers do are measured with [`tools/anima_ablation.py`](tools/anima_ablation.py); results are in [`tools/ABLATION_RESULTS.md`](tools/ABLATION_RESULTS.md). Lettering, LoRA training, forgetting and turbo LoRA tests are in [`tools/RESULTS.md`](https://github.com/Devildonia/HaDeS-Anima-Suite/blob/main/tools/RESULTS.md).
 
@@ -138,7 +138,7 @@ Claims about what block groups, presets and schedulers do are measured with [`to
 |---|---|---|---|
 | **Anima Awakens · Preview-1** | Checkpoint made from Anima base v1.0. An early preview, at about 10% of its planned training; new versions follow on the same pages. | `models/diffusion_models` | [Hugging Face](https://huggingface.co/DeVilDoNia/Anima-Awakens) · [Civitai](https://civitai.com/models/3097349/anima-awakens) |
 | **Qwen HaDeS T100** | Text encoder for Anima. Awakens needs it, and it can be tried with other Anima finetunes in place of `qwen_3_06b_base`. | `models/text_encoders` | [Hugging Face](https://huggingface.co/DeVilDoNia/Qwen-HaDeS-Anima-Text-Encoder) · [Civitai](https://civitai.com/models/3097345/qwen-hades-t100-text-encoder-for-anima) |
-| **HaDeS Anima 9B Vision** | Qwen3.5-9B in one 6.3 GB file for [`Anima 9B Interpreter`](#31-anima-9b-interpreter): it looks at your image and writes the prompt with the change you ask for. | `models/text_encoders` | [Hugging Face](https://huggingface.co/DeVilDoNia/HaDeS-Anima-9B) · [Civitai](https://civitai.com/models/3101553) |
+| **HaDeS Anima 9B Vision** | Qwen3.5-9B in one 6.3 GB file for [`Anima 9B Interpreter`](#31-anima-9b-interpreter): it looks at your image and writes the prompt with the change you ask for. [`Anima Detailer`](#34-anima-detailer) uses it to find and judge what to redraw. | `models/text_encoders` | [Hugging Face](https://huggingface.co/DeVilDoNia/HaDeS-Anima-9B) · [Civitai](https://civitai.com/models/3101553) |
 | **HaDeS Anima Turbo** | Two 8-step LoRAs, see [`Anima Turbo LoRA`](#28-anima-turbo-lora). | `models/loras` | [Hugging Face](https://huggingface.co/DeVilDoNia/HaDeS-Anima-Turbo) · [Civitai](https://civitai.com/models/3092444/hades-anima-turbo-loras) |
 
 **To use Awakens:** pick the model and `Qwen_HaDeS_T100` in `Anima Loader`, with the usual Anima VAE. Settings: `euler_ancestral` / `simple`, 28 steps, CFG 5, flow shift 3.9, 1152 × 1536. Each model has its own license, stated on its page; the suite's does not cover them.
@@ -180,11 +180,12 @@ HaDeS Anima Suite
 │   ├── 10. Anima Corner Shield
 │   ├── 29. Anima Image Saver
 │   └── 18. Anima Suite Telemetry
-└── HaDeS/Anima Samplers (5 Nodes)
+└── HaDeS/Anima Samplers (6 Nodes)
     ├── 11. Anima KSampler
     ├── 28. Anima Turbo LoRA
     ├── 12. Anima Dual-Pass KSampler
     ├── 13. Anima Triple-Pass KSampler
+    ├── 34. Anima Detailer
     └── 24. Anima Sampler Metadata
 ```
 
@@ -466,6 +467,20 @@ No group isolates one attribute: each moves composition, structure, texture and 
 
 <img src="https://raw.githubusercontent.com/Devildonia/HaDeS-Anima-Suite/main/docs/images/triple_pass.webp" alt="Anima Triple-Pass KSampler with the Background-Safe preset" width="494">
 
+#### 34. `Anima Detailer`
+- **Class:** `HaDeSAnimaDetailer`
+- **Purpose:** redraws badly drawn parts of a finished image. Write what to fix in `fix` (hands, a face, "hands, sword"): the 9B finds each one, Anima draws it again larger, and it goes back to its place. Connect it after the VAE Decode, with the same `model`, `clip`, `vae` and `negative` as the KSampler.
+- **Needs:** a Qwen3.5-9B with vision in `models/text_encoders`, such as [`qwen3.5_9b_anima_vision`](https://huggingface.co/DeVilDoNia/HaDeS-Anima-9B) (6.3 GB). Without it, choose `off (only the painted mask)` in `writer` and paint the part.
+- **`only_if_better`:** the 9B compares each new version with the original, in both orders, and a part changes only if the new one wins clearly. Good hands stay as they were. Off, it always puts the best of the tries.
+- **`tries`:** versions of each part, each with another seed; the 9B keeps the best.
+- **Its own prompt for each part:** the 9B writes what is in the close-up. With the prompt of the whole scene, Anima can paint a small person inside a hand. `fixed_words` go before it, exactly as written: quality tags, and the artist or LoRA words of the image.
+- **`mask` (optional):** paint what to redraw and nothing is searched; each painted spot is a part. With a 9B it still writes the prompt and chooses the version. Without it, `fix` is the prompt (`a hand holding a cup`), one version is made and it is always used.
+- **`denoise`:** how much a part changes: 0.6 for hands, 0.4-0.5 for a face that must stay the same.
+- **Outputs:** the image, a `mask` of what changed, `boxes` (green: redrawn, grey: left as it was) and `info`, with the score and the prompt of each part.
+- **Advanced:** steps, CFG, sampler and scheduler (a connected `Anima Turbo LoRA` sets its own), `surroundings` (how much around the part Anima sees), `crop_size`, `feather` and `max_parts`.
+- **Measured (quick screen: 12 images of anima-base, one seed, three tries, [results](tools/RESULTS.md#redrawing-hands-and-faces)):** of 27 hands it redrew 7: by eye 4 are better, 2 are as good and 1 is worse. Of 12 faces it redrew 3, all better. 11 to 63 seconds per image with hands on an RTX 5090.
+- **Limits:** it does not fix everything: a hand of a few pixels or one whose shape is not a hand usually stays as it was. Raise `tries` or change the seed. The 9B can find something that is not there, or miss a part: look at `boxes`. It repairs what is there; to change one object for another, use `Anima 9B Interpreter` with an image.
+
 #### 24. `Anima Sampler Metadata`
 - **Class:** `HaDeSAnimaSamplerMetadata`
 - **Purpose:** Connect a KSampler's `info` output; it outputs `seed`, `steps`, `cfg`, `sampler_name`, `scheduler` (strings) and `denoise` for image-saver metadata nodes (e.g. Image Saver Metadata). The values are the ones actually sampled with, after the profile / preset is applied, so the metadata cannot drift from a separate settings node. Dual / Triple-Pass report pass 1, the pass that generates the image. Any other `info` string raises an error instead of saving made-up values.
@@ -563,6 +578,7 @@ Comfyui-HaDeS-Anima-BlockMerger/
 ├── __init__.py               # 34-band topology, Diffusers remapper, info contract, 5 mergers, Model Saver, LoRA Extractor, LoRA Block Weight, LoRA Resize
 ├── anima_pipeline_nodes.py   # Prompt Studio, Prompt Board, Artist & Character Picker, NAG, Latent, LoRA Remapper, Corner Shield, Telemetry
 ├── anima_interpreter_nodes.py # 9B Interpreter
+├── anima_detailer_nodes.py   # Detailer
 ├── anima_9b_adapter.py       # The 9B Interpreter's optional adapter
 ├── anima_prompt_preview_nodes.py # Prompt Preview
 ├── anima_ksampler_nodes.py   # Single, Dual-Pass and Triple-Pass KSamplers, Turbo LoRA, Sampler Metadata, Anima schedulers
@@ -572,7 +588,7 @@ Comfyui-HaDeS-Anima-BlockMerger/
 ├── anima_loader_nodes.py     # Anima Loader, model / text encoder / VAE loaders and VAE Decode
 ├── web/
 │   ├── icon.png
-│   ├── hades_suite.js        # Extension entry point and settings (33 nodes)
+│   ├── hades_suite.js        # Extension entry point and settings (34 nodes)
 │   ├── data/                 # Local Danbooru tag catalog (artists, characters, series) for the picker
 │   ├── hades_widgets.js      # Shared canvas widgets, design tokens, Vue-node adapter
 │   ├── hades_mergers_ui.js   # Merger, LoRA, Saver, Extractor, Block Weight and Resize node UIs
@@ -617,7 +633,7 @@ python tests/smoke_test.py --comfy-dir /path/to/ComfyUI
 
 Add `--models --lora <an Anima LoRA>` to also merge, apply a LoRA, sample, extract a LoRA and save a ConvRot INT8 checkpoint with real Anima models (defaults: `anima-base-v1.0`, `anima-aesthetic-v1.1`, `qwen_3_06b_base`, `qwen_image_vae`; override with `--unet`, `--unet2`, `--clip`, `--vae`). Run it from the ComfyUI environment before a release.
 
-The frontend test opens that server in a headless browser and checks the HaDeS widgets on all 33 nodes, in the classic canvas and in Nodes 2.0: native widgets hidden, links dropped on a row reaching its input, sockets on their rows, the vanilla view complete and the dropdown filter box. It needs `pip install playwright`; CI runs it with Playwright's Chromium, locally `--channel msedge` or `--channel chrome` uses an installed browser:
+The frontend test opens that server in a headless browser and checks the HaDeS widgets on all 34 nodes, in the classic canvas and in Nodes 2.0: native widgets hidden, links dropped on a row reaching its input, sockets on their rows, the vanilla view complete and the dropdown filter box. It needs `pip install playwright`; CI runs it with Playwright's Chromium, locally `--channel msedge` or `--channel chrome` uses an installed browser:
 
 ```bash
 python tests/frontend_test.py --comfy-dir /path/to/ComfyUI --channel msedge

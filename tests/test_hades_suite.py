@@ -2074,7 +2074,7 @@ def test_25_info_meta_contract():
                 assert keys == set(schema[node_id]), f"{cls.name}/{node_id}: keys {sorted(keys)} != schema {sorted(schema[node_id])}"
                 covered.add(cls.name)
                 seen_ids.add(node_id)
-    missing = node_classes - covered - {"HaDeSAnimaSuiteTelemetry", "HaDeSAnimaSamplerMetadata", "HaDeSAnimaPromptBoard", "HaDeSAnimaPromptInterpreter", "HaDeSAnimaPromptPreview", "HaDeSAnimaImageSaver", "HaDeSAnimaImageStart"}
+    missing = node_classes - covered - {"HaDeSAnimaSuiteTelemetry", "HaDeSAnimaSamplerMetadata", "HaDeSAnimaPromptBoard", "HaDeSAnimaPromptInterpreter", "HaDeSAnimaPromptPreview", "HaDeSAnimaImageSaver", "HaDeSAnimaImageStart", "HaDeSAnimaDetailer"}
     assert not missing, f"Nodes without a HADES_META trailer: {sorted(missing)}"
     assert seen_ids == set(schema), f"Schema ids never emitted: {sorted(set(schema) - seen_ids)}"
 
@@ -3303,6 +3303,89 @@ def test_44_prompt_preview():
     print("[OK] Test 44: Prompt Preview finds the typed prompt and marks what changed")
 
 
+def test_46_detailer():
+    mod = sys.modules[hades.HaDeSAnimaDetailer.__module__]
+
+    answer = 'json [{"bbox_2d": [100, 200, 300, 400]}, {"bbox_2d": [101, 200, 300, 401]}, [900, 900, 800, 1000], [5, 5, 5, 5]]'
+    assert mod.read_boxes(answer, 1000, 500) == [(100, 100, 300, 200), (800, 450, 900, 500)], "a box read twice counts once, and an empty one does not"
+    assert mod.grow((90, 90, 100, 100), 2, 100, 100) == (85, 85, 100, 100), "the surroundings stay inside the image"
+
+    mask = torch.zeros(1, 128, 128)
+    mask[0, 10:20, 10:20] = mask[0, 60:100, 60:100] = 1
+    assert [box for box, _ in mod.painted_parts(mask[0], 256, 256)] == [(119, 119, 201, 201), (19, 19, 41, 41)], "each spot is a part, at the size of the image"
+
+    # A stand-in Anima that paints each version in its own grey, and a 9B that likes one of them
+    drawn = []
+
+    def sample(model, seed, steps, cfg, sampler, scheduler, positive, negative, latent, denoise, shift):
+        drawn.append((seed, positive))
+        return {"samples": torch.full_like(latent["samples"], 0.1 * len(drawn))}, None
+
+    class Vae:
+        latent_channels = 16
+
+        def encode(self, image):
+            return torch.zeros(1, 16, image.shape[1] // 8, image.shape[2] // 8)
+
+        def decode(self, samples):
+            return torch.full((1, samples.shape[2] * 8, samples.shape[3] * 8, 3), float(samples.flatten()[0]))
+
+    liked, present = [0.2], ["YES"]
+
+    def ask(writer, text, length, image=None):
+        if text.startswith("Find"):
+            return "[250, 250, 375, 375]"
+        if text.startswith("This is a close-up"):
+            return "a hand on a rope"
+        if text.startswith("This is a piece"):
+            return present[0]
+
+    def left_over_right(writer, question, image):
+        half = (image.shape[2] - 20) // 2
+        middle = image.shape[1] // 2
+        left, right = float(image[0, middle, half // 2, 0]), float(image[0, middle, half + 20 + half // 2, 0])
+        # Like the real one, it leans to the left
+        return 1 + (abs(left - liked[0]) < 0.01) - (abs(right - liked[0]) < 0.01)
+
+    original = mod.run_anima_ksampler_pass, mod._ask, mod.left_over_right, mod.load_writer, mod.check_vision
+    mod.run_anima_ksampler_pass, mod._ask, mod.left_over_right, mod.load_writer, mod.check_vision = sample, ask, left_over_right, lambda name: "9b", lambda *a: None
+    try:
+        clip = types.SimpleNamespace(tokenize=lambda text: text, encode_from_tokens_scheduled=lambda text: text)
+        args = dict(model=None, clip=clip, vae=Vae(), negative=[], fix="hands", fixed_words="best quality, @wlop,", writer="9b", denoise=0.4, tries=3, only_if_better=True, seed=7, steps=20, cfg=4.5,
+                    sampler_name="euler", scheduler="simple", surroundings=1.6, crop_size=512, feather=0, max_parts=8)
+        image = torch.ones(1, 256, 256, 3)
+        run = lambda **kw: (drawn.clear(), hades.HaDeSAnimaDetailer().detail(**{"image": image, **args, **kw}))[1]
+        out = run()
+        fixed, changed, boxes, info = out["result"]
+        assert out["ui"]["parts"] == [[1, 1]] and "version 2 of 3" in info, info
+        assert drawn == [(seed, "best quality, @wlop, a hand on a rope") for seed in (7, 8, 9)], drawn
+        assert abs(float(fixed[0, 80, 80, 0]) - 0.2) < 0.01 and torch.equal(fixed[0, 200:], image[0, 200:]) and changed[0, 80, 80] == 1 and changed[0, 200].sum() == 0
+        liked[0] = 9
+        fixed, changed, _, info = run()["result"]
+        assert torch.equal(fixed, image) and not changed.any() and "the original was better" in info, info
+        assert abs(float(run(only_if_better=False)["result"][0][0, 80, 80, 0]) - 0.1) < 0.01, "always: the first version when no other is preferred"
+        present[0] = "NO"
+        assert run()["ui"]["parts"] == [[0, 0]] and not drawn, "a box of something that is not there is dropped"
+        # Without the 9B: the painted spot, once, and always changed
+        painted = torch.zeros(1, 256, 256)
+        painted[0, 100:120, 100:120] = 1
+        fixed, changed, _, _ = run(writer=mod.MASK_ONLY, mask=painted, fix="a hand, open")["result"]
+        assert drawn == [(7, "best quality, @wlop, a hand, open")] and torch.equal(changed, painted) and abs(float(fixed[0, 110, 110, 0]) - 0.1) < 0.01 and fixed[0, 90, 90, 0] == 1
+        # Two spots side by side: the soft edge of one does not bring the original back in the other
+        painted[0, 100:120, 125:130] = 1
+        fixed = run(writer=mod.MASK_ONLY, mask=painted, feather=8)["result"][0]
+        assert len(drawn) == 2 and float(fixed[0, 110, 110, 0]) < 0.2 and float(fixed[0, 110, 117, 0]) < 0.35, fixed[0, 110, 100:132, 0]
+        for bad, words in ((dict(writer=mod.MASK_ONLY), "paint what to redraw"), (dict(writer=mod.MASK_ONLY, mask=torch.zeros(1, 64, 64)), "paint what to redraw"), (dict(fix=" , "), "write in fix")):
+            try:
+                run(**bad)
+                raise AssertionError(f"{bad} must say what is missing")
+            except ValueError as e:
+                assert words in str(e), e
+    finally:
+        mod.run_anima_ksampler_pass, mod._ask, mod.left_over_right, mod.load_writer, mod.check_vision = original
+    print("[OK] Test 46: Detailer finds or takes painted parts, keeps the best version and the original when none is better")
+
+
 def test_43_prompt_interpreter():
     mod = sys.modules[hades.HaDeSAnimaPromptInterpreter.__module__]
     pipe = sys.modules[hades.HaDeSAnimaPromptStudio.__module__]
@@ -3478,4 +3561,5 @@ if __name__ == "__main__":
     test_43_prompt_interpreter()
     test_44_prompt_preview()
     test_45_image_start()
-    print("\nALL 45 HADES ANIMA SUITE TEST SUITES PASSED!")
+    test_46_detailer()
+    print("\nALL 46 HADES ANIMA SUITE TEST SUITES PASSED!")

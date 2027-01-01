@@ -436,6 +436,22 @@ Looking at a picture did not raise the peak of the card. A real card of that siz
 
 Prompts, texts written, questions and the result of every picture: [`nine_exam.json`](lab/nine_exam.json), [`nine_languages.json`](lab/nine_languages.json) and [`nine_images.json`](lab/nine_images.json).
 
+## Redrawing hands and faces
+
+A quick screen of `Anima Detailer`: 12 images of anima-base (seed 42), one detailer seed, three tries per part, looked at once by eye, without a blind vote.
+
+| Fix | Denoise | Found | Redrawn | Better | As good | Worse | Seconds per image (RTX 5090) |
+|---|---|---|---|---|---|---|---|
+| `hands` | 0.60 | 27 | 7 | 4 | 2 | 1 | 11-63 |
+| `face` | 0.50 | 12 | 3 | 3 | 0 | 0 | 4-34 |
+
+- **The word is not enough, the score is.** Asked LEFT or RIGHT in both orders, the 9B answered LEFT nearly always, so hardly any part changed. How much more it wants to say LEFT than RIGHT, averaged over both orders, tells the versions apart. The part changes from 0.6 up; the worse one had +1.94, so a high score is not a guarantee.
+- **The prompt of the scene paints the scene again:** at 0.6 a small gardener appeared inside the gardener's hand. With a prompt per part, written by the 9B, it did not.
+- **Hands it does not save:** the smallest ones (20-40 px) and those whose shape is not a hand.
+- **Painted mask without the 9B:** the clasped hands came out well in 6 seconds (0.60). Asking for a rubber glove over a hand at 0.80 broke it.
+
+Prompts, settings, boxes, scores and verdicts: [`detailer.json`](lab/detailer.json).
+
 ## Smaller checks
 
 - **All-in-one file:** model + Qwen3-0.6B + VAE in one 5.63 GB checkpoint loads with ComfyUI's stock checkpoint loader and renders
@@ -445,6 +461,7 @@ Prompts, texts written, questions and the result of every picture: [`nine_exam.j
 
 ## Not measured
 
+- `Anima Detailer` on more seeds, on finetunes, with turbo LoRAs or in a blind vote.
 - The retrained encoders over several seeds or in a blind vote.
 - Other seeds, samplers and sizes for the turbo cuts; the official turbo at 12 steps.
 - Training a turbo in blocks 16-27 only. The table above cuts finished turbos.
