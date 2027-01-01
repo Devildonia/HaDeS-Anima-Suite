@@ -104,7 +104,7 @@ Choose how much of each model goes into every group of blocks, try the result in
 
 ## What the suite does, in detail
 
-34 ComfyUI nodes for the **Anima** model family (CircleStone Labs / Comfy Org: `MiniTrainDIT` DiT + `Qwen3-0.6B` text encoder + 6-layer `llm_adapter` + 16-channel Wan 2.1 VAE): loaders, block, multi-model (TIES / DARE / Model Stock / SLERP) and LoRA mergers, a LoRA extractor and resizer, per-block LoRA strength, a model saver, prompt and pipeline helpers (including a local artist / character catalog), three samplers with a metadata reader for image savers, a detailer that redraws bad hands and faces, and a telemetry node, with a shared canvas UI.
+35 ComfyUI nodes for the **Anima** model family (CircleStone Labs / Comfy Org: `MiniTrainDIT` DiT + `Qwen3-0.6B` text encoder + 6-layer `llm_adapter` + 16-channel Wan 2.1 VAE): loaders, block, multi-model (TIES / DARE / Model Stock / SLERP) and LoRA mergers, a LoRA extractor and resizer, per-block LoRA strength, a model saver, prompt and pipeline helpers (including a local artist / character catalog), three samplers with a metadata reader for image savers, a detailer that redraws bad hands and faces, and a telemetry node, with a shared canvas UI.
 
 Claims about what block groups, presets and schedulers do are measured with [`tools/anima_ablation.py`](tools/anima_ablation.py); results are in [`tools/ABLATION_RESULTS.md`](tools/ABLATION_RESULTS.md). Lettering, LoRA training, forgetting and turbo LoRA tests are in [`tools/RESULTS.md`](https://github.com/Devildonia/HaDeS-Anima-Suite/blob/main/tools/RESULTS.md).
 
@@ -167,7 +167,7 @@ HaDeS Anima Suite
 │   ├── 20. Anima LoRA Extractor
 │   ├── 21. Anima LoRA Block Weight (deprecated)
 │   └── 22. Anima LoRA Resize
-├── HaDeS/Anima Pipeline (12 Nodes)
+├── HaDeS/Anima Pipeline (13 Nodes)
 │   ├── 6. Anima Prompt Studio
 │   ├── 26. Anima Prompt Board
 │   ├── 31. Anima 9B Interpreter
@@ -179,6 +179,7 @@ HaDeS Anima Suite
 │   ├── 9. Anima Universal LoRA Remapper
 │   ├── 10. Anima Corner Shield
 │   ├── 29. Anima Image Saver
+│   ├── 35. Anima Image Compare
 │   └── 18. Anima Suite Telemetry
 └── HaDeS/Anima Samplers (6 Nodes)
     ├── 11. Anima KSampler
@@ -431,6 +432,16 @@ No group isolates one attribute: each moves composition, structure, texture and 
 
 ---
 
+#### 35. `Anima Image Compare`
+- **Class:** `HaDeSAnimaImageCompare`
+- **Purpose:** up to four versions of an image in one viewer: before and after the Detailer, each pass of the Dual or Triple-Pass, the same seed with and without a turbo.
+- **Goes to each change:** it finds every part that differs, and the arrows take you from one to the next, close up. After the Detailer, that is each hand and each face it redrew. An image changed all over has no separate parts: click on it to zoom in, and again to go back.
+- **`SLIDER` and `SIDE BY SIDE`:** two of them under the pointer, or all at once with the same zoom. With three or four, choose which goes on each side of the slider.
+- **`BLIND`:** it shuffles the images and hides their names. You vote, it tells you which one you chose, and the votes add up from run to run. They are saved with the workflow.
+- **Sizes:** each image keeps its own pixels, so an image and its enlarged version can be compared.
+- **`names` (optional):** what to call them, in order: `before, after`.
+- **Compare the passes of the Dual or Triple-Pass:** put an `Anima VAE Decode` after `pass1_latent` (and `pass2_latent`), and connect them with `decoded_image`.
+
 ### Part C — Samplers (`HaDeS/Anima Samplers`)
 
 #### 11. `Anima KSampler`
@@ -579,6 +590,7 @@ Comfyui-HaDeS-Anima-BlockMerger/
 ├── anima_pipeline_nodes.py   # Prompt Studio, Prompt Board, Artist & Character Picker, NAG, Latent, LoRA Remapper, Corner Shield, Telemetry
 ├── anima_interpreter_nodes.py # 9B Interpreter
 ├── anima_detailer_nodes.py   # Detailer
+├── anima_image_compare_nodes.py # Image Compare
 ├── anima_9b_adapter.py       # The 9B Interpreter's optional adapter
 ├── anima_prompt_preview_nodes.py # Prompt Preview
 ├── anima_ksampler_nodes.py   # Single, Dual-Pass and Triple-Pass KSamplers, Turbo LoRA, Sampler Metadata, Anima schedulers
@@ -588,7 +600,7 @@ Comfyui-HaDeS-Anima-BlockMerger/
 ├── anima_loader_nodes.py     # Anima Loader, model / text encoder / VAE loaders and VAE Decode
 ├── web/
 │   ├── icon.png
-│   ├── hades_suite.js        # Extension entry point and settings (34 nodes)
+│   ├── hades_suite.js        # Extension entry point and settings (35 nodes)
 │   ├── data/                 # Local Danbooru tag catalog (artists, characters, series) for the picker
 │   ├── hades_widgets.js      # Shared canvas widgets, design tokens, Vue-node adapter
 │   ├── hades_mergers_ui.js   # Merger, LoRA, Saver, Extractor, Block Weight and Resize node UIs
@@ -633,7 +645,7 @@ python tests/smoke_test.py --comfy-dir /path/to/ComfyUI
 
 Add `--models --lora <an Anima LoRA>` to also merge, apply a LoRA, sample, extract a LoRA and save a ConvRot INT8 checkpoint with real Anima models (defaults: `anima-base-v1.0`, `anima-aesthetic-v1.1`, `qwen_3_06b_base`, `qwen_image_vae`; override with `--unet`, `--unet2`, `--clip`, `--vae`). Run it from the ComfyUI environment before a release.
 
-The frontend test opens that server in a headless browser and checks the HaDeS widgets on all 34 nodes, in the classic canvas and in Nodes 2.0: native widgets hidden, links dropped on a row reaching its input, sockets on their rows, the vanilla view complete and the dropdown filter box. It needs `pip install playwright`; CI runs it with Playwright's Chromium, locally `--channel msedge` or `--channel chrome` uses an installed browser:
+The frontend test opens that server in a headless browser and checks the HaDeS widgets on all 35 nodes, in the classic canvas and in Nodes 2.0: native widgets hidden, links dropped on a row reaching its input, sockets on their rows, the vanilla view complete and the dropdown filter box. It needs `pip install playwright`; CI runs it with Playwright's Chromium, locally `--channel msedge` or `--channel chrome` uses an installed browser:
 
 ```bash
 python tests/frontend_test.py --comfy-dir /path/to/ComfyUI --channel msedge

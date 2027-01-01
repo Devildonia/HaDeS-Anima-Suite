@@ -5,9 +5,10 @@ import { PIPELINE_NODE_DISPATCH } from "./hades_pipeline_ui.js";
 import { KSAMPLER_NODE_DISPATCH } from "./hades_ksampler_ui.js";
 import { LOADER_NODE_DISPATCH } from "./hades_loaders_ui.js";
 import { MULTILORA_NODE_DISPATCH } from "./hades_multilora_ui.js";
+import { COMPARE_NODE_DISPATCH } from "./hades_compare_ui.js";
 
 // =============================================================================
-// HADES ANIMA SUITE UI - EXTENSION ORCHESTRATOR (32 NODES)
+// HADES ANIMA SUITE UI - EXTENSION ORCHESTRATOR
 // =============================================================================
 const NODE_SETUP_DISPATCH = {
     ...MERGER_NODE_DISPATCH,
@@ -15,6 +16,7 @@ const NODE_SETUP_DISPATCH = {
     ...KSAMPLER_NODE_DISPATCH,
     ...LOADER_NODE_DISPATCH,
     ...MULTILORA_NODE_DISPATCH,
+    ...COMPARE_NODE_DISPATCH,
 };
 
 app.registerExtension({

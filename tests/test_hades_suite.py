@@ -2074,7 +2074,7 @@ def test_25_info_meta_contract():
                 assert keys == set(schema[node_id]), f"{cls.name}/{node_id}: keys {sorted(keys)} != schema {sorted(schema[node_id])}"
                 covered.add(cls.name)
                 seen_ids.add(node_id)
-    missing = node_classes - covered - {"HaDeSAnimaSuiteTelemetry", "HaDeSAnimaSamplerMetadata", "HaDeSAnimaPromptBoard", "HaDeSAnimaPromptInterpreter", "HaDeSAnimaPromptPreview", "HaDeSAnimaImageSaver", "HaDeSAnimaImageStart", "HaDeSAnimaDetailer"}
+    missing = node_classes - covered - {"HaDeSAnimaSuiteTelemetry", "HaDeSAnimaSamplerMetadata", "HaDeSAnimaPromptBoard", "HaDeSAnimaPromptInterpreter", "HaDeSAnimaPromptPreview", "HaDeSAnimaImageSaver", "HaDeSAnimaImageStart", "HaDeSAnimaDetailer", "HaDeSAnimaImageCompare"}
     assert not missing, f"Nodes without a HADES_META trailer: {sorted(missing)}"
     assert seen_ids == set(schema), f"Schema ids never emitted: {sorted(set(schema) - seen_ids)}"
 
@@ -3515,6 +3515,41 @@ def test_43_prompt_interpreter():
     print("[OK] Test 43: 9B Interpreter keeps artists, signs and its text, and the negative stays with Anima's encoder")
 
 
+def test_47_image_compare():
+    mod = sys.modules[hades.HaDeSAnimaImageCompare.__module__]
+    before = torch.rand(1536, 1152, 3) * 0.2 + 0.4
+    after = before.clone()
+    after[100:180, 200:260] = 1.0
+    after[190:200, 200:260] = 1.0  # close to the first: the same part
+    after[900:960, 800:840] = 0.0
+    near = lambda part, box: all(abs(a * side - b) <= 4 for a, b, side in zip(part, box, (1152, 1536) * 2))
+    parts = mod.changed_parts([before, after])
+    assert len(parts) == 2 and near(parts[0], (200, 100, 260, 200)) and near(parts[1], (800, 900, 840, 960)), parts
+    assert mod.changed_parts([before, before + 0.004]) == [], "the rounding of a saved image is not a change"
+    assert mod.changed_parts([before, 1 - before * 0.2]) is None, "changed all over"
+    big = torch.nn.functional.interpolate(after.movedim(-1, 0)[None], scale_factor=1.5, mode="bilinear")[0].movedim(0, -1)
+    assert near(mod.changed_parts([before, big])[0], (200, 100, 260, 200)), "an enlarged version is compared at the same scale"
+
+    saved = []
+
+    class Preview:
+        def save_images(self, images, filename_prefix):
+            saved.append(len(images))
+            return {"ui": {"images": [{"filename": f"{len(saved)}_{n}.png"} for n in range(len(images))]}}
+
+    original, mod.nodes.PreviewImage = mod.nodes.PreviewImage, Preview
+    try:
+        ui = hades.HaDeSAnimaImageCompare().compare(torch.stack([before, before]), "", image_c=after[None], image_d=before[None, ..., :1].expand(-1, -1, -1, 3))["ui"]
+        alone = hades.HaDeSAnimaImageCompare().compare(before[None], "")["ui"]
+    finally:
+        mod.nodes.PreviewImage = original
+    assert ui["letters"] == ["A", "C", "D"] and len(ui["pictures"]) == 2, "an input left empty is skipped, and each image of a batch has its picture"
+    assert [f["filename"] for f in ui["pictures"][1]["images"]] == ["1_1.png", "2_0.png", "3_0.png"], "a shorter batch repeats its last image"
+    assert set(ui["pictures"][0]["changes"]) == {"01", "02", "12", "all"} and len(ui["pictures"][0]["changes"]["01"]) == 2
+    assert alone["pictures"][0]["changes"] == {"all": []}
+    print("[OK] Test 47: Image Compare finds each changed part, also at other sizes and in batches")
+
+
 if __name__ == "__main__":
     test_1_dynamic_topology_and_diffusers_keys()
     test_2_qr_svd_accuracy_and_speed()
@@ -3562,4 +3597,5 @@ if __name__ == "__main__":
     test_44_prompt_preview()
     test_45_image_start()
     test_46_detailer()
-    print("\nALL 46 HADES ANIMA SUITE TEST SUITES PASSED!")
+    test_47_image_compare()
+    print("\nALL 47 HADES ANIMA SUITE TEST SUITES PASSED!")

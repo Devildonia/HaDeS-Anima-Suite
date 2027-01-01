@@ -123,7 +123,7 @@ class Graph:
 
 def check_registration(object_info, server):
     hades = sorted(k for k in object_info if k.startswith("HaDeSAnima"))
-    assert len(hades) == 34, f"expected 34 HaDeS nodes, got {len(hades)}: {hades}"
+    assert len(hades) == 35, f"expected 35 HaDeS nodes, got {len(hades)}: {hades}"
     assert "IMPORT FAILED" not in server.tail(400), server.tail()
     served = server.get("/extensions")
     missing = [f for f in WEB_FILES if not any(e.endswith(f"/{PACK_NAME}/{f}") for e in served)]
@@ -142,9 +142,11 @@ def check_basic(object_info, server):
     image_saver = g.add("HaDeSAnimaImageSaver", images=g.out(shield), filename_prefix="hades_smoke/%model%")
     start = g.add("HaDeSAnimaImageStart", image="icon.png", size="1152x1536 (3:4 Portrait - 1.77 MP)", fit="keep it whole")
     g.add("PreviewImage", images=g.out(start))
+    compare = g.add("HaDeSAnimaImageCompare", image_a=g.out(start), image_c=g.out(shield))
     outputs = server.run(g.prompt)
 
     assert outputs[start]["sizes"][0][2:4] == [1152, 1536], outputs[start]
+    assert outputs[compare]["letters"] == ["A", "C"] and len(outputs[compare]["pictures"][0]["images"]) == 2, outputs[compare]
     assert len(outputs[picker]["drawn"]) == 1, outputs[picker]
     artist = outputs[artist_view]["text"][0]
     assert artist.startswith("(@ebifurya:1.2), @"), artist

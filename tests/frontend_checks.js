@@ -12,7 +12,7 @@ async (mode) => {
     LGraphCanvas.active_canvas = app.canvas;
 
     const types = Object.keys(LiteGraph.registered_node_types).filter((t) => t.startsWith("HaDeSAnima")).sort();
-    if (types.length !== 34) fail(`expected 34 HaDeS node types, got ${types.length}`);
+    if (types.length !== 35) fail(`expected 35 HaDeS node types, got ${types.length}`);
 
     const nodes = [];
     let x = 0;
@@ -398,6 +398,56 @@ async (mode) => {
     previewCopy.onExecuted({ text: ["<b>x</b>"], original: ["y"], parts: [[["removed", "y "], ["added", "<b>x</b>"]]], words: [1, 1], pieces: [600, 450] });
     const copyBox = previewCopy.widgets.find((w) => w.name === "hades_prompt_preview").element;
     if (copyBox.textContent !== "<b>x</b>") fail(`Prompt Preview: Final shows '${copyBox.textContent}'`);
+
+    // Image Compare: a stop at each change, a blind vote that hides the names until it is cast, and a viewer that stays in the vanilla view
+    const compare = LiteGraph.createNode("HaDeSAnimaImageCompare");
+    app.graph.add(compare);
+    const viewer = compare.widgets.find((w) => w.name === "hades_image_compare");
+    compare.widgets.find((w) => w.name === "names").value = "before, after";
+    const dot = (color) => {
+        const c = Object.assign(document.createElement("canvas"), { width: 64, height: 96 });
+        c.getContext("2d").fillStyle = color;
+        c.getContext("2d").fillRect(0, 0, 64, 96);
+        return c.toDataURL();
+    };
+    const realImage = window.Image;
+    window.Image = function () {
+        const img = new realImage();
+        const { set } = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "src");
+        Object.defineProperty(img, "src", { set: () => set.call(img, dot("#888")) });
+        return img;
+    };
+    compare.onExecuted({ letters: ["A", "B"], pictures: [{ images: [{ filename: "a.png", type: "temp" }, { filename: "b.png", type: "temp" }], changes: { "01": [[0.1, 0.1, 0.2, 0.2], [0.8, 0.8, 0.9, 0.9]], all: [[0.1, 0.1, 0.2, 0.2], [0.8, 0.8, 0.9, 0.9]] } }] });
+    window.Image = realImage;
+    await tick(100);
+    const drawnCompare = () => {
+        const words = [];
+        const ctx = document.createElement("canvas").getContext("2d");
+        ctx.fillText = (text) => words.push(text);
+        ctx.drawImage = () => {};
+        viewer.draw(ctx, compare, 440, 0);
+        return words;
+    };
+    const pressCompare = (text) => {
+        drawnCompare();
+        const order = { SLIDER: 0, "SIDE BY SIDE": 1, BLIND: 2, "◀": 3, "▶": 4 };
+        const zone = text in order ? viewer.zones()[order[text]] : viewer.zones().filter((z) => !z.view)[5 + Number(text)];
+        viewer.mouse(new PointerEvent("pointerdown"), [zone.x + zone.w / 2, zone.y + zone.h / 2], compare);
+    };
+    if (!drawnCompare().includes("2 CHANGES") || !drawnCompare().includes("after")) fail(`Image Compare draws ${drawnCompare()}`);
+    pressCompare("▶");
+    if (!drawnCompare().includes("CHANGE 1 OF 2") || !(viewer.state.view?.side < 0.3)) fail("Image Compare: the arrow does not go to the first change");
+    pressCompare("SIDE BY SIDE");
+    drawnCompare();
+    if (viewer.zones().filter((z) => z.view).length !== 2) fail("Image Compare: side by side does not show both images");
+    pressCompare("BLIND");
+    if (drawnCompare().includes("before") || drawnCompare().includes("after")) fail("Image Compare: Blind shows the names before the vote");
+    pressCompare("0");
+    const chosen = ["before", "after"][viewer.state.rounds[0].order[0]];
+    if (!drawnCompare().includes(`YOU CHOSE: ${chosen}`) || Object.values(compare.properties.hades_votes).join() !== "1") fail(`Image Compare: the vote draws ${drawnCompare()}`);
+    widgetsModule.setNodeClassicUI(compare, true, false, true);
+    if (viewer.hidden || !drawnCompare().includes("SLIDER")) fail("Image Compare: the viewer is missing in the vanilla view");
+    widgetsModule.setNodeClassicUI(compare, false, false, true);
 
     // 9B Interpreter: the thinking row says when it has no effect, a folded request keeps its text, the native inputs keep their order
     const interpreter = LiteGraph.createNode("HaDeSAnimaPromptInterpreter");
