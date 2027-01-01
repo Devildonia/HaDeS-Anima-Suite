@@ -3330,13 +3330,13 @@ def test_46_detailer():
         def decode(self, samples):
             return torch.full((1, samples.shape[2] * 8, samples.shape[3] * 8, 3), float(samples.flatten()[0]))
 
-    liked, present = [0.2], ["YES"]
+    liked, present, described = [0.2], ["YES"], ["a hand on a rope"]
 
     def ask(writer, text, length, image=None):
         if text.startswith("Find"):
             return "[250, 250, 375, 375]"
         if text.startswith("This is a close-up"):
-            return "a hand on a rope"
+            return described[0]
         if text.startswith("This is a piece"):
             return present[0]
 
@@ -3360,6 +3360,9 @@ def test_46_detailer():
         assert out["ui"]["parts"] == [[1, 1]] and "version 2 of 3" in info, info
         assert drawn == [(seed, "best quality, @wlop, a hand on a rope") for seed in (7, 8, 9)], drawn
         assert abs(float(fixed[0, 80, 80, 0]) - 0.2) < 0.01 and torch.equal(fixed[0, 200:], image[0, 200:]) and changed[0, 80, 80] == 1 and changed[0, 200].sum() == 0
+        for described[0] in ("", "I'm sorry, I can't help with that."):
+            run()
+            assert drawn[0][1] == "best quality, @wlop, hands", "with no description from the 9B, the part is drawn from its name"
         liked[0] = 9
         fixed, changed, _, info = run()["result"]
         assert torch.equal(fixed, image) and not changed.any() and "the original was better" in info, info

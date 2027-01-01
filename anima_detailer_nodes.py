@@ -207,7 +207,7 @@ class HaDeSAnimaDetailer:
                 text = fix.strip()
                 if nine is not None:
                     written = look(nine, DESCRIBE.format(thing=thing), picture[:, region[1]:region[3], region[0]:region[2]], 90)
-                    text = thing if REFUSED.match(written) else written
+                    text = thing if not written or REFUSED.match(written) else written
                 jobs.append((b, thing, box, region, torch.from_numpy(part_mask)))
                 prompts.append(", ".join(x for x in (fixed_words.strip().strip(","), text) if x))
 
