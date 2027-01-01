@@ -113,7 +113,7 @@ Claims about what block groups, presets and schedulers do are measured with [`to
    - **Prompt Studio:** strips `score_*` (and optionally `masterpiece`) tags for Anima-Aesthetic, normalizes Booru tags while keeping kaomojis and whitelisted tokens, builds the `ye-pop` / `deviantart` header, and scales the `T5XXL` emphasis weights.
    - **Loader:** model, text encoder and VAE in one node. It lists only Anima models and takes from an all-in-one file whatever it includes.
    - **Prompt Board:** large text boxes for quality tags, positive, negative, character and artist, sent through one cable or each through its own.
-   - **9B Interpreter:** Qwen3.5-9B turns a request in any language into a clear description for Anima.
+   - **9B Interpreter:** Qwen3.5-9B looks at your image and writes the prompt with the change you ask for, for easy image to image. Without an image, it turns an idea in any language into a clear description for Anima.
    - **Prompt Preview:** the prompt Anima receives, with the words added and removed since you typed it in colour.
    - **NAG:** Normalized Attention Guidance on cross-attention, for negative prompts at `CFG = 1.0` (Turbo / Lightning).
    - **Latent:** 16-channel latents with VAE validation (blocks the 64-channel Qwen-Image 2.1 VAE), 11 aspect presets, sizes snapped to 32 px.
@@ -348,8 +348,8 @@ No group isolates one attribute: each moves composition, structure, texture and 
 
 #### 31. `Anima 9B Interpreter`
 - **Class:** `HaDeSAnimaPromptInterpreter`
-- **Purpose:** Qwen3.5-9B, the text encoder of MOSS-Image, rewrites your request for Anima in plain English. Write it in any language and connect `text` to the Prompt Studio or to the Prompt Board's positive.
-- **Needs:** a Qwen3.5-9B file in `models/text_encoders` with `qwen3.5_9b` in its name (9.7 GB in INT8) and a ComfyUI version that supports MOSS-Image.
+- **Purpose:** Qwen3.5-9B, the text encoder of MOSS-Image, looks at your image and writes for Anima the whole scene with the change you ask for (easy image to image, with `Anima Image Start`). Without an image, it rewrites your request in plain English. Write in any language and connect `text` to the Prompt Studio or to the Prompt Board's positive.
+- **Needs:** a Qwen3.5-9B file in `models/text_encoders` with `qwen3.5_9b` in its name, such as [`qwen3.5_9b_anima_vision`](https://huggingface.co/DeVilDoNia/HaDeS-Anima-9B) (6.3 GB, with vision) or the INT8 (9.7 GB), and a ComfyUI version that supports MOSS-Image.
 - **`mode`:** `caption` says what you ask for, with only the details that make it easy to recognize (a chef gets his white hat, a woman on a train gets nothing). `detailed` also adds pose, setting, light and textures, within the length Anima reads well (450 of 512 tokens). Over 60 words the request is copied sentence by sentence, and `detailed` adds two or three at the end.
 - **`image` (optional):** the 9B looks at a picture and writes the prompt from it. It needs a writer with vision, and reads any size (big pictures are reduced for it). `image_use` chooses what it does:
   - `change it`: describes the picture with the change you ask for ("give the ghost a top hat"). Without a request it describes the picture as it is. For image to image, load it with `Anima Image Start` and connect its `latent` to the KSampler, with a denoise of 0.6-0.75. If the change does not appear, try another seed or a higher denoise. The 9B only writes: the KSampler redraws everything, so small details and faces change. If the colours drift, ComfyUI's `Transfer Color` (`reinhard_lab`) takes them back from the first picture; not when the change you asked for is a colour.
