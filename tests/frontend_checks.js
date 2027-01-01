@@ -449,6 +449,20 @@ async (mode) => {
     if (viewer.hidden || !drawnCompare().includes("SLIDER")) fail("Image Compare: the viewer is missing in the vanilla view");
     widgetsModule.setNodeClassicUI(compare, false, false, true);
 
+    // The image follows the size of the node, both ways, and a new run leaves that size alone
+    app.canvas.centerOnNode(compare);
+    const widths = [];
+    for (const size of [[500, 700], [900, 1200], [500, 700]]) {
+        compare.setSize(size);
+        await tick(300);
+        app.canvas.draw(true, true);
+        widths.push(Math.round(viewer.zones().filter((z) => z.view)[0].w));
+    }
+    if (!(widths[1] > widths[0] * 1.5) || widths[2] !== widths[0]) fail(`Image Compare: resizing the node gives images ${widths} wide`);
+    compare.onExecuted({ letters: viewer.state.letters, pictures: viewer.state.pictures });
+    await tick(100);
+    if (compare.size[0] !== 500 || compare.size[1] !== 700) fail(`Image Compare: a new run resizes the node to ${[...compare.size]}`);
+
     // 9B Interpreter: the thinking row says when it has no effect, a folded request keeps its text, the native inputs keep their order
     const interpreter = LiteGraph.createNode("HaDeSAnimaPromptInterpreter");
     app.graph.add(interpreter);

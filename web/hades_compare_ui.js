@@ -6,7 +6,8 @@ import { HADES_FONT, HADES_THEME, applyNodeFrameStyle, createStyledTextRowWidget
 // ANIMA IMAGE COMPARE: slider or side by side, a stop at each part that changed, and a blind vote
 // =============================================================================
 const ROW_H = 28;
-const MAX_VIEW_H = 760;
+const MIN_VIEW_H = 160;
+const FIRST_VIEW_H = 760; // at most, when the node takes the shape of its first images
 const GAP = 6;
 const CLICK_ZOOM = 0.3; // of the image, what a click on it shows
 
@@ -59,8 +60,15 @@ export function createCompareViewer(node, names) {
         return a === b ? [] : all[`${a}${b}`];
     };
     const repaint = () => node.setDirtyCanvas(true, true);
+    // The size is the user's: the node only grows, for a new row of buttons or, once, for the shape of its first images
     const refit = () => {
-        node.setSize([node.size[0], node.computeSize()[1]]);
+        let height = node.computeSize()[1];
+        const view = picture() && !node.properties.hades_fitted && frames(node.size[0], 0, FIRST_VIEW_H);
+        if (view) {
+            node.properties.hades_fitted = true;
+            height += view.height - MIN_VIEW_H;
+        }
+        if (height > node.size[1]) node.setSize([node.size[0], height]);
         repaint();
     };
     const goTo = (change) => {
@@ -124,15 +132,15 @@ export function createCompareViewer(node, names) {
         return { above: rows, below };
     };
 
-    // The frames of the images, as wide as the node and no taller than MAX_VIEW_H in all
-    const frames = (width, top) => {
+    // The frames of the images, as large as they fit in the room the node leaves
+    const frames = (width, top, room) => {
         const first = load(0);
         if (!first) return null;
         const shown = state.mode === "side" ? count() : 1;
         const columns = shown === 4 ? 2 : shown;
         const lines = Math.ceil(shown / columns);
         const ratio = first.naturalHeight / first.naturalWidth;
-        const w = Math.min((width - 24 - GAP * (columns - 1)) / columns, (MAX_VIEW_H - GAP * (lines - 1)) / lines / ratio);
+        const w = Math.min((width - 24 - GAP * (columns - 1)) / columns, (room - GAP * (lines - 1)) / lines / ratio);
         const h = w * ratio;
         const x = (width - w * columns - GAP * (columns - 1)) / 2;
         const list = [...Array(shown).keys()].map((i) => ({ x: x + (i % columns) * (w + GAP), y: top + Math.floor(i / columns) * (h + GAP), w, h }));
@@ -213,22 +221,22 @@ export function createCompareViewer(node, names) {
             show({ at: Math.min(state.at, state.pictures.length - 1), ...(same ? {} : { left: 0, right: Math.max(0, count() - 1) }) });
         },
 
-        computeSize(width) {
-            const wide = Math.max(width || 0, node.size?.[0] || 0);
+        // Without a computeSize, both renderers give the widget all the height the node has left
+        computeLayoutSize() {
             const { above, below } = buttonRows();
-            const view = picture() ? frames(wide, 0)?.height ?? ROW_H : ROW_H;
-            return [width, (above.length + below.length) * ROW_H + view + 12];
+            return { minHeight: (above.length + below.length) * ROW_H + MIN_VIEW_H + 12, minWidth: 1 };
         },
 
         draw(ctx, n, width, y) {
             followPointer(ctx.canvas);
             zones = [];
             const { above, below } = buttonRows();
+            const room = Math.max(MIN_VIEW_H, fillRow(ctx, width) - (above.length + below.length) * ROW_H - 12);
             for (const row of above) {
                 drawRow(ctx, row, width, y);
                 y += ROW_H;
             }
-            const view = picture() && frames(width, y + 2);
+            const view = picture() && frames(width, y + 2, room);
             if (!view) {
                 drawRow(ctx, [{ text: picture() ? "LOADING" : "RUN THE WORKFLOW TO COMPARE THE IMAGES", width: 1, hint: true }], width, y);
                 return;
@@ -291,8 +299,24 @@ export function createCompareViewer(node, names) {
         el.addEventListener("pointermove", (e) => !e.buttons && widget.follow(e.offsetX, e.offsetY - widget._canvasTop(el)));
         el.addEventListener("pointerleave", () => widget.follow(-1, -1));
     };
-    // Nodes 2.0 takes the height LiteGraph stored in the last layout, from before the images loaded
-    Object.defineProperty(widget, "computedHeight", { get: () => widget.computeSize(node.size?.[0])[1], set() {}, configurable: true });
+    // Nodes 2.0 stretches the row of the widget but leaves its canvas at the least height
+    const rows = new ResizeObserver(() => repaint());
+    const fillRow = (ctx, width) => {
+        const el = ctx.canvas;
+        const row = el !== app.canvas?.canvas && el.parentElement;
+        if (!row) return widget.computedHeight ?? 0;
+        rows.observe(row);
+        const pixels = Math.round((row.clientHeight + 2) * (el.width / width));
+        if (el.height !== pixels) {
+            const transform = ctx.getTransform();
+            el.height = pixels;
+            ctx.setTransform(transform);
+        }
+        return row.clientHeight;
+    };
+    // LiteGraph stores here the height it gave the widget; as the least height of a row in Nodes 2.0, it would never shrink back
+    let given;
+    Object.defineProperty(widget, "computedHeight", { get: () => (LiteGraph.vueNodesMode ? widget.computeLayoutSize().minHeight : given), set: (h) => { given = h; }, configurable: true });
     return widget;
 }
 
@@ -307,6 +331,7 @@ export function setupImageCompareUI(node) {
     // It is the content of the node, not a HaDeS version of an input: it stays in the vanilla view
     viewer._isHadesCustom = false;
     node._hadesCustomWidgets = node._hadesCustomWidgets.filter((w) => w !== viewer);
+    node._hadesKeepsHeight = true;
 
     const { onMouseMove, onMouseLeave, onExecuted } = node;
     node.onMouseMove = function (event, pos) {

@@ -438,6 +438,7 @@ No group isolates one attribute: each moves composition, structure, texture and 
 - **Goes to each change:** it finds every part that differs, and the arrows take you from one to the next, close up. After the Detailer, that is each hand and each face it redrew. An image changed all over has no separate parts: click on it to zoom in, and again to go back.
 - **`SLIDER` and `SIDE BY SIDE`:** two of them under the pointer, or all at once with the same zoom. With three or four, choose which goes on each side of the slider.
 - **`BLIND`:** it shuffles the images and hides their names. You vote, it tells you which one you chose, and the votes add up from run to run. They are saved with the workflow.
+- **Make the node larger** and the images grow with it.
 - **Sizes:** each image keeps its own pixels, so an image and its enlarged version can be compared.
 - **`names` (optional):** what to call them, in order: `before, after`.
 - **Compare the passes of the Dual or Triple-Pass:** put an `Anima VAE Decode` after `pass1_latent` (and `pass2_latent`), and connect them with `decoded_image`.

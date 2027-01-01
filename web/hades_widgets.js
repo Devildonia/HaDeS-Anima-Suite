@@ -236,7 +236,7 @@ function redrawVueWidgets(node) {
     for (const w of node.widgets || []) {
         if (!w._repaintCanvases) continue;
         // The height of the last layout, which these canvases use: out of date for a row that has just grown or shrunk
-        if (w.computedHeight != null) w.computedHeight = w.computeSize(node.size[0])[1] + 4;
+        if (w.computedHeight != null && w.computeSize) w.computedHeight = w.computeSize(node.size[0])[1] + 4;
         w.triggerDraw?.();
         w._repaintCanvases(node);
     }
@@ -533,7 +533,7 @@ export function setNodeClassicUI(node, enableClassic, skipResize = false, isUser
     if (!skipResize) {
         const sz = node.computeSize();
         if (isClassic) {
-            node.setSize([Math.max(sz[0], 240), sz[1] + 6]);
+            node.setSize(node._hadesKeepsHeight ? [Math.max(sz[0], node.size[0]), Math.max(sz[1], node.size[1])] : [Math.max(sz[0], 240), sz[1] + 6]);
         } else {
             const targetW = node._hadesSavedSpectralSize ? Math.max(node._hadesSavedSpectralSize[0], sz[0]) : Math.max(sz[0], 260);
             const targetH = node._hadesSavedSpectralSize ? Math.max(node._hadesSavedSpectralSize[1], sz[1] + 8) : sz[1] + 8;

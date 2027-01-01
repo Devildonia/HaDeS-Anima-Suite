@@ -9,7 +9,7 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 - **Anima Detailer** (node 34): redraws the bad parts of a finished image. Write what to fix (hands, a face, any object); the 9B with vision finds it, writes a prompt for each part, and a part changes only if it prefers the new version. Several tries per part, or a painted mask, which also works without the 9B.
-- **Anima Image Compare** (node 35): up to four versions of an image under a slider or side by side. The arrows go to each part that changed, close up; Blind shuffles the images, hides their names and counts your votes. Images of different sizes can be compared.
+- **Anima Image Compare** (node 35): up to four versions of an image under a slider or side by side. The arrows go to each part that changed, close up; Blind shuffles the images, hides their names and counts your votes. Images of different sizes can be compared, and they grow with the node.
 
 ### Fixed
 - **Anima Turbo LoRA, going below the file's steps:** the row showed the file's 8 steps but counted from 0, so `−` did nothing and `+` jumped to 1. Steps, CFG and shift now go up and down from the number shown.
