@@ -24,6 +24,11 @@
 
 **Video tutorial:** [Your first Anima image, explained from zero](https://youtu.be/-G7uN2s08tA). Five nodes from an empty canvas, with every value explained. Audio in English, Spanish, French, German and Italian; subtitles also in Chinese and Japanese. Its workflow is [`HaDeS Anima Suite - Anima Awakens Example.json`](examples).
 
+**More videos:**
+- [How to prompt Anima](https://youtu.be/keOnnRmxgMM)
+- [Artists and characters: mix your own style](https://youtu.be/eoV0RRA9IK4)
+- [Easy img2img: change an image with one sentence](https://youtu.be/qrJxFSlI2Qg)
+
 Or in four steps:
 
 1. **Install** the Suite from ComfyUI-Manager (search *HaDeS Anima Suite*) or with git, and restart ComfyUI:
@@ -133,6 +138,7 @@ Claims about what block groups, presets and schedulers do are measured with [`to
 |---|---|---|---|
 | **Anima Awakens · Preview-1** | Checkpoint made from Anima base v1.0. An early preview, at about 10% of its planned training; new versions follow on the same pages. | `models/diffusion_models` | [Hugging Face](https://huggingface.co/DeVilDoNia/Anima-Awakens) · [Civitai](https://civitai.com/models/3097349/anima-awakens) |
 | **Qwen HaDeS T100** | Text encoder for Anima. Awakens needs it, and it can be tried with other Anima finetunes in place of `qwen_3_06b_base`. | `models/text_encoders` | [Hugging Face](https://huggingface.co/DeVilDoNia/Qwen-HaDeS-Anima-Text-Encoder) · [Civitai](https://civitai.com/models/3097345/qwen-hades-t100-text-encoder-for-anima) |
+| **HaDeS Anima 9B Vision** | Qwen3.5-9B in one 6.3 GB file for [`Anima 9B Interpreter`](#31-anima-9b-interpreter): it looks at your image and writes the prompt with the change you ask for. | `models/text_encoders` | [Hugging Face](https://huggingface.co/DeVilDoNia/HaDeS-Anima-9B) · [Civitai](https://civitai.com/models/3101553) |
 | **HaDeS Anima Turbo** | Two 8-step LoRAs, see [`Anima Turbo LoRA`](#28-anima-turbo-lora). | `models/loras` | [Hugging Face](https://huggingface.co/DeVilDoNia/HaDeS-Anima-Turbo) · [Civitai](https://civitai.com/models/3092444/hades-anima-turbo-loras) |
 
 **To use Awakens:** pick the model and `Qwen_HaDeS_T100` in `Anima Loader`, with the usual Anima VAE. Settings: `euler_ancestral` / `simple`, 28 steps, CFG 5, flow shift 3.9, 1152 × 1536. Each model has its own license, stated on its page; the suite's does not cover them.
@@ -394,6 +400,7 @@ No group isolates one attribute: each moves composition, structure, texture and 
 - **Class:** `HaDeSAnimaImageStart`
 - **Purpose:** loads an image at a size Anima draws well, ready for image to image and for the 9B Interpreter. It replaces the usual load, resize and VAE encode nodes.
 - **Use:** connect `latent` to the KSampler, with a denoise of 0.6-0.75, and `image` to the 9B Interpreter. `latent` needs the `vae`; `width` and `height` give the size to other nodes.
+- **Example:** the workflow of the [img2img video](https://youtu.be/qrJxFSlI2Qg) is on [Civitai](https://civitai.com/models/3027324).
 - **`size`:** `Auto` keeps the shape of the image; the buttons give it 1, 1.8 or 2.4 megapixels, and `megapixels` any other. The rest are fixed sizes. Every size is a multiple of 32 px.
 - **`fit`:** when the shapes differ, `crop the edges` fills the size and `keep it whole` cuts nothing and extends the colour of the edges. The image is never deformed.
 - **`prompt`:** the positive prompt saved inside the image by A1111-style tools, by the `Anima Image Saver` or in a ComfyUI workflow with core text nodes; empty when there is none. Quality tags (`masterpiece`, `score_9`, `highres`...) are left out, so you put your own.

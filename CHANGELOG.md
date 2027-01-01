@@ -15,6 +15,7 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 ### Changed
 - **README, Anima Model Block Merger:** how to give a 2B finetune more weight in Anima-2.9B: raise the block ratios up to `1.0`; the 12 inserted blocks are always kept.
 - **README, 9B Interpreter:** what it does with your image (easy image to image) now comes first, with a link to the 6.3 GB file.
+- **README:** HaDeS Anima 9B Vision is in the model table, and the videos on prompts, artists and easy img2img are linked.
 - **README, turbo in a refining pass:** why it can leave blotches or a grid of dots (too many steps, or a picture above 1728 x 2304), and the values that avoid them.
 
 ## [0.6.2] - 2026-12-30
