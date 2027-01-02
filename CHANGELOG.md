@@ -5,7 +5,7 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
-## [Unreleased]
+## [0.7.0] - 2027-01-02
 
 ### Added
 - **Anima Detailer** (node 34): redraws the bad parts of a finished image. Write what to fix (hands, a face, any object); the 9B with vision finds it, writes a prompt for each part, and a part changes only if it prefers the new version. Several tries per part, or a painted mask, which also works without the 9B.

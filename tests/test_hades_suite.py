@@ -134,6 +134,7 @@ def _install_standalone_comfy_stubs():
     anima.T5XXLTokenizer = type("T5XXLTokenizer", (), {"tokenize_with_weights": lambda self, text: [text.split()]})
     sys.modules["comfy.text_encoders.anima"] = anima
     sys.modules["nodes"] = types.ModuleType("nodes")
+    sys.modules["nodes"].PreviewImage = None
     sys.modules["comfy_execution"] = types.ModuleType("comfy_execution")
     graph = types.ModuleType("comfy_execution.graph")
     graph.ExecutionBlocker = type("ExecutionBlocker", (), {"__init__": lambda self, message: setattr(self, "message", message)})

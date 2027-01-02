@@ -543,7 +543,7 @@ The suite draws its own canvas widgets (`web/hades_widgets.js`): a neutral dark 
 
 ![Anima KSampler with the HaDeS widgets (left) and the standard ComfyUI widgets (right)](https://raw.githubusercontent.com/Devildonia/HaDeS-Anima-Suite/main/docs/images/ui_hades_vs_standard.webp)
 
-To use the plain ComfyUI inputs instead, open **Settings → HaDeS Anima Suite → Appearance** and enable `Use standard ComfyUI widgets on HaDeS nodes` (setting id `HaDeS.ClassicUI`). It applies immediately to all 33 nodes; a single node can also be switched from its right-click menu (**HaDeS Suite → Use standard ComfyUI widgets**).
+To use the plain ComfyUI inputs instead, open **Settings → HaDeS Anima Suite → Appearance** and enable `Use standard ComfyUI widgets on HaDeS nodes` (setting id `HaDeS.ClassicUI`). It applies immediately to all 35 nodes; a single node can also be switched from its right-click menu (**HaDeS Suite → Use standard ComfyUI widgets**).
 
 Both the classic LiteGraph canvas and the Vue node renderer (*Nodes 2.0*, `Comfy.VueNodes.Enabled`) are supported, including the classic-widget toggle.
 
@@ -608,6 +608,7 @@ Comfyui-HaDeS-Anima-BlockMerger/
 │   ├── hades_pipeline_ui.js  # Pipeline, Picker (catalog search) and Telemetry node UIs
 │   ├── hades_ksampler_ui.js  # Sampler node UIs
 │   ├── hades_multilora_ui.js # Multi-LoRA list and LoRA search
+│   ├── hades_compare_ui.js   # Image Compare viewer
 │   └── hades_loaders_ui.js   # Loader and VAE Decode node UIs
 ├── examples/                 # Example workflows
 ├── docs/images/              # README screenshots (not in the Registry package)
@@ -618,7 +619,7 @@ Comfyui-HaDeS-Anima-BlockMerger/
 │   ├── RESULTS.md            # Lettering, training and turbo LoRA tests
 │   └── lab/                  # Scripts behind RESULTS.md (not in the Registry package)
 ├── tests/
-│   ├── test_hades_suite.py   # 45 test suites (standalone stubs or real ComfyUI)
+│   ├── test_hades_suite.py   # 47 test suites (standalone stubs or real ComfyUI)
 │   ├── smoke_test.py         # Boots a real ComfyUI server and runs graphs through it
 │   ├── frontend_test.py      # The HaDeS widgets in a headless browser (classic + Nodes 2.0)
 │   └── frontend_checks.js    # In-page checks used by frontend_test.py
