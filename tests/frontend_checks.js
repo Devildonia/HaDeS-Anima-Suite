@@ -515,6 +515,11 @@ async (mode) => {
         return texts.join("|");
     };
     if (formatRow().includes("all-in-one")) fail("Model Saver: the format row is off with nothing connected");
+    const saverData = saver.serialize();  // a workflow saved before the rounding row
+    saverData.widgets_values = saverData.widgets_values.slice(0, 7);
+    saver.configure(saverData);
+    const rounding = saver.widgets.find((w) => w.name === "rounding").value;
+    if (rounding !== "nearest") fail(`Model Saver from an older workflow rounds with '${rounding}'`);
     loader.connect(1, saver, "clip");
     if (!formatRow().includes("all-in-one")) fail(`Model Saver: with a text encoder the format row draws '${formatRow()}'`);
 

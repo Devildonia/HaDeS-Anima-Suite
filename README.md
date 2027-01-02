@@ -281,7 +281,8 @@ No group isolates one attribute: each moves composition, structure, texture and 
   - `save_format`: `Native ComfyUI (MiniTrainDIT)` or `Diffusers (HuggingFace / Trainer)`.
   - `precision`: `bfloat16 (Original Master)`, `fp8_e4m3fn (ComfyUI Native FP8)`, `convrot_int8 (Hadamard Rotated INT8)`, `convrot_int4 (Hadamard Rotated INT4)`, `float32 (Uncompressed)`. ConvRot uses ComfyUI's own `comfy.quant_ops` layouts (`int8_tensorwise` + convrot, `convrot_w4a4`) on the DiT block linears, with per-layer `comfy_quant` configs.
   - `llm_adapter_mode`: `Embed in Checkpoint (Full)`, `Strip (Pure DiT)`, `Export Adapter Separately` (bare `llm_adapter` keys, as `external_llm_adapter` expects).
-  - `include_metadata`, `custom_author`, `custom_model_title`: SAI ModelSpec metadata. These three and `llm_adapter_mode` are folded as advanced.
+  - `include_metadata`, `custom_author`, `custom_model_title`: SAI ModelSpec metadata. These three, `llm_adapter_mode` and `rounding` are folded as advanced.
+  - `rounding`: how the merged weights are fitted to the precision of the file. `nearest` (default) takes the closest value, so a change smaller than the step is lost. `stochastic` goes up or down at random, the nearer the likelier: small changes stay on average, in exchange for some noise. The file is the same every time. `float32` keeps the merge in full and needs neither.
   - `clip`, `vae` (optional): connected, they are saved inside the file.
 - **All-in-one files:** with `clip` or `vae` connected the file is a ComfyUI checkpoint, whatever `save_format` says, and a `diffusion_models/` prefix becomes `checkpoints/`. ComfyUI reads `output/checkpoints`, so press `R` and pick it in `Anima Loader` or `Load Checkpoint`. The text encoder and VAE are stored as `bfloat16` (`float32` if chosen); the precision applies to the model. `anima-base-v1.0` with both: 5.2 GB in `bfloat16`, 3.6 GB in INT8, 2.8 GB in INT4. At `bfloat16` and INT8, the all-in-one file renders the same image, pixel for pixel, as the same model with separate files.
 - **Outputs:** `model` (pass-through), `saved_path`, `info`.
@@ -619,7 +620,7 @@ Comfyui-HaDeS-Anima-BlockMerger/
 │   ├── RESULTS.md            # Lettering, training and turbo LoRA tests
 │   └── lab/                  # Scripts behind RESULTS.md (not in the Registry package)
 ├── tests/
-│   ├── test_hades_suite.py   # 47 test suites (standalone stubs or real ComfyUI)
+│   ├── test_hades_suite.py   # 48 test suites (standalone stubs or real ComfyUI)
 │   ├── smoke_test.py         # Boots a real ComfyUI server and runs graphs through it
 │   ├── frontend_test.py      # The HaDeS widgets in a headless browser (classic + Nodes 2.0)
 │   └── frontend_checks.js    # In-page checks used by frontend_test.py

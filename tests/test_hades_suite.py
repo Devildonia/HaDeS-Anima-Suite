@@ -45,6 +45,10 @@ def _install_standalone_comfy_stubs():
         samples.float(), size=(h, w), mode="bilinear", align_corners=False
     ).to(samples.dtype)
 
+    comfy.utils.string_to_seed = lambda data: sum(map(ord, data)) + 1
+    comfy.float = types.ModuleType("comfy.float")
+    comfy.float.stochastic_rounding = lambda value, dtype, seed=0: value.to(dtype)
+
     comfy.lora = types.ModuleType("comfy.lora")
     comfy.lora.calculate_weight = lambda patches, w, k: w
     comfy.lora.model_lora_keys_unet = lambda model, key_map=None: key_map or {}
@@ -112,6 +116,7 @@ def _install_standalone_comfy_stubs():
     sys.modules["comfy"] = comfy
     sys.modules["comfy.sd"] = comfy.sd
     sys.modules["comfy.utils"] = comfy.utils
+    sys.modules["comfy.float"] = comfy.float
     sys.modules["comfy.lora"] = comfy.lora
     sys.modules["comfy.model_management"] = comfy.model_management
     sys.modules["comfy.model_patcher"] = comfy.model_patcher
@@ -3554,6 +3559,56 @@ def test_47_image_compare():
     print("[OK] Test 47: Image Compare finds each changed part, also at other sizes and in batches")
 
 
+def test_48_saver_rounding():
+    from safetensors.torch import load_file
+
+    # Each value goes to one of its two bf16 neighbours, its average stays, and a value bf16 can hold does not move
+    x = torch.full((400, 400), 1.0 + 0.1 * 2 ** -7)
+    y = hades.stochastic_bf16(x, 7)
+    assert y.dtype == torch.bfloat16 and set(y.float().unique().tolist()) == {1.0, 1.0 + 2 ** -7}
+    assert abs((y.float().mean().item() - 1.0) / (0.1 * 2 ** -7) - 1.0) < 0.1
+    assert torch.equal(y, hades.stochastic_bf16(x, 7)) and not torch.equal(y, hades.stochastic_bf16(x, 8))
+    assert torch.equal(hades.stochastic_bf16(-x, 7), -y)
+    held = torch.randn(64, 64, dtype=torch.bfloat16)
+    assert torch.equal(hades.stochastic_bf16(held, 1), held)
+
+    # A LoRA at low strength, alone and inside a merge: nearest loses it, stochastic keeps it, float32 keeps it exactly
+    key = "diffusion_model.blocks.0.self_attn.q_proj.weight"
+    ones = torch.ones(400, 400, dtype=torch.bfloat16)
+    step = 0.1 * 2 ** -7
+    lora_model = DummyModelPatcher({key: ones})
+    lora_model.add_patches({key: ("diff", (torch.full((400, 400), 2 ** -7),))}, 0.1)
+    merged = DummyModelPatcher({key: ones})
+    merged.add_patches({key: hades.AnimaMergeAdapter(set(), (merged.get_key_patches()[key], lora_model.get_key_patches()[key], 1.0, torch.bfloat16))})
+    multi = DummyModelPatcher({key: ones})
+    multi.add_patches({key: hades.AnimaMultiMergeAdapter(set(), (None, [multi.get_key_patches()[key], lora_model.get_key_patches()[key]], [0.0, 1.0], "SLERP", 1.0, 1.0, 0, torch.bfloat16))})
+
+    def calculate(patches, weight, key, **kw):
+        for strength, value, _, _, _ in patches:
+            weight = value.calculate_weight(weight, key, strength, 1.0, None, None) if hasattr(value, "calculate_weight") else weight + strength * value[1][0].to(weight.device)
+        return weight
+
+    original, comfy.lora.calculate_weight = comfy.lora.calculate_weight, calculate
+    load, comfy.model_management.load_models_gpu = comfy.model_management.load_models_gpu, lambda models, **kw: None
+    try:
+        for name, model in (("lora", lora_model), ("merge", merged), ("multi", multi)):
+            model.model_state_dict_for_saving = lambda *a, m=model: {key.removeprefix("diffusion_model."): calculate(m.patches[key], ones.float(), key).to(torch.bfloat16)}
+            for precision, rounding in (("bfloat16", "nearest"), ("bfloat16", "stochastic"), ("float32", "nearest")):
+                out = hades.HaDeSAnimaModelSaver().save_anima_model(model, filename_prefix=f"hades_test_rounding_{name}", precision=precision, rounding=rounding)["result"]
+                assert f"Rounding: {rounding}" in out[2]
+                change = load_file(out[1])[key.removeprefix("diffusion_model.")].float() - 1.0
+                os.remove(out[1])
+                if precision == "float32":
+                    assert torch.allclose(change, torch.full_like(change, step), atol=1e-6), name
+                elif rounding == "nearest":
+                    assert not change.any(), name
+                else:
+                    assert abs(change.mean().item() / step - 1.0) < 0.1, (name, change.mean().item() / step)
+    finally:
+        comfy.lora.calculate_weight, comfy.model_management.load_models_gpu = original, load
+    print("[OK] Test 48: Model Saver rounding keeps a weak LoRA with stochastic and float32, alone and inside a merge")
+
+
 if __name__ == "__main__":
     test_1_dynamic_topology_and_diffusers_keys()
     test_2_qr_svd_accuracy_and_speed()
@@ -3602,4 +3657,5 @@ if __name__ == "__main__":
     test_45_image_start()
     test_46_detailer()
     test_47_image_compare()
-    print("\nALL 47 HADES ANIMA SUITE TEST SUITES PASSED!")
+    test_48_saver_rounding()
+    print("\nALL 48 HADES ANIMA SUITE TEST SUITES PASSED!")

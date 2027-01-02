@@ -1069,8 +1069,9 @@ export function setupModelSaverUI(node) {
     const wMetadata = findW("include_metadata");
     const wAuthor = findW("custom_author");
     const wTitle = findW("custom_model_title");
+    const wRounding = findW("rounding");
 
-    [wFile, wFormat, wPrecision, wAdapter, wMetadata, wAuthor, wTitle].forEach(hideBackingWidget);
+    [wFile, wFormat, wPrecision, wAdapter, wMetadata, wAuthor, wTitle, wRounding].forEach(hideBackingWidget);
 
     const TAG_W = 76;
     const includedParts = () => ["clip", "vae"].filter((name) => node.inputs?.find((i) => i.name === name)?.link != null);
@@ -1175,6 +1176,20 @@ export function setupModelSaverUI(node) {
         );
     }
 
+    if (wRounding) {
+        node.addCustomWidget(
+            foldWhenAdvanced(node, createStyledComboWidget(node, wRounding, {
+                tag: "ROUNDING",
+                isDisabled: () => String(wPrecision?.value).includes("float32"),
+                disabledText: "not needed in float32",
+                tagColor: HADES_THEME.emerald,
+                tagWidth: TAG_W,
+                label: "",
+                tooltip: `<strong>Rounding of the merged weights</strong><br>• <strong>nearest:</strong> To the closest value. Changes smaller than the step, such as a LoRA at low strength, are lost.<br>• <strong>stochastic:</strong> Up or down at random, the nearer the likelier. Small changes stay on average, with some noise. The file is the same every time.`,
+            }))
+        );
+    }
+
     if (wAdapter) {
         node.addCustomWidget(
             foldWhenAdvanced(node, createStyledComboWidget(node, wAdapter, {
@@ -1227,7 +1242,7 @@ export function setupModelSaverUI(node) {
         );
     }
 
-    node.addCustomWidget(createAdvancedFoldRow(4));
+    node.addCustomWidget(createAdvancedFoldRow(5));
 
     const origOnConnectionsChange = node.onConnectionsChange;
     node.onConnectionsChange = function () {

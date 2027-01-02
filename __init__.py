@@ -10,6 +10,7 @@ import folder_paths
 import safetensors.torch
 import comfy.sd
 import comfy.utils
+import comfy.float
 import comfy.lora
 import comfy.model_management
 import comfy.model_patcher
@@ -552,11 +553,15 @@ def _same_weight(a, b):
     return torch.equal(a, b.to(a.device))
 
 
-def _key_patches_weight(key_patches, device, key):
-    """One get_key_patches() entry baked like a saved model: patches applied in float32, rounded to the stored dtype."""
+def _key_patches_weight(key_patches, device, key, rounded=True):
+    """One get_key_patches() entry baked like a saved model: patches applied in float32, rounded to the stored dtype.
+    With rounded=False it stays in float32, and so do the merges inside it."""
     (w, convert), patches = key_patches[0], key_patches[1:]
+    if not rounded:
+        patches = [(p[0], type(p[1])(p[1].loaded_keys, (*p[1].weights[:-1], None)), *p[2:])
+                   if isinstance(p[1], (AnimaMergeAdapter, AnimaMultiMergeAdapter)) else p for p in patches]
     baked = comfy.lora.calculate_weight(patches, convert(comfy.model_management.cast_to_device(w, device, torch.float32, copy=True), inplace=True), key)
-    return baked.to(w.dtype).float()
+    return baked.to(w.dtype).float() if rounded else baked
 
 
 class AnimaMergeAdapter(comfy.weight_adapter.WeightAdapterBase):
@@ -567,13 +572,15 @@ class AnimaMergeAdapter(comfy.weight_adapter.WeightAdapterBase):
 
     def __init__(self, loaded_keys, weights):
         self.loaded_keys = loaded_keys
-        self.weights = weights  # (model1 key patches, model2 key patches, ratio, model1 storage dtype)
+        self.weights = weights  # (model1 key patches, model2 key patches, ratio, model1 storage dtype or None for no rounding)
 
     def calculate_weight(self, weight, key, strength, strength_model, offset, function, intermediate_dtype=torch.float32, original_weight=None):
         key_patches1, key_patches2, ratio, storage_dtype = self.weights
-        w1 = _key_patches_weight(key_patches1, weight.device, key)
-        w2 = _key_patches_weight(key_patches2, weight.device, key)
-        return (w1 + (w2 - w1) * ratio).to(storage_dtype).to(weight.dtype)
+        rounded = storage_dtype is not None
+        w1 = _key_patches_weight(key_patches1, weight.device, key, rounded)
+        w2 = _key_patches_weight(key_patches2, weight.device, key, rounded)
+        merged = w1 + (w2 - w1) * ratio
+        return (merged.to(storage_dtype) if rounded else merged).to(weight.dtype)
 
 
 def require_unquantized(key, *weights):
@@ -995,21 +1002,22 @@ class AnimaMultiMergeAdapter(comfy.weight_adapter.WeightAdapterBase):
 
     def __init__(self, loaded_keys, weights):
         self.loaded_keys = loaded_keys
-        # (base key patches or None, model key patches, model weights, method, density, scale, seed, storage dtype)
+        # (base key patches or None, model key patches, model weights, method, density, scale, seed, storage dtype or None for no rounding)
         self.weights = weights
 
     def calculate_weight(self, weight, key, strength, strength_model, offset, function, intermediate_dtype=torch.float32, original_weight=None):
         base_kp, model_kps, model_weights, method, density, scale, seed, storage_dtype = self.weights
         device = weight.device
-        base = _key_patches_weight(base_kp, device, key) if base_kp is not None else None
-        thetas = [_key_patches_weight(kp, device, key) for kp in model_kps]
+        rounded = storage_dtype is not None
+        base = _key_patches_weight(base_kp, device, key, rounded) if base_kp is not None else None
+        thetas = [_key_patches_weight(kp, device, key, rounded) for kp in model_kps]
         generators = None
         if method in ("DARE", "DARE-TIES"):
             # Same seed -> same drop mask on every load (per key and per model)
             key_seed = zlib.crc32(key.encode("utf-8"))
             generators = [torch.Generator(device=device).manual_seed((seed + key_seed + 1000003 * i) % (1 << 63)) for i in range(len(thetas))]
         merged = multi_merge_tensor(method, base, thetas, model_weights, density, scale, generators)
-        return merged.to(storage_dtype).to(weight.dtype)
+        return (merged.to(storage_dtype) if rounded else merged).to(weight.dtype)
 
 
 class HaDeSAnimaMultiModelMerger:
@@ -2451,6 +2459,14 @@ _CONVROT_PRECISIONS = {
 }
 
 
+def stochastic_bf16(tensor, seed):
+    """Rounds each value up or down to bf16 at random, the nearer one the likelier, so a change smaller than the bf16 step
+    survives on average. comfy.float.stochastic_rounding only does this for fp8."""
+    bits = tensor.to(torch.float32).contiguous().view(torch.int32)
+    noise = torch.randint(0, 1 << 16, bits.shape, dtype=torch.int32, generator=torch.Generator().manual_seed(seed))
+    return noise.add_(bits).bitwise_and_(-1 << 16).view(torch.float32).to(torch.bfloat16)
+
+
 def _part_to_cpu(tensor, dtype):
     """A text encoder / VAE tensor for an all-in-one file: patches baked in, quantized layers and integers as they are."""
     keep = isinstance(tensor, comfy.model_patcher.LazyCastingParamPiece) or not torch.is_floating_point(tensor)
@@ -2517,6 +2533,11 @@ class HaDeSAnimaModelSaver:
                     "default": "",
                     "tooltip": "Optional model display title embedded in safetensors metadata."
                 }),
+                "rounding": (["nearest", "stochastic"], {
+                    "advanced": True,
+                    "default": "nearest",
+                    "tooltip": "How the merged weights are rounded to the precision of the file. nearest: to the closest value; changes smaller than the step are lost. stochastic: up or down at random, so small changes stay on average, with some noise. Same file every time."
+                }),
                 "clip": ("CLIP", {"tooltip": "Optional. Connected, the text encoder is saved inside the file (all-in-one)."}),
                 "vae": ("VAE", {"tooltip": "Optional. Connected, the VAE is saved inside the file (all-in-one)."}),
             }
@@ -2540,6 +2561,7 @@ class HaDeSAnimaModelSaver:
         custom_model_title: str = "",
         clip=None,
         vae=None,
+        rounding: str = "nearest",
     ):
         included = [part for part, value in (("clip", clip), ("vae", vae)) if value is not None]
         if included:
@@ -2570,6 +2592,8 @@ class HaDeSAnimaModelSaver:
         lazy_sd = model.model_state_dict_for_saving(model.model.diffusion_model, "diffusion_model.")
 
         is_fp8 = "fp8" in precision
+        stochastic = rounding == "stochastic"
+        seed_of = comfy.utils.string_to_seed  # the same seed per weight that ComfyUI uses
 
         def is_linear(k, tensor):
             return tensor.ndim >= 2 and "weight" in k and not any(p in k for p in ("norm", "bias", "embedding", "adaln"))
@@ -2577,14 +2601,22 @@ class HaDeSAnimaModelSaver:
         def to_precision(k, tensor):
             if is_fp8 and is_linear(k, tensor):
                 limit = torch.finfo(torch.float8_e4m3fn).max  # above it the cast writes NaN
-                return tensor.float().clamp(-limit, limit).to(torch.float8_e4m3fn)  # clamp does not take fp8 tensors
+                tensor = tensor.float().clamp(-limit, limit)  # clamp does not take fp8 tensors
+                return comfy.float.stochastic_rounding(tensor, torch.float8_e4m3fn, seed_of(k)) if stochastic else tensor.to(torch.float8_e4m3fn)
+            if stochastic and store_dtype == torch.bfloat16:
+                return stochastic_bf16(tensor, seed_of(k))
             return tensor.to(store_dtype)
 
         sd = {}
         quantized_keys = set()
+        # ComfyUI hands the patched weights already rounded to the model's dtype: stochastic and float32 need them in full
+        key_patches = model.get_key_patches("diffusion_model.") if stochastic or store_dtype == torch.float32 else {}
         for k, v in lazy_sd.items():
+            entry = key_patches.get(f"diffusion_model.{k}", ())
             if isinstance(v, comfy.model_patcher.LazyCastingParamPiece):
                 quantized_keys.add(k)
+            elif len(entry) > 1:
+                v = _key_patches_weight(entry, comfy.model_management.get_torch_device(), f"diffusion_model.{k}", rounded=False)
             sd[k] = v.to("cpu").contiguous()
 
         adapter_sd = {}
@@ -2646,7 +2678,10 @@ class HaDeSAnimaModelSaver:
             )
             if convrot is not None and is_dit_block_linear and tensor.shape[1] % 256 == 0:
                 layout, quant_kwargs, quant_conf = convrot
-                qt = comfy.quant_ops.QuantizedTensor.from_float(tensor.to(quant_device, torch.bfloat16), layout, **quant_kwargs)
+                if stochastic:
+                    qt = comfy.quant_ops.QuantizedTensor.from_float(tensor.to(quant_device, torch.float32), layout, stochastic_rounding=seed_of(k), **quant_kwargs)
+                else:
+                    qt = comfy.quant_ops.QuantizedTensor.from_float(tensor.to(quant_device, torch.bfloat16), layout, **quant_kwargs)
                 final_sd.update({qk: qv.cpu() for qk, qv in qt.state_dict(k).items()})
                 final_sd[f"{k[:-len('.weight')]}.comfy_quant"] = torch.tensor(list(json.dumps(quant_conf).encode("utf-8")), dtype=torch.uint8)
             else:
@@ -2663,6 +2698,7 @@ class HaDeSAnimaModelSaver:
                 "hades/suite_version": __version__,
                 "hades/topology": topology_str,
                 "hades/precision": precision,
+                "hades/rounding": rounding,
                 "hades/format": save_format,
                 "hades/llm_adapter_mode": llm_adapter_mode,
                 "hades/included": ", ".join(included) or "model only",
@@ -2694,7 +2730,7 @@ class HaDeSAnimaModelSaver:
 
         info_out = format_info(
             f"HaDeS Anima Model Saver | File: {os.path.basename(out_filepath)} | "
-            f"Format: {save_format} | Precision: {precision} | Size: {size_display} | "
+            f"Format: {save_format} | Precision: {precision} | Rounding: {rounding} | Size: {size_display} | "
             f"Topo: {topology_str} | {adapter_msg} | Meta: {meta_status} | "
             f"Included: {', '.join(['model', *included])}",
             "model_saver", saved_path=out_filepath, format=save_format, precision=precision, topology=topology_str, included=included,
